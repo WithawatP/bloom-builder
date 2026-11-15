@@ -1,0 +1,71 @@
+'use client';
+
+import { Menu } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { chipClasses } from '@/components/ui/Chip';
+import { IconButton } from '@/components/ui/IconButton';
+import { Link, usePathname } from '@/i18n/navigation';
+import { isActivePath, routes } from '@/lib/routes';
+import { AccountControls } from './AccountControls';
+import { BrandMark } from './BrandMark';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { MobileNav } from './MobileNav';
+import { NAV_ITEMS } from './nav-items';
+
+export function SiteHeader() {
+  const t = useTranslations('Nav');
+  const tBrand = useTranslations('Brand');
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-30 bg-background">
+      <a
+        href="#main"
+        className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+      >
+        {t('skipToContent')}
+      </a>
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 md:h-[72px] md:px-6 lg:px-11">
+        <Link
+          href={routes.home}
+          className="flex min-h-11 items-center gap-3 rounded-full pr-2 text-lg font-medium text-ink md:text-xl"
+        >
+          <BrandMark />
+          <span>{tBrand('name')}</span>
+        </Link>
+
+        <nav aria-label={t('label')} className="ml-auto hidden items-center gap-1 md:flex">
+          {NAV_ITEMS.map((item) => {
+            const active = isActivePath(pathname, item.href);
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={chipClasses({ selected: active })}
+              >
+                {t(item.key)}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2 md:ml-2">
+          <LanguageSwitcher className="hidden md:inline-flex" />
+          <AccountControls />
+          <IconButton
+            className="md:hidden"
+            aria-label={t('openMenu')}
+            aria-expanded={menuOpen}
+            icon={<Menu strokeWidth={1.8} className="size-5" />}
+            onClick={() => setMenuOpen(true)}
+          />
+        </div>
+      </div>
+
+      <MobileNav open={menuOpen} onClose={() => setMenuOpen(false)} />
+    </header>
+  );
+}

@@ -1,7 +1,8 @@
 {
   "Metadata": {
-    "title": "Bloom Builder",
-    "description": "Build your own flower bouquet in 3D"
+    "title": "Bouquet Room",
+    "titleTemplate": "{page} · Bouquet Room",
+    "description": "Arrange your own bouquet stem by stem in 3D, delivered in Bangkok and Pathum Thani"
   },
   "Common": {
     "close": "Close",
@@ -14,10 +15,6 @@
     "delete": "Delete",
     "confirm": "Confirm",
     "optional": "Optional"
-  },
-  "Home": {
-    "title": "Bloom Builder",
-    "tagline": "Arrange a bouquet your way — coming soon"
   },
   "Errors": {
     "DB_UNAVAILABLE": "The database is not available yet",
@@ -39,5 +36,63 @@
     "DELIVERY_ZONE_EXISTS": "A delivery fee for this province already exists",
     "NETWORK_ERROR": "Can't reach the server",
     "UNKNOWN": "An unknown error occurred"
+  },
+  "Brand": {
+    "name": "Bouquet Room"
+  },
+  "Nav": {
+    "label": "Main menu",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "skipToContent": "Skip to content",
+    "builder": "Arrange",
+    "presets": "Presets",
+    "orders": "Orders",
+    "login": "Sign in",
+    "register": "Create account",
+    "account": "Account",
+    "profile": "Profile",
+    "addresses": "Addresses",
+    "logout": "Sign out"
+  },
+  "Language": {
+    "label": "Language",
+    "th": "ไทย",
+    "en": "EN"
+  },
+  "Province": {
+    "bangkok": "Bangkok",
+    "pathum_thani": "Pathum Thani"
+  },
+  "PageTitles": {
+    "builder": "Arrange",
+    "orders": "Orders",
+    "presets": "My presets",
+    "profile": "Profile",
+    "addresses": "Delivery addresses",
+    "login": "Sign in",
+    "register": "Create account"
+  },
+  "Home": {
+    "title": "Arrange your bouquet, one stem at a time",
+    "lead": "Pick each flower, watch it float into the bouquet in 3D, then choose a wrapping paper and ribbon to match.",
+    "cta": "Start arranging",
+    "note": "Delivery in {provinces} · Up to {max} stems per bouquet",
+    "and": " and "
+  },
+  "Builder": {
+    "title": "Bouquet Room",
+    "comingSoon": "The 3D bouquet room opens soon.",
+    "seePresets": "See my presets"
+  },
+  "Orders": {
+    "title": "Orders",
+    "empty": "You have no paid orders yet.",
+    "startArranging": "Start arranging"
+  },
+  "Presets": {
+    "title": "My presets",
+    "empty": "No presets yet. Arrange a bouquet and save up to {max} designs.",
+    "startArranging": "Start arranging"
   }
 }
