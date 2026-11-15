@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_FEE_SATANG, MAX_STEMS_PER_BOUQUET } from './constants';
-import { calculateBouquetPrice, PricingError, type BouquetPriceInput } from './pricing';
+import {
+  calculateBouquetPrice,
+  priceBouquet,
+  PricingError,
+  type BouquetPriceInput,
+} from './pricing';
 
 const base: BouquetPriceInput = {
   stemPricesSatang: [4_500, 6_000],
@@ -75,5 +80,54 @@ describe('calculateBouquetPrice', () => {
     for (const value of Object.values(result)) {
       expect(Number.isInteger(value)).toBe(true);
     }
+  });
+});
+
+describe('priceBouquet', () => {
+  const rose = { pricePerStemSatang: 6_000 };
+  const lily = { pricePerStemSatang: 4_500 };
+  const paper = { priceSatang: 3_000 };
+  const ribbon = { priceSatang: 2_000 };
+
+  it('includes the delivery zone fee in the total', () => {
+    const result = priceBouquet({
+      stems: [rose, rose, lily],
+      paper,
+      ribbon,
+      deliveryZone: { feeSatang: 8_000 },
+    });
+    expect(result).toEqual({
+      stemsSatang: 16_500,
+      paperSatang: 3_000,
+      ribbonSatang: 2_000,
+      arrangementSatang: ARRANGEMENT_FEE_SATANG,
+      deliverySatang: 8_000,
+      totalSatang: 16_500 + 3_000 + 2_000 + ARRANGEMENT_FEE_SATANG + 8_000,
+    });
+  });
+
+  it('matches calculateBouquetPrice for the same amounts', () => {
+    const fromSelection = priceBouquet({
+      stems: [rose, lily],
+      paper,
+      ribbon,
+      deliveryZone: { feeSatang: base.deliveryFeeSatang },
+    });
+    expect(fromSelection).toEqual(
+      calculateBouquetPrice({ ...base, stemPricesSatang: [6_000, 4_500] }),
+    );
+  });
+
+  it('rejects a fractional delivery fee', () => {
+    expect(() =>
+      priceBouquet({ stems: [rose], paper, ribbon, deliveryZone: { feeSatang: 99.5 } }),
+    ).toThrow(PricingError);
+  });
+
+  it(`rejects more than ${MAX_STEMS_PER_BOUQUET} stems`, () => {
+    const stems = Array.from({ length: MAX_STEMS_PER_BOUQUET + 1 }, () => rose);
+    expect(() => priceBouquet({ stems, paper, ribbon, deliveryZone: { feeSatang: 0 } })).toThrow(
+      PricingError,
+    );
   });
 });

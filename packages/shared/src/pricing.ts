@@ -80,3 +80,40 @@ export function calculateBouquetPrice(input: BouquetPriceInput): PricingBreakdow
     totalSatang,
   };
 }
+
+/** Anything priced per stem — a `Flower` or `CatalogFlower`. */
+export interface PricedStem {
+  pricePerStemSatang: number;
+}
+
+/** Anything with a flat price — an `Option` / `CatalogOption` (paper or ribbon). */
+export interface PricedOption {
+  priceSatang: number;
+}
+
+/** Anything with a delivery fee — a `DeliveryZone` / `CatalogDeliveryZone`. */
+export interface PricedDeliveryZone {
+  feeSatang: number;
+}
+
+export interface BouquetSelection {
+  /** One entry per stem in the bouquet (repeat a flower for several stems). */
+  stems: readonly PricedStem[];
+  paper: PricedOption;
+  ribbon: PricedOption;
+  /** The zone of the delivery address's province. */
+  deliveryZone: PricedDeliveryZone;
+}
+
+/**
+ * docs/SPEC.md §4 from catalog entities:
+ * Σ(flower.pricePerStemSatang) + paper.priceSatang + ribbon.priceSatang + 100฿ + deliveryZone.feeSatang
+ */
+export function priceBouquet(selection: BouquetSelection): PricingBreakdown {
+  return calculateBouquetPrice({
+    stemPricesSatang: selection.stems.map((stem) => stem.pricePerStemSatang),
+    paperPriceSatang: selection.paper.priceSatang,
+    ribbonPriceSatang: selection.ribbon.priceSatang,
+    deliveryFeeSatang: selection.deliveryZone.feeSatang,
+  });
+}

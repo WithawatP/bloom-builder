@@ -1,3 +1,4 @@
+import { ERROR_CODES } from '@bloom-builder/shared';
 import { describe, expect, it } from 'vitest';
 import en from './en.json';
 import th from './th.json';
@@ -24,6 +25,13 @@ describe('messages', () => {
         return typeof value !== 'string' || value.trim() === '';
       });
       expect(empty, `${name}.json`).toEqual([]);
+    }
+  });
+
+  it('translates every api error code', () => {
+    for (const [name, messages] of Object.entries({ th, en })) {
+      const missing = ERROR_CODES.filter((code) => !(code in messages.Errors));
+      expect(missing, `${name}.json Errors`).toEqual([]);
     }
   });
 });

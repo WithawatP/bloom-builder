@@ -15,3 +15,30 @@ export type DeliverySlot = (typeof DELIVERY_SLOTS)[number];
 export const LOCALES = ['th', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'th';
+
+export const USER_ROLES = ['customer', 'admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** `local` = email/password. `line` is reserved for a future LINE Login (not implemented). */
+export const AUTH_PROVIDERS = ['local', 'line'] as const;
+export type AuthProviderName = (typeof AUTH_PROVIDERS)[number];
+
+export const OPTION_TYPES = ['paper', 'ribbon'] as const;
+export type OptionType = (typeof OPTION_TYPES)[number];
+
+/** Addresses are embedded in the user document, so their number is capped. */
+export const MAX_ADDRESSES_PER_USER = 10;
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+/**
+ * Business time zone for calendar dates (delivery dates, lot expiry dates).
+ * Bangkok has no DST, so the offset is fixed.
+ */
+export const BUSINESS_TIME_ZONE = 'Asia/Bangkok';
+export const BUSINESS_UTC_OFFSET_MINUTES = 7 * 60;
+
+export function isDeliveryProvince(value: unknown): value is DeliveryProvince {
+  return typeof value === 'string' && (DELIVERY_PROVINCES as readonly string[]).includes(value);
+}
