@@ -1,0 +1,33 @@
+{
+  "Metadata": {
+    "title": "Bloom Builder",
+    "description": "จัดช่อดอกไม้ของคุณเองในฉาก 3 มิติ"
+  },
+  "Home": {
+    "title": "Bloom Builder",
+    "tagline": "จัดช่อดอกไม้ในแบบของคุณ — เร็ว ๆ นี้"
+  },
+  "Health": {
+    "heading": "สถานะระบบ",
+    "checking": "กำลังตรวจสอบ…",
+    "api": "API",
+    "database": "ฐานข้อมูล",
+    "replicaSet": "Replica set",
+    "latency": "เวลาตอบสนอง",
+    "latencyValue": "{ms} มิลลิวินาที",
+    "up": "ปกติ",
+    "down": "ใช้งานไม่ได้",
+    "unreachable": "ติดต่อไม่ได้",
+    "standalone": "ไม่มี (standalone)",
+    "lastChecked": "ตรวจล่าสุด {time}",
+    "refresh": "ตรวจอีกครั้ง"
+  },
+  "Errors": {
+    "DB_UNAVAILABLE": "ฐานข้อมูลยังไม่พร้อมใช้งาน",
+    "VALIDATION_ERROR": "ข้อมูลไม่ถูกต้อง",
+    "NOT_FOUND": "ไม่พบข้อมูลที่ต้องการ",
+    "INTERNAL_ERROR": "เกิดข้อผิดพลาดในระบบ",
+    "NETWORK_ERROR": "ติดต่อเซิร์ฟเวอร์ไม่ได้",
+    "UNKNOWN": "เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ"
+  }
+}

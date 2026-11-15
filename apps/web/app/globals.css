@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-petal: #f6c1cc;
+  --color-petal-dark: #c9566e;
+  --color-leaf: #6f9c76;
+  --color-paper: #fbf7f2;
+  --color-ink: #2d2a32;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}

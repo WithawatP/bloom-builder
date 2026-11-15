@@ -1,0 +1,24 @@
+# Local MongoDB as a single-node replica set (rs0) — transactions need a replica set.
+# Start:  docker compose up -d --wait   (waits until the replica set has a PRIMARY)
+# URI:    mongodb://localhost:27017/bloom_builder?replicaSet=rs0
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: bloom-builder-mongo
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all', '--port', '27017']
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+      - ./docker/mongo:/scripts:ro
+    healthcheck:
+      # Initiates the replica set on first run (idempotent) and reports healthy once PRIMARY.
+      test: ['CMD', 'mongosh', '--quiet', '--file', '/scripts/init-replica.js']
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
