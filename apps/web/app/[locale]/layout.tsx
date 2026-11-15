@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { routing } from '@/i18n/routing';
+import { fontVariables } from '../fonts';
 import '../globals.css';
 
 export function generateStaticParams() {
@@ -27,7 +28,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
   setRequestLocale(locale);
 
   return (
-    <html lang={locale}>
+    <html lang={locale} className={fontVariables}>
       <body className="min-h-dvh antialiased">
         <NextIntlClientProvider>
           <QueryProvider>{children}</QueryProvider>

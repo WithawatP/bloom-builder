@@ -22,14 +22,14 @@ function isKnownErrorCode(code: string): code is KnownErrorCode {
 type Tone = 'up' | 'down' | 'pending';
 
 function Dot({ tone }: { tone: Tone }) {
-  const color = tone === 'up' ? 'bg-leaf' : tone === 'down' ? 'bg-petal-dark' : 'bg-ink/30';
+  const color = tone === 'up' ? 'bg-primary' : tone === 'down' ? 'bg-destructive' : 'bg-neutral/30';
   return <span aria-hidden className={`inline-block size-2.5 shrink-0 rounded-full ${color}`} />;
 }
 
 function Row({ label, value, tone }: { label: string; value: string; tone?: Tone }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
-      <dt className="text-sm text-ink/70">{label}</dt>
+      <dt className="text-sm text-neutral/70">{label}</dt>
       <dd className="flex items-center gap-2 text-sm font-medium">
         {tone && <Dot tone={tone} />}
         {value}
@@ -63,16 +63,16 @@ export function HealthStatus() {
     <section
       aria-labelledby="health-heading"
       aria-busy={isFetching}
-      className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-ink/5"
+      className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-neutral/5"
     >
       <h2 id="health-heading" className="mb-2 text-base font-semibold">
         {t('heading')}
       </h2>
 
       {isPending ? (
-        <p className="py-2.5 text-sm text-ink/60">{t('checking')}</p>
+        <p className="py-2.5 text-sm text-neutral/60">{t('checking')}</p>
       ) : (
-        <dl className="divide-y divide-ink/5">
+        <dl className="divide-y divide-neutral/5">
           <Row
             label={t('api')}
             value={apiReachable ? t('up') : t('unreachable')}
@@ -93,16 +93,19 @@ export function HealthStatus() {
       )}
 
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-petal/30 px-3 py-2 text-sm text-petal-dark">
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
           {tErr(isKnownErrorCode(error.code) ? error.code : 'UNKNOWN')}
           {downReason && (
-            <span className="mt-1 block text-xs text-ink/50">{downReason.mongo.reason}</span>
+            <span className="mt-1 block text-xs text-neutral/50">{downReason.mongo.reason}</span>
           )}
         </p>
       )}
 
       <div className="mt-4 flex items-center justify-between gap-3">
-        <span className="text-xs text-ink/50">
+        <span className="text-xs text-neutral/50">
           {checkedAt > 0 &&
             t('lastChecked', { time: format.dateTime(checkedAt, { timeStyle: 'medium' }) })}
         </span>
@@ -110,7 +113,7 @@ export function HealthStatus() {
           type="button"
           onClick={() => void refetch()}
           disabled={isFetching}
-          className="min-h-11 rounded-full bg-petal-dark px-4 text-sm font-medium text-white transition-opacity disabled:opacity-50"
+          className="min-h-11 rounded-full bg-primary px-4 text-sm font-medium text-white transition-opacity disabled:opacity-50"
         >
           {t('refresh')}
         </button>

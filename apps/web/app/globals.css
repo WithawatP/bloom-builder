@@ -1,15 +1,40 @@
 @import 'tailwindcss';
 
+/*
+ * Bloom Builder theme — see CLAUDE.md "Theme". Do not change these values.
+ * Every --color-* becomes a Tailwind colour (bg-primary, text-neutral, bg-D-background, ...),
+ * every --font-* a font utility (font-display, font-body).
+ *
+ * Fonts are self-hosted by next/font (app/fonts.ts), which exposes hashed family names via
+ * --font-literata / --font-plus-jakarta-sans / --font-noto-serif-thai / --font-noto-sans-thai
+ * on <html>. The quoted family names stay in the stack as declared; the Thai fonts come before
+ * the generic family because Literata and Plus Jakarta Sans have no Thai glyphs.
+ */
 @theme {
-  --color-petal: #f6c1cc;
-  --color-petal-dark: #c9566e;
-  --color-leaf: #6f9c76;
-  --color-paper: #fbf7f2;
-  --color-ink: #2d2a32;
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #586158;
+  --color-secondary: #f9f6f0;
+  --color-accent: #f3f3f0;
+  --color-neutral: #4a4a4a;
+  --color-tertiary: #f3f3f0;
+  --color-base-100: #fbf9f8;
+  --color-background: #fbf9f8;
+  --color-destructive: #8f4748;
+  /* Admin / dashboard surfaces (/admin/*). */
+  --color-D-background: #f4f7f8;
+  --color-D-text: #475486;
+
+  --font-display:
+    var(--font-literata), 'Literata', var(--font-noto-serif-thai), 'Noto Serif Thai', serif;
+  --font-body:
+    var(--font-plus-jakarta-sans), 'Plus Jakarta Sans', var(--font-noto-sans-thai),
+    'Noto Sans Thai', sans-serif;
+  /* Tailwind's preflight and `font-sans` use --font-sans; point it at the body stack. */
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-display);
 }
 
 body {
-  background-color: var(--color-paper);
-  color: var(--color-ink);
+  background-color: var(--color-background);
+  color: var(--color-neutral);
+  font-family: var(--font-body);
 }

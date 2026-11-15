@@ -42,6 +42,28 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - 3D: until real `.glb` models exist, use placeholder primitives colored by `flower.colorHex`. Wrapping paper and ribbon are procedural meshes (color change = material color change).
 - Commit messages: Conventional Commits (`feat(api): ...`).
 
+## Theme
+Defined in `apps/web/app/globals.css` (Tailwind v4 `@theme`). **Do not change these values**; use the tokens instead of raw hex or Tailwind palette colours.
+
+| Token | Value | Use |
+|---|---|---|
+| `primary` | `#586158` | primary actions, headings, brand |
+| `secondary` | `#f9f6f0` | secondary surfaces |
+| `accent` | `#f3f3f0` | accent surfaces |
+| `tertiary` | `#f3f3f0` | tertiary surfaces |
+| `neutral` | `#4a4a4a` | body text (default text colour) |
+| `base-100` | `#fbf9f8` | base surface |
+| `background` | `#fbf9f8` | page background (default) |
+| `destructive` | `#8F4748` | errors, delete, sold out |
+| `D-background` | `#F4F7F8` | admin/dashboard page background (`/admin/*`) |
+| `D-text` | `#475486` | admin/dashboard text (`/admin/*`) |
+
+- Classes: `bg-background text-neutral`, `bg-primary text-secondary`, `text-destructive`, `bg-D-background text-D-text`, opacity modifiers like `text-neutral/70`.
+- Fonts (loaded with `next/font/google` in `apps/web/app/fonts.ts`, variables applied on `<html>`):
+  - `font-display` = Literata → **Noto Serif Thai** (Thai fallback) → serif — headings
+  - `font-body` = Plus Jakarta Sans → **Noto Sans Thai** (Thai fallback) → sans-serif — default for `body` and `font-sans`
+- Literata / Plus Jakarta Sans have no Thai glyphs, so the Noto Thai font must stay before the generic family in each stack.
+
 ## Team boundaries (when running parallel agents)
 | Team | May edit |
 |---|---|
