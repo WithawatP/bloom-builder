@@ -67,6 +67,24 @@ Defined in `apps/web/app/globals.css` (Tailwind v4 `@theme`). **Do not change th
   - `font-body` = Plus Jakarta Sans → **Noto Sans Thai** (Thai fallback) → sans-serif — default for `body` and `font-sans`
 - Literata / Plus Jakarta Sans have no Thai glyphs, so the Noto Thai font must stay before the generic family in each stack.
 
+## Design authority
+When design guidance conflicts, the order of precedence is:
+
+1. `docs/SPEC.md` and this `CLAUDE.md` (including **Theme** above)
+2. `DESIGN.md` (does not exist yet; applies once it is written)
+3. The `design-taste-frontend` skill (taste-skill, `.claude/skills/design-taste-frontend/`, project scope, pinned in `skills-lock.json`)
+
+taste-skill is written for marketing websites. Treat it as **taste guidance only** (hierarchy, spacing, copy quality, hover/press feedback, accessibility, 44px tap targets, reduced motion), mainly for the landing page. Specifically:
+
+- **Never change the theme colours or fonts because of the skill.** No dealt palettes or font pairings (`start.mjs deal|css|brand`), no `:root` blocks from the skill, no violet ban applied to product data (a flower's `colorHex`, e.g. lavender, is catalog data, not page design).
+- **Thai first:** the skill has no Thai support (its font library has no Thai faces and uses tight negative heading tracking). Keep the Noto Thai fallbacks, do not apply negative letter-spacing to Thai text, and do not apply its English word-count/copy-lint rules to Thai copy. Every string still goes through next-intl.
+- **The 3D builder is the product.** The skill classes florists/shops as "place" pages (photo-led, no WebGL, no tabs, no carousels, static WebGL fallback on phones). None of that applies: the builder keeps its WebGL scene on mobile, the bottom-sheet tabs and horizontal card carousel from SPEC §6, and its animations (reduce them under `prefers-reduced-motion`, never replace the scene with a still).
+- **App pages are not marketing sections:** builder, checkout, orders, account and `/admin/*` ignore "one section per screen", hero entrance, dealt moments, photo counts and the "never a generic dashboard" rule. Admin uses `D-background` / `D-text` and the dashboard in SPEC §8.
+- **Addresses and phones:** the skill's rule 9 (no house number, postcode or real phone format) is for marketing contact blocks only. Address forms, order details, seed data and receipts show full Thai addresses, postcodes and phone numbers.
+- **Stack:** never switch Next.js to `output: 'export'`, never copy the skill's kit into `public/assets`, never use its `starter.html` markup, stand-in photo search, or icon download.
+- **Do not run the skill's scripts** (`gate.mjs`, `start.mjs`, `consistency.mjs`, `photos.mjs`, `icons.mjs`, `shoot.mjs`, `perf.mjs`, …) and never arm its build (`gate.mjs --start`, `.taste-skill/build.json`). **Gate/checker results do not apply to the builder, checkout or admin pages.** `.taste-skill/` is gitignored.
+- **The skill's Stop hook is removed** from our copy of `SKILL.md` (it ran `gate.mjs` on every stop, launching headless Chrome). `npx skills list` therefore reports it as "modified". After `npx skills update`, remove the `hooks:` block again before committing.
+
 ## Team boundaries (when running parallel agents)
 | Team | May edit |
 |---|---|

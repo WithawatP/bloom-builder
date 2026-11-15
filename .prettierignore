@@ -9,3 +9,5 @@ apps/web/public/models
 assets/blender
 docs/SPEC.md
 CLAUDE.md
+.claude/skills
+skills-lock.json
