@@ -65,8 +65,64 @@
   },
   "Builder": {
     "title": "Bouquet Room",
-    "comingSoon": "The 3D bouquet room opens soon.",
-    "seePresets": "See my presets"
+    "home": "Back to home",
+    "loading": "Getting the studio ready",
+    "loadError": "Couldn't load the flowers",
+    "retry": "Try again",
+    "emptyCatalog": "There are no flowers to choose from right now",
+    "categories": {
+      "label": "Categories",
+      "flowers": "Flowers",
+      "papers": "Paper",
+      "ribbons": "Ribbon",
+      "presets": "Presets"
+    },
+    "panel": {
+      "flowers": "Flowers",
+      "papers": "Wrapping paper",
+      "ribbons": "Ribbon",
+      "presets": "Presets",
+      "perStem": "Price per stem",
+      "pickOne": "Pick one"
+    },
+    "tile": {
+      "soldOut": "Sold out",
+      "remaining": "{count} left",
+      "inBouquet": "{count} in bouquet",
+      "add": "Add {name}, {price}",
+      "selected": "Selected"
+    },
+    "stemCounter": "{count} / {max} stems",
+    "stemCounterLabel": "{count} of {max} stems in the bouquet",
+    "bouquetSummary": "In the bouquet: {items}",
+    "bouquetEmpty": "The bouquet is empty. Tap a flower card to add one",
+    "tools": {
+      "label": "Tools",
+      "rotate": "Rotate view",
+      "reset": "Reset view",
+      "undo": "Undo",
+      "remove": "Remove selected flower"
+    },
+    "dragHint": "Drag a flower to arrange it · tap one, then the bin, to remove it",
+    "total": "Total",
+    "order": "Order",
+    "orderLabel": "Order, total {total} baht",
+    "excludesDelivery": "Delivery not included",
+    "needStem": "Add at least one stem to order",
+    "orderSoon": "Ordering opens soon",
+    "presetsSoon": "Saving presets opens soon",
+    "seePresets": "See my presets",
+    "toast": {
+      "bouquetFull": "The bouquet is full (up to {max} stems)",
+      "notEnoughStock": "Only {count} {name} left",
+      "soldOut": "{name} is sold out",
+      "removed": "Removed {name} from the bouquet"
+    },
+    "scene": {
+      "label": "3D bouquet scene",
+      "loading": "Loading the 3D scene",
+      "noWebgl": "This device can't show the 3D scene, but you can still pick flowers and see the price from the panel"
+    }
   },
   "Orders": {
     "title": "Orders",

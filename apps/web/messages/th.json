@@ -65,8 +65,64 @@
   },
   "Builder": {
     "title": "ห้องจัดช่อ",
-    "comingSoon": "ห้องจัดช่อแบบ 3 มิติกำลังจะเปิดเร็ว ๆ นี้",
-    "seePresets": "ดู Preset ของฉัน"
+    "home": "กลับหน้าแรก",
+    "loading": "กำลังเตรียมห้องจัดช่อ",
+    "loadError": "โหลดรายการดอกไม้ไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "emptyCatalog": "ตอนนี้ยังไม่มีดอกไม้ให้เลือก",
+    "categories": {
+      "label": "หมวด",
+      "flowers": "ดอกไม้",
+      "papers": "กระดาษ",
+      "ribbons": "โบว์",
+      "presets": "Preset"
+    },
+    "panel": {
+      "flowers": "ดอกไม้",
+      "papers": "กระดาษห่อ",
+      "ribbons": "โบว์",
+      "presets": "Preset",
+      "perStem": "ราคาต่อก้าน",
+      "pickOne": "เลือกได้ 1 แบบ"
+    },
+    "tile": {
+      "soldOut": "หมดชั่วคราว",
+      "remaining": "เหลือ {count}",
+      "inBouquet": "ในช่อ {count} ก้าน",
+      "add": "เพิ่ม{name} {price}",
+      "selected": "เลือกอยู่"
+    },
+    "stemCounter": "{count} / {max} ก้าน",
+    "stemCounterLabel": "ในช่อมี {count} จาก {max} ก้าน",
+    "bouquetSummary": "ในช่อ: {items}",
+    "bouquetEmpty": "ช่อยังว่างอยู่ แตะการ์ดดอกไม้เพื่อเพิ่ม",
+    "tools": {
+      "label": "เครื่องมือ",
+      "rotate": "หมุนมุมมอง",
+      "reset": "รีเซ็ตมุมมอง",
+      "undo": "ย้อนกลับ",
+      "remove": "เอาดอกที่เลือกออก"
+    },
+    "dragHint": "ลากดอกเพื่อจัดตำแหน่ง · แตะดอกแล้วกดถังขยะเพื่อเอาออก",
+    "total": "รวม",
+    "order": "สั่งซื้อ",
+    "orderLabel": "สั่งซื้อ ราคารวม {total} บาท",
+    "excludesDelivery": "ยังไม่รวมค่าส่ง",
+    "needStem": "เพิ่มดอกไม้อย่างน้อย 1 ก้านก่อนสั่งซื้อ",
+    "orderSoon": "การสั่งซื้อจะเปิดเร็ว ๆ นี้",
+    "presetsSoon": "การเซฟ Preset จะเปิดเร็ว ๆ นี้",
+    "seePresets": "ดู Preset ของฉัน",
+    "toast": {
+      "bouquetFull": "ช่อเต็มแล้ว (สูงสุด {max} ก้าน)",
+      "notEnoughStock": "{name} เหลือเพียง {count} ก้าน",
+      "soldOut": "{name} หมดชั่วคราว",
+      "removed": "เอา{name}ออกจากช่อแล้ว"
+    },
+    "scene": {
+      "label": "ฉากช่อดอกไม้ 3 มิติ",
+      "loading": "กำลังโหลดฉาก 3 มิติ",
+      "noWebgl": "อุปกรณ์นี้แสดงฉาก 3 มิติไม่ได้ แต่ยังเลือกดอกไม้และดูราคาจากแผงได้ตามปกติ"
+    }
   },
   "Orders": {
     "title": "คำสั่งซื้อ",

@@ -12,4 +12,4 @@ CLAUDE.md
 .claude/skills
 skills-lock.json
 DESIGN.md
-apps/web/lib/thai-address/data.json
+packages/shared/src/thai-address/data.json

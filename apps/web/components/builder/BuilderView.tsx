@@ -1,0 +1,224 @@
+'use client';
+
+import {
+  type CatalogFlower,
+  type CatalogResponse,
+  type Locale,
+  MAX_STEMS_PER_BOUQUET,
+} from '@bloom-builder/shared';
+import { useLocale, useTranslations } from 'next-intl';
+import { type MouseEvent, useCallback, useEffect, useMemo } from 'react';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { useToast } from '@/components/ui/Toast';
+import { previewPrice } from '@/lib/builder/price';
+import { useCatalog } from '@/lib/queries/catalog';
+import { useBuilderStore } from '@/stores/builder-store';
+import { useBuilderUiStore } from '@/stores/builder-ui-store';
+import { BuilderHeader } from './BuilderHeader';
+import { CategoryRail } from './CategoryRail';
+import { OptionPanel } from './OptionPanel';
+import { SceneSkeleton, SceneSlot } from './SceneSlot';
+import { StemCounter } from './StemCounter';
+import { ToolButtons } from './ToolButtons';
+import { TotalBar } from './TotalBar';
+
+/** The /builder page (docs/SPEC.md §6, DESIGN.md §9, Figma builder frames). */
+export function BuilderView() {
+  const t = useTranslations('Builder');
+  const { data: catalog, isPending, isError, refetch, isRefetching } = useCatalog();
+  const syncCatalog = useBuilderStore((s) => s.syncCatalog);
+
+  useEffect(() => {
+    if (catalog) syncCatalog(catalog);
+  }, [catalog, syncCatalog]);
+
+  let content;
+  if (catalog) {
+    content = <Workspace catalog={catalog} />;
+  } else if (isPending) {
+    content = (
+      <div
+        role="status"
+        aria-label={t('loading')}
+        className="grid min-h-0 flex-1 place-items-center"
+      >
+        <SceneSkeleton />
+      </div>
+    );
+  } else if (isError) {
+    content = (
+      <div className="grid flex-1 place-items-center">
+        <EmptyState
+          message={t('loadError')}
+          action={
+            <Button variant="secondary" loading={isRefetching} onClick={() => void refetch()}>
+              {t('retry')}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh">
+      <BuilderHeader />
+      {content}
+    </div>
+  );
+}
+
+function Workspace({ catalog }: { catalog: CatalogResponse }) {
+  const t = useTranslations('Builder');
+  const locale = useLocale() as Locale;
+  const toast = useToast();
+
+  const stems = useBuilderStore((s) => s.stems);
+  const paperId = useBuilderStore((s) => s.paperId);
+  const ribbonId = useBuilderStore((s) => s.ribbonId);
+  const addStem = useBuilderStore((s) => s.addStem);
+  const removeStem = useBuilderStore((s) => s.removeStem);
+  const undo = useBuilderStore((s) => s.undo);
+  const setPaper = useBuilderStore((s) => s.setPaper);
+  const setRibbon = useBuilderStore((s) => s.setRibbon);
+
+  const category = useBuilderUiStore((s) => s.category);
+  const selectedStemId = useBuilderUiStore((s) => s.selectedStemId);
+  const selectStem = useBuilderUiStore((s) => s.selectStem);
+  const setSpawnOrigin = useBuilderUiStore((s) => s.setSpawnOrigin);
+  const shake = useBuilderUiStore((s) => s.shake);
+
+  const flowersById = useMemo(
+    () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
+    [catalog.flowers],
+  );
+  const stemCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const stem of stems) counts.set(stem.flowerId, (counts.get(stem.flowerId) ?? 0) + 1);
+    return counts;
+  }, [stems]);
+  const price = previewPrice({
+    stems,
+    flowersById,
+    paper: catalog.papers.find((p) => p.id === paperId),
+    ribbon: catalog.ribbons.find((r) => r.id === ribbonId),
+  });
+
+  const onAddFlower = useCallback(
+    (flower: CatalogFlower, event: MouseEvent<HTMLButtonElement>) => {
+      const result = addStem(flower);
+      const name = flower.name[locale];
+      if (result.ok) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setSpawnOrigin(result.stem.id, {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        });
+      } else if (result.reason === 'bouquet_full') {
+        shake();
+        toast(t('toast.bouquetFull', { max: MAX_STEMS_PER_BOUQUET }));
+      } else if (result.reason === 'not_enough_stock') {
+        toast(t('toast.notEnoughStock', { name, count: flower.sellableStock }));
+      } else {
+        toast(t('toast.soldOut', { name }));
+      }
+    },
+    [addStem, locale, setSpawnOrigin, shake, toast, t],
+  );
+
+  const removeSelected = useCallback(() => {
+    if (!selectedStemId) return;
+    const stem = stems.find((s) => s.id === selectedStemId);
+    selectStem(null);
+    if (!stem) return;
+    removeStem(stem.id);
+    const flower = flowersById.get(stem.flowerId);
+    if (flower) toast(t('toast.removed', { name: flower.name[locale] }));
+  }, [flowersById, locale, removeStem, selectStem, selectedStemId, stems, t, toast]);
+
+  // Keyboard: Delete/Backspace removes the selected stem, Esc clears it, Ctrl/⌘+Z undoes.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if ((event.key === 'Delete' || event.key === 'Backspace') && selectedStemId) {
+        event.preventDefault();
+        removeSelected();
+      } else if (event.key === 'Escape' && selectedStemId) {
+        selectStem(null);
+      } else if (event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        undo();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [removeSelected, selectStem, selectedStemId, undo]);
+
+  const summary =
+    stems.length === 0
+      ? t('bouquetEmpty')
+      : t('bouquetSummary', {
+          items: [...stemCounts]
+            .map(([id, n]) => `${flowersById.get(id)?.name[locale] ?? ''} ×${n}`)
+            .join(', '),
+        });
+
+  return (
+    <div
+      id="builder-main"
+      tabIndex={-1}
+      className={[
+        'grid min-h-0 flex-1 outline-none',
+        // Phones: categories → scene (≥ 40% of the height) → bottom sheet with tiles + total.
+        "grid-cols-1 grid-rows-[auto_minmax(40dvh,1fr)_auto_auto] [grid-template-areas:'rail'_'stage'_'panel'_'total']",
+        // Tablets: vertical rail, scene on top, full-width panel below (DESIGN.md §9).
+        "md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto_auto] md:gap-x-6 md:pl-6 md:[grid-template-areas:'rail_stage'_'rail_panel'_'rail_total']",
+        // Desktop: rail | scene | tools | panel (≤ 480px), total bar bottom-right.
+        "lg:grid-cols-[auto_minmax(420px,1fr)_auto_minmax(0,480px)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-8 lg:px-11 lg:pt-2 lg:pb-8 lg:[grid-template-areas:'rail_stage_tools_panel'_'rail_stage_tools_total']",
+      ].join(' ')}
+    >
+      <CategoryRail className="px-6 pt-2 pb-1 [grid-area:rail] short:pt-1 short:pb-0 md:px-0 md:pt-4" />
+
+      <section aria-label={t('scene.label')} className="relative min-h-0 [grid-area:stage]">
+        <div className="absolute inset-0">
+          <SceneSlot catalog={catalog} />
+        </div>
+        <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center md:top-4">
+          <StemCounter />
+        </div>
+        <p className="pointer-events-none absolute inset-x-0 bottom-2 hidden text-center text-xs text-muted md:block">
+          {t('dragHint')}
+        </p>
+        <p className="sr-only">{summary}</p>
+      </section>
+
+      <ToolButtons
+        onRemoveSelected={removeSelected}
+        className="z-10 mr-4 self-center justify-self-end [grid-area:stage] md:mr-6 lg:mr-0 lg:[grid-area:tools]"
+      />
+
+      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-5 shadow-sheet [grid-area:panel] short:pt-3.5 md:px-6 lg:self-start lg:rounded-panel lg:px-[26px] lg:pt-6 lg:pb-7 lg:float-tray">
+        <OptionPanel
+          category={category}
+          catalog={catalog}
+          stemCounts={stemCounts}
+          paperId={paperId}
+          ribbonId={ribbonId}
+          onAddFlower={onAddFlower}
+          onSelectPaper={(option) => setPaper(option.id)}
+          onSelectRibbon={(option) => setRibbon(option.id)}
+        />
+      </div>
+
+      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:px-6 lg:justify-end lg:self-end lg:bg-transparent lg:p-0 lg:pt-2">
+        <TotalBar
+          stemCount={stems.length}
+          totalSatang={price?.totalSatang ?? null}
+          onOrder={() => toast(t('orderSoon'))}
+        />
+      </div>
+    </div>
+  );
+}

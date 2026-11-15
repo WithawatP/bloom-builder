@@ -19,6 +19,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // The builder has its own compact header (components/builder/BuilderHeader.tsx).
+  if (isActivePath(pathname, routes.builder)) return null;
+
   return (
     <header className="sticky top-0 z-30 bg-background">
       <a
