@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/kongvut/thai-province-data",
   "version": "v3.1.0",
-  "license": "MIT, Copyright (c) 2025 Kongvut Sangkla — see lib/thai-address/LICENSE",
+  "license": "MIT, Copyright (c) 2025 Kongvut Sangkla — see packages/shared/src/thai-address/LICENSE",
   "provinces": [
     {
       "code": "bangkok",

@@ -1,4 +1,4 @@
-import { LOCALES } from '@bloom-builder/shared';
+import { LOCALES, type Locale } from '@bloom-builder/shared';
 import { routes } from '../routes';
 
 const LOCALE_PREFIX = new RegExp(`^/(${LOCALES.join('|')})(?=/|$)`);
@@ -21,4 +21,16 @@ export function safeNextPath(value: string | null | undefined): string | null {
   const pathname = url.pathname.replace(LOCALE_PREFIX, '') || '/';
   if (pathname === routes.login || pathname === routes.register) return null;
   return `${pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * After signing in, the app switches to the language saved in the profile. Returns the locale to
+ * navigate with, or undefined to keep the current one.
+ */
+export function postAuthLocale(
+  profileLocale: Locale | null | undefined,
+  currentLocale: string,
+): Locale | undefined {
+  if (!profileLocale || profileLocale === currentLocale) return undefined;
+  return profileLocale;
 }

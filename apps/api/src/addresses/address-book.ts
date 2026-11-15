@@ -7,7 +7,9 @@ import {
   ErrorCode,
   MAX_ADDRESSES_PER_USER,
   type updateAddressRequestSchema,
+  type ValidationIssue,
 } from '@bloom-builder/shared';
+import { checkServiceArea, type ServiceAreaInput } from '@bloom-builder/shared/thai-address';
 import { Types } from 'mongoose';
 import type { z } from 'zod';
 import { ApiException } from '../common/api-exception';
@@ -21,6 +23,20 @@ function findIndex(list: readonly AddressEntry[], id: string): number {
   const index = list.findIndex((a) => a._id.toHexString() === id);
   if (index === -1) throw notFound('Address');
   return index;
+}
+
+/**
+ * The district and subdistrict must belong to the province (CLAUDE.md rule 9). The province
+ * itself is already checked by the request schema (ADDRESS_PROVINCE_NOT_SERVED).
+ */
+export function assertInServiceArea(address: ServiceAreaInput): void {
+  const result = checkServiceArea(address);
+  if (result.ok) return;
+  const message = `This ${result.field} is not part of the selected province`;
+  const details: ValidationIssue[] = [
+    { path: result.field, message, code: ErrorCode.ADDRESS_OUT_OF_AREA },
+  ];
+  throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.ADDRESS_OUT_OF_AREA, message, details);
 }
 
 function withDefault(list: readonly AddressEntry[], defaultId: Types.ObjectId): AddressEntry[] {
@@ -46,6 +62,7 @@ export function addAddress(
       { max: MAX_ADDRESSES_PER_USER },
     );
   }
+  assertInServiceArea(input);
   const { isDefault, note, ...fields } = input;
   const entry: AddressEntry = { _id: id, ...fields, note: note ?? null, isDefault: false };
   const next = [...list, entry];
@@ -61,6 +78,9 @@ export function updateAddress(
   // zod omits absent keys, so spreading only overwrites the fields that were sent.
   const { note, ...fields } = patch;
   const updated: AddressEntry = { ...(list[index] as AddressEntry), ...fields };
+  // Only re-check the area when it changes, so older addresses can still get a new label.
+  const areaChanged = ['province', 'district', 'subdistrict'].some((key) => key in fields);
+  if (areaChanged) assertInServiceArea(updated);
   if (note !== undefined) updated.note = note === '' ? null : note;
   return list.map((entry, i) => (i === index ? updated : entry));
 }

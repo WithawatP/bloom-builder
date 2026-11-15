@@ -9,13 +9,20 @@ import {
   type TestContext,
 } from './utils/test-app';
 
+const pathumThani: Partial<CreateAddressRequest> = {
+  province: 'pathum_thani',
+  district: 'อำเภอคลองหลวง',
+  subdistrict: 'ตำบลคลองหนึ่ง',
+  postcode: '12120',
+};
+
 const address: CreateAddressRequest = {
   label: 'Home',
   recipientName: 'Somchai',
   recipientPhone: '0812345678',
-  line1: '99/1 Sukhumvit 21',
-  subdistrict: 'Khlong Toei Nuea',
-  district: 'Watthana',
+  line1: '99/1 ซอยสุขุมวิท 21',
+  subdistrict: 'แขวงคลองเตยเหนือ',
+  district: 'เขตวัฒนา',
   province: 'bangkok',
   postcode: '10110',
 };
@@ -54,9 +61,7 @@ describe('/me/addresses (e2e)', () => {
     const first = (await create({ label: 'A' }).expect(201)).body as Address[];
     expect(defaultLabels(first)).toEqual(['A']);
 
-    const second = (
-      await create({ label: 'B', province: 'pathum_thani', postcode: '12120' }).expect(201)
-    ).body as Address[];
+    const second = (await create({ label: 'B', ...pathumThani }).expect(201)).body as Address[];
     expect(second).toHaveLength(2);
     expect(defaultLabels(second)).toEqual(['A']);
 
@@ -138,6 +143,36 @@ describe('/me/addresses (e2e)', () => {
       .send({ province: 'phuket' })
       .expect(400);
     expect((res.body as ApiError).code).toBe('ADDRESS_PROVINCE_NOT_SERVED');
+  });
+
+  it('rejects a district outside the province with 400 ADDRESS_OUT_OF_AREA', async () => {
+    const res = await create({ province: 'pathum_thani' }).expect(400);
+    const body = res.body as ApiError & { details: { path: string; code?: string }[] };
+    expect(body.code).toBe('ADDRESS_OUT_OF_AREA');
+    expect(body.details).toEqual([
+      expect.objectContaining({ path: 'district', code: 'ADDRESS_OUT_OF_AREA' }),
+    ]);
+  });
+
+  it('rejects a subdistrict outside the district with 400 ADDRESS_OUT_OF_AREA', async () => {
+    const res = await create({ subdistrict: 'แขวงคลองตัน' }).expect(400);
+    const body = res.body as ApiError & { details: { path: string; code?: string }[] };
+    expect(body.code).toBe('ADDRESS_OUT_OF_AREA');
+    expect(body.details).toEqual([
+      expect.objectContaining({ path: 'subdistrict', code: 'ADDRESS_OUT_OF_AREA' }),
+    ]);
+  });
+
+  it('checks the merged address on PATCH and accepts a full move', async () => {
+    const [a] = (await create({}).expect(201)).body as Address[];
+    const patch = (body: Partial<CreateAddressRequest>) =>
+      http().patch(`/me/addresses/${a!.id}`).set(bearer(user.accessToken)).send(body);
+
+    const res = await patch({ province: 'pathum_thani' }).expect(400);
+    expect((res.body as ApiError).code).toBe('ADDRESS_OUT_OF_AREA');
+
+    const moved = (await patch(pathumThani).expect(200)).body as Address[];
+    expect(moved[0]).toMatchObject(pathumThani);
   });
 
   it('uses VALIDATION_ERROR for other field problems', async () => {

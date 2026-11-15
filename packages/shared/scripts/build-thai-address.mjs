@@ -1,9 +1,9 @@
-// Regenerates lib/thai-address/data.json from kongvut/thai-province-data (MIT).
+// Regenerates src/thai-address/data.json from kongvut/thai-province-data (MIT).
 // Keeps only the delivery provinces (CLAUDE.md rule 9). Run by hand when the dataset changes:
 //
 //   curl -L -o /tmp/thai.json \
 //     https://raw.githubusercontent.com/kongvut/thai-province-data/refs/heads/master/api/latest/province_with_district_and_sub_district.json
-//   node scripts/build-thai-address.mjs /tmp/thai.json
+//   node packages/shared/scripts/build-thai-address.mjs /tmp/thai.json
 //
 // Thai names keep their administrative prefix (เขต/แขวง, อำเภอ/ตำบล) because the Thai name is
 // what gets stored on the address; English names drop it.
@@ -16,7 +16,7 @@ const PROVINCES = { กรุงเทพมหานคร: 'bangkok', ปท�
 const input = process.argv[2];
 if (!input) {
   console.error(
-    'usage: node scripts/build-thai-address.mjs <province_with_district_and_sub_district.json>',
+    'usage: node packages/shared/scripts/build-thai-address.mjs <province_with_district_and_sub_district.json>',
   );
   process.exit(1);
 }
@@ -54,11 +54,11 @@ if (provinces.length !== Object.keys(PROVINCES).length) {
 const out = {
   source: 'https://github.com/kongvut/thai-province-data',
   version: SOURCE_VERSION,
-  license: 'MIT, Copyright (c) 2025 Kongvut Sangkla — see lib/thai-address/LICENSE',
+  license: 'MIT, Copyright (c) 2025 Kongvut Sangkla — see packages/shared/src/thai-address/LICENSE',
   provinces,
 };
 
-const target = fileURLToPath(new URL('../lib/thai-address/data.json', import.meta.url));
+const target = fileURLToPath(new URL('../src/thai-address/data.json', import.meta.url));
 writeFileSync(target, JSON.stringify(out) + '\n');
 const counts = provinces.map(
   (p) =>

@@ -1,6 +1,7 @@
-import { DELIVERY_PROVINCES } from '@bloom-builder/shared';
+import { DELIVERY_PROVINCES } from '../constants';
 import { describe, expect, it } from 'vitest';
 import {
+  checkServiceArea,
   findSubdistrict,
   formatAddressLine,
   getDistricts,
@@ -46,5 +47,57 @@ describe('thai-address dataset', () => {
     expect(formatAddressLine(address, 'en')).toBe(
       '99/1 ซอยสุขุมวิท 21, Khlong Toei Nuea, Watthana, Bangkok 10110',
     );
+  });
+
+  describe('checkServiceArea', () => {
+    const watthana = { district: 'เขตวัฒนา', subdistrict: 'แขวงคลองเตยเหนือ' };
+
+    it('accepts a district and subdistrict of the province', () => {
+      expect(checkServiceArea({ province: 'bangkok', ...watthana })).toEqual({ ok: true });
+      expect(
+        checkServiceArea({
+          province: 'pathum_thani',
+          district: 'อำเภอคลองหลวง',
+          subdistrict: 'ตำบลคลองหนึ่ง',
+        }),
+      ).toEqual({ ok: true });
+    });
+
+    it('rejects a province outside the delivery area', () => {
+      expect(checkServiceArea({ province: 'chiang_mai', ...watthana })).toEqual({
+        ok: false,
+        field: 'province',
+      });
+    });
+
+    it('rejects a district of another province', () => {
+      expect(checkServiceArea({ province: 'pathum_thani', ...watthana })).toEqual({
+        ok: false,
+        field: 'district',
+      });
+    });
+
+    it('rejects a subdistrict of another district', () => {
+      expect(
+        checkServiceArea({
+          province: 'bangkok',
+          district: 'เขตวัฒนา',
+          subdistrict: 'แขวงคลองตัน',
+        }),
+      ).toEqual({ ok: false, field: 'subdistrict' });
+    });
+
+    it('rejects names without their Thai prefix or in English', () => {
+      expect(
+        checkServiceArea({ province: 'bangkok', district: 'วัฒนา', subdistrict: 'คลองเตยเหนือ' }),
+      ).toEqual({ ok: false, field: 'district' });
+      expect(
+        checkServiceArea({
+          province: 'bangkok',
+          district: 'Watthana',
+          subdistrict: 'Khlong Toei Nuea',
+        }),
+      ).toEqual({ ok: false, field: 'district' });
+    });
   });
 });

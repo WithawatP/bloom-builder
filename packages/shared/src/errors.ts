@@ -28,6 +28,12 @@ export const ErrorCode = {
   // Addresses
   /** Province is not one of DELIVERY_PROVINCES (400). */
   ADDRESS_PROVINCE_NOT_SERVED: 'ADDRESS_PROVINCE_NOT_SERVED',
+  /**
+   * The district or subdistrict is not part of the address's province (400). `details` is a
+   * ValidationIssue[] naming the field. A province outside DELIVERY_PROVINCES is
+   * ADDRESS_PROVINCE_NOT_SERVED instead.
+   */
+  ADDRESS_OUT_OF_AREA: 'ADDRESS_OUT_OF_AREA',
   /** The user already has MAX_ADDRESSES_PER_USER addresses (409). */
   ADDRESS_LIMIT_REACHED: 'ADDRESS_LIMIT_REACHED',
 
@@ -58,7 +64,7 @@ export interface ApiError {
 
 /**
  * One entry of `details` for VALIDATION_ERROR — and for field-level domain errors such as
- * ADDRESS_PROVINCE_NOT_SERVED, which are raised by the same request validation.
+ * ADDRESS_PROVINCE_NOT_SERVED (raised by the same request validation) or ADDRESS_OUT_OF_AREA.
  */
 export interface ValidationIssue {
   /** Dot path of the offending field, e.g. `province` or `name.th`; empty for the whole body. */

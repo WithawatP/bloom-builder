@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { useErrorText } from '@/lib/errors';
 import { useAddresses, useDeleteAddress, useSetDefaultAddress } from '@/lib/queries/account';
-import { formatAddressLine } from '@/lib/thai-address';
+import { formatAddressLine } from '@bloom-builder/shared/thai-address';
 import { AddressFormModal } from './AddressFormModal';
 
 type Editor = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; address: Address };

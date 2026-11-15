@@ -17,6 +17,16 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./thai-address": {
+      "import": {
+        "types": "./dist/thai-address/index.d.ts",
+        "default": "./dist/thai-address/index.js"
+      },
+      "require": {
+        "types": "./dist/thai-address/index.d.cts",
+        "default": "./dist/thai-address/index.cjs"
+      }
     }
   },
   "files": [

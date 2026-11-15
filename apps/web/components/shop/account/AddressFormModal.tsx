@@ -23,7 +23,7 @@ import {
   toAddressRequest,
 } from '@/lib/form/schemas';
 import { useCreateAddress, useUpdateAddress } from '@/lib/queries/account';
-import { findSubdistrict, getDistricts, getSubdistricts } from '@/lib/thai-address';
+import { findSubdistrict, getDistricts, getSubdistricts } from '@bloom-builder/shared/thai-address';
 
 const EMPTY: AddressFormValues = {
   label: '',
