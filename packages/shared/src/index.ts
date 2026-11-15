@@ -11,3 +11,4 @@ export * from './stock-lot';
 export * from './option';
 export * from './delivery-zone';
 export * from './catalog';
+export * from './theme';

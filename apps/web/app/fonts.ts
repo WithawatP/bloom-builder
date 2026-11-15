@@ -1,37 +1,22 @@
-import { Literata, Noto_Sans_Thai, Noto_Serif_Thai, Plus_Jakarta_Sans } from 'next/font/google';
+import { Lexend, Mitr } from 'next/font/google';
 
-// Self-hosted at build time by next/font. Each font exposes a CSS variable that the
-// --font-display / --font-body stacks in globals.css reference. Apply `fontVariables`
-// to <html>. Literata and Plus Jakarta Sans have no Thai glyphs, so the Noto Thai fonts
-// (thai subset only) follow them in the stack and render Thai text.
+// Self-hosted at build time by next/font (DESIGN.md §3, §11). Lexend covers Latin and digits,
+// Mitr covers Thai; the --font-sans stack in globals.css lists Lexend first so the browser
+// picks Mitr only for Thai glyphs. Mitr stops at 500 — never use a heavier weight on Thai text.
 
-const literata = Literata({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-literata',
+const lexend = Lexend({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600'],
+  variable: '--font-lexend',
   display: 'swap',
 });
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-plus-jakarta-sans',
+const mitr = Mitr({
+  subsets: ['thai', 'latin'],
+  weight: ['300', '400', '500'],
+  variable: '--font-mitr',
   display: 'swap',
 });
 
-const notoSerifThai = Noto_Serif_Thai({
-  subsets: ['thai'],
-  variable: '--font-noto-serif-thai',
-  display: 'swap',
-});
-
-const notoSansThai = Noto_Sans_Thai({
-  subsets: ['thai'],
-  variable: '--font-noto-sans-thai',
-  display: 'swap',
-});
-
-export const fontVariables = [
-  literata.variable,
-  plusJakartaSans.variable,
-  notoSerifThai.variable,
-  notoSansThai.variable,
-].join(' ');
+/** Apply to <html>. */
+export const fontVariables = `${lexend.variable} ${mitr.variable}`;

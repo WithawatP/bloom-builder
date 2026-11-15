@@ -1,40 +1,127 @@
 @import 'tailwindcss';
 
 /*
- * Bloom Builder theme — see CLAUDE.md "Theme". Do not change these values.
- * Every --color-* becomes a Tailwind colour (bg-primary, text-neutral, bg-D-background, ...),
- * every --font-* a font utility (font-display, font-body).
+ * Bloom Builder "Cloud Cream" theme — DESIGN.md §11 is the source of these values.
+ * The same values live in packages/shared/src/theme.ts for the 3D scene; app/theme.test.ts
+ * fails if the two drift. Change DESIGN.md first, then both files.
  *
- * Fonts are self-hosted by next/font (app/fonts.ts), which exposes hashed family names via
- * --font-literata / --font-plus-jakarta-sans / --font-noto-serif-thai / --font-noto-sans-thai
- * on <html>. The quoted family names stay in the stack as declared; the Thai fonts come before
- * the generic family because Literata and Plus Jakarta Sans have no Thai glyphs.
+ * Tailwind's default palette and shadows are cleared so only design tokens exist
+ * (bg-cloud, text-ink, shadow-sm, rounded-tile, ...). `static` emits every variable so
+ * custom CSS below can use var(--…) freely.
  */
-@theme {
-  --color-primary: #586158;
-  --color-secondary: #f9f6f0;
-  --color-accent: #f3f3f0;
-  --color-neutral: #4a4a4a;
-  --color-tertiary: #f3f3f0;
-  --color-base-100: #fbf9f8;
-  --color-background: #fbf9f8;
-  --color-destructive: #8f4748;
-  /* Admin / dashboard surfaces (/admin/*). */
-  --color-D-background: #f4f7f8;
-  --color-D-text: #475486;
+@theme static {
+  --color-*: initial;
+  --color-background: #f3ece1;
+  --color-cloud: #fdfaf5;
+  --color-cloud-2: #f8f2e9;
+  --color-ink: #4a3226;
+  --color-muted: #6e5747;
+  --color-line: #e6dccd;
+  --color-olive: #8b8f3c;
+  --color-olive-text: #5f6326;
+  --color-salmon: #e9a593;
+  --color-sky: #8eaedb;
+  --color-peach: #f7e3d4;
+  --color-price: #8a4527;
+  --color-danger: #9a4a36;
+  /* Modal backdrop (DESIGN.md §6): ink at 28%, no blur. */
+  --color-scrim: rgba(74, 50, 38, 0.28);
 
-  --font-display:
-    var(--font-literata), 'Literata', var(--font-noto-serif-thai), 'Noto Serif Thai', serif;
-  --font-body:
-    var(--font-plus-jakarta-sans), 'Plus Jakarta Sans', var(--font-noto-sans-thai),
-    'Noto Sans Thai', sans-serif;
-  /* Tailwind's preflight and `font-sans` use --font-sans; point it at the body stack. */
-  --font-sans: var(--font-body);
-  --font-serif: var(--font-display);
+  /* Lexend has no Thai glyphs; the browser falls back to Mitr for Thai (DESIGN.md §3). */
+  --font-sans: var(--font-lexend), var(--font-mitr), sans-serif;
+
+  /* Thai needs line-height ≥ 1.6 on multi-line text (DESIGN.md §3). */
+  --text-xs--line-height: 1.6;
+  --text-sm--line-height: 1.6;
+  --text-base--line-height: 1.65;
+  --text-lg--line-height: 1.6;
+  --text-xl--line-height: 1.45;
+  --text-2xl--line-height: 1.4;
+  --text-4xl--line-height: 1.3;
+  --text-5xl--line-height: 1.3;
+  /* h2 on phones (DESIGN.md §3). */
+  --text-h2-sm: 17px;
+  --text-h2-sm--line-height: 1.45;
+  /* Total price (DESIGN.md §3). */
+  --text-price: 26px;
+  --text-price--line-height: 1.2;
+
+  --radius-tile: 26px;
+  --radius-card: 28px;
+  --radius-sheet: 32px;
+  --radius-panel: 36px;
+  --radius-field: 16px;
+
+  --shadow-*: initial;
+  --shadow-sm: 0 1px 2px rgba(110, 80, 50, 0.07), 0 6px 14px rgba(110, 80, 50, 0.1);
+  --shadow-md:
+    0 1px 3px rgba(110, 80, 50, 0.07), 0 10px 22px rgba(110, 80, 50, 0.11),
+    0 22px 40px rgba(110, 80, 50, 0.06);
+  --shadow-lg:
+    0 2px 4px rgba(110, 80, 50, 0.07), 0 14px 28px rgba(110, 80, 50, 0.13),
+    0 30px 54px rgba(110, 80, 50, 0.07);
+  --shadow-lift: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  /* Primary (ink) button (DESIGN.md §6). */
+  --shadow-ink: 0 8px 18px rgba(74, 50, 38, 0.22);
+  /* Mobile bottom sheet (DESIGN.md §6). */
+  --shadow-sheet: 0 -12px 32px rgba(110, 80, 50, 0.07);
+
+  /* Motion default (DESIGN.md §8). */
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-body {
-  background-color: var(--color-background);
-  color: var(--color-neutral);
-  font-family: var(--font-body);
+/* Floating surfaces: shadow + white top-edge highlight (DESIGN.md §4). */
+@utility float-sm {
+  box-shadow: var(--shadow-sm), var(--shadow-lift);
+}
+@utility float-md {
+  box-shadow: var(--shadow-md), var(--shadow-lift);
+}
+@utility float-lg {
+  box-shadow: var(--shadow-lg), var(--shadow-lift);
+}
+/* Soft tray for cloud-2 panels — reads as a cushion, not a floating card (DESIGN.md §4). */
+@utility float-tray {
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    /* Long Thai words or emails must wrap, never overflow or get cut. */
+    overflow-wrap: break-word;
+  }
+
+  /* One focus ring everywhere (DESIGN.md §6). */
+  :focus-visible {
+    outline: 3px solid rgba(139, 143, 60, 0.55);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: var(--color-peach);
+    color: var(--color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

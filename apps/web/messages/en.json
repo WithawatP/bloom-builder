@@ -7,21 +7,6 @@
     "title": "Bloom Builder",
     "tagline": "Arrange a bouquet your way — coming soon"
   },
-  "Health": {
-    "heading": "System status",
-    "checking": "Checking…",
-    "api": "API",
-    "database": "Database",
-    "replicaSet": "Replica set",
-    "latency": "Latency",
-    "latencyValue": "{ms} ms",
-    "up": "Up",
-    "down": "Down",
-    "unreachable": "Unreachable",
-    "standalone": "None (standalone)",
-    "lastChecked": "Last checked {time}",
-    "refresh": "Check again"
-  },
   "Errors": {
     "DB_UNAVAILABLE": "The database is not available yet",
     "VALIDATION_ERROR": "Some of the data is invalid",
