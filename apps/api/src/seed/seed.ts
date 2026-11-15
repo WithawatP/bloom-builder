@@ -16,6 +16,8 @@ import { StockLot } from '../stock/stock-lot.schema';
 import { PasswordService } from '../users/password.service';
 import { User } from '../users/user.schema';
 import {
+  RETIRED_SEED_FLOWER_SLUGS,
+  RETIRED_SEED_OPTIONS,
   SEED_CUSTOMER_ADDRESS,
   SEED_DELIVERY_ZONES,
   SEED_FLOWERS,
@@ -40,6 +42,15 @@ export function readSeedEnv(raw: Record<string, string | undefined>): SeedEnv {
   return result.data;
 }
 
+export interface SeedOptions {
+  now?: Date;
+  /**
+   * Delete the flowers, lots and options this seed owns (current and retired seed entries) before
+   * seeding, so a development database picks up a changed demo catalog. Admin-created rows stay.
+   */
+  resetCatalog?: boolean;
+}
+
 export interface SeedSummary {
   flowers: number;
   lots: number;
@@ -48,6 +59,8 @@ export interface SeedSummary {
   users: number;
   /** Documents created by this run (0 on a re-run). */
   inserted: number;
+  /** Seed-owned catalog documents removed by `resetCatalog`. */
+  removed: number;
 }
 
 const SEED_LOT_NOTE = (slug: string, n: number) => `[seed] ${slug} #${n}`;
@@ -55,13 +68,13 @@ const SEED_LOT_NOTE = (slug: string, n: number) => `[seed] ${slug} #${n}`;
 /**
  * Idempotent: every document is upserted by a natural key (slug, type+name, province, email,
  * flower+seed note), so running it again creates nothing new. Catalog rows and lots are only
- * written on insert, so admin edits and sold stock survive a re-run. The two demo accounts always
- * get the role and password from the environment.
+ * written on insert, so admin edits and sold stock survive a re-run (unless `resetCatalog`). The two
+ * demo accounts always get the role and password from the environment.
  */
 export async function runSeed(
   app: INestApplicationContext,
   env: SeedEnv,
-  now: Date = new Date(),
+  { now = new Date(), resetCatalog = false }: SeedOptions = {},
 ): Promise<SeedSummary> {
   const flowers = app.get<Model<Flower>>(getModelToken(Flower.name));
   const lots = app.get<Model<StockLot>>(getModelToken(StockLot.name));
@@ -75,6 +88,23 @@ export async function runSeed(
     inserted += res.upsertedCount ?? 0;
   };
   const today = todayInBusinessTz(now);
+
+  let removed = 0;
+  if (resetCatalog) {
+    const slugs = [...SEED_FLOWERS.map((f) => f.slug), ...RETIRED_SEED_FLOWER_SLUGS];
+    const owned = await flowers.find({ slug: { $in: slugs } }, { _id: 1 }).lean();
+    const ownedIds = owned.map((f) => f._id);
+    const optionKeys = [
+      ...SEED_OPTIONS.map((o) => ({ type: o.type, 'name.en': o.name.en })),
+      ...RETIRED_SEED_OPTIONS.map((o) => ({ type: o.type, 'name.en': o.nameEn })),
+    ];
+    const results = await Promise.all([
+      lots.deleteMany({ flowerId: { $in: ownedIds } }),
+      flowers.deleteMany({ _id: { $in: ownedIds } }),
+      options.deleteMany({ $or: optionKeys }),
+    ]);
+    removed = results.reduce((n, r) => n + r.deletedCount, 0);
+  }
 
   for (const [index, flower] of SEED_FLOWERS.entries()) {
     const { soldOut: _soldOut, ...doc } = flower;
@@ -182,5 +212,6 @@ export async function runSeed(
     deliveryZones: zoneCount,
     users: userCount,
     inserted,
+    removed,
   };
 }

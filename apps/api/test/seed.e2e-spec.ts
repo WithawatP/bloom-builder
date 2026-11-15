@@ -1,7 +1,7 @@
 import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
 import request from 'supertest';
 import { readSeedEnv, runSeed, type SeedEnv } from '../src/seed/seed';
-import { SEED_FLOWERS } from '../src/seed/seed-data';
+import { SEED_FLOWERS, SEED_OPTIONS } from '../src/seed/seed-data';
 import { closeTestApp, createTestApp, type TestContext } from './utils/test-app';
 
 describe('seed (e2e)', () => {
@@ -31,10 +31,10 @@ describe('seed (e2e)', () => {
 
   it('seeds the demo catalog and accounts, and re-running creates no duplicates', async () => {
     const first = await runSeed(ctx.app, env);
-    expect(first).toMatchObject({ flowers: 8, options: 10, deliveryZones: 2, users: 2 });
+    expect(first).toMatchObject({ flowers: 8, options: 6, deliveryZones: 2, users: 2 });
     expect(first.inserted).toBeGreaterThan(0);
     const before = await counts();
-    expect(before).toMatchObject({ flowers: 8, options: 10, deliveryZones: 2, users: 2 });
+    expect(before).toMatchObject({ flowers: 8, options: 6, deliveryZones: 2, users: 2 });
     expect(before.stockLots).toBeGreaterThanOrEqual(16);
 
     const second = await runSeed(ctx.app, env);
@@ -54,9 +54,10 @@ describe('seed (e2e)', () => {
     const catalog = (await request(ctx.app.getHttpServer()).get('/catalog').expect(200))
       .body as CatalogResponse;
     expect(catalog.flowers).toHaveLength(8);
-    expect(catalog.flowers.filter((f) => f.soldOut).map((f) => f.slug)).toEqual(['tulip-yellow']);
-    expect(catalog.papers).toHaveLength(5);
-    expect(catalog.ribbons).toHaveLength(5);
+    expect(catalog.flowers.map((f) => f.slug)).toEqual(SEED_FLOWERS.map((f) => f.slug));
+    expect(catalog.flowers.filter((f) => f.soldOut).map((f) => f.slug)).toEqual(['lily']);
+    expect(catalog.papers).toHaveLength(3);
+    expect(catalog.ribbons).toHaveLength(3);
     expect(catalog.deliveryZones.map((z) => z.province)).toEqual(['bangkok', 'pathum_thani']);
 
     const now = new Date();
@@ -64,6 +65,37 @@ describe('seed (e2e)', () => {
     expect(
       lots.some((l) => (l.expiresAt as Date) < now && (l.quantityRemaining as number) > 0),
     ).toBe(true);
+  });
+
+  it('--reset-catalog replaces old seed rows but keeps admin-created ones', async () => {
+    const flowers = ctx.connection.collection('flowers');
+    const options = ctx.connection.collection('options');
+    const lots = ctx.connection.collection('stockLots');
+    // A flower from the previous seed version, with a lot, and an admin's own flower.
+    const old = await flowers.insertOne({
+      slug: 'sunflower',
+      name: { th: 'ทานตะวัน', en: 'Sunflower' },
+      pricePerStemSatang: 4_500,
+      colorHex: '#f2a900',
+      modelKey: 'sunflower',
+      isActive: true,
+      deletedAt: null,
+    });
+    await lots.insertOne({ flowerId: old.insertedId, quantityReceived: 5, quantityRemaining: 5 });
+    await flowers.insertOne({ slug: 'orchid', name: { th: 'กล้วยไม้', en: 'Orchid' } });
+    await options.insertOne({ type: 'ribbon', name: { th: 'ทอง', en: 'Gold' } });
+    // An admin edit of a seed row is reset to the seed value.
+    await flowers.updateOne({ slug: 'peony' }, { $set: { pricePerStemSatang: 1 } });
+
+    const summary = await runSeed(ctx.app, env, { resetCatalog: true });
+    expect(summary.removed).toBeGreaterThan(0);
+    expect(await flowers.findOne({ slug: 'sunflower' })).toBeNull();
+    expect(await lots.countDocuments({ flowerId: old.insertedId })).toBe(0);
+    expect(await flowers.findOne({ slug: 'orchid' })).not.toBeNull();
+    expect(await options.findOne({ 'name.en': 'Gold' })).toBeNull();
+    expect(await options.countDocuments()).toBe(SEED_OPTIONS.length);
+    expect((await flowers.findOne({ slug: 'peony' }))?.pricePerStemSatang).toBe(8_000);
+    await flowers.deleteOne({ slug: 'orchid' });
   });
 
   it('creates working admin and customer logins from the environment', async () => {

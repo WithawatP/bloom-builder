@@ -1,5 +1,7 @@
-// Demo catalog for `pnpm --filter api seed`. Prices are integer satang (20–80 THB per stem).
-import type { DeliveryProvince, OptionType } from '@bloom-builder/shared';
+// Demo catalog for `pnpm --filter api seed`. Prices are integer satang.
+// Flowers, prices and order follow the builder frames in Figma (docs/design/builder-notes.md);
+// colours come from the seed palette in DESIGN.md §7 (`seedPalette`), never typed hex.
+import { type DeliveryProvince, type OptionType, seedPalette } from '@bloom-builder/shared';
 
 export interface SeedFlower {
   slug: string;
@@ -12,7 +14,58 @@ export interface SeedFlower {
   soldOut?: boolean;
 }
 
+const { flowers: palette } = seedPalette;
+
 export const SEED_FLOWERS: SeedFlower[] = [
+  {
+    slug: 'rose-pink',
+    name: { th: 'กุหลาบชมพู', en: 'Pink rose' },
+    description: { th: 'กุหลาบสีชมพูอ่อนหวาน', en: 'Soft pink rose' },
+    pricePerStemSatang: 4_500,
+    colorHex: palette.rosePink,
+    modelKey: 'rose_pink',
+  },
+  {
+    slug: 'peony',
+    name: { th: 'พีโอนี', en: 'Peony' },
+    description: { th: 'พีโอนีกลีบซ้อน ฟูนุ่ม', en: 'Full, fluffy layered peony' },
+    pricePerStemSatang: 8_000,
+    colorHex: palette.peony,
+    modelKey: 'peony',
+  },
+  {
+    slug: 'tulip',
+    name: { th: 'ทิวลิป', en: 'Tulip' },
+    description: { th: 'ทิวลิปสีพีชอุ่น ๆ', en: 'Warm peach tulip' },
+    pricePerStemSatang: 3_500,
+    colorHex: palette.tulip,
+    modelKey: 'tulip',
+  },
+  {
+    slug: 'daisy',
+    name: { th: 'เดซี่', en: 'Daisy' },
+    description: { th: 'เดซี่ขาวเกสรเหลือง สดใส', en: 'Cheerful white daisy' },
+    pricePerStemSatang: 2_000,
+    colorHex: palette.daisy,
+    modelKey: 'daisy',
+  },
+  {
+    slug: 'lily',
+    name: { th: 'ลิลลี่', en: 'Lily' },
+    description: { th: 'ลิลลี่สีครีม กลิ่นหอมอ่อน ๆ', en: 'Fragrant cream lily' },
+    pricePerStemSatang: 6_000,
+    colorHex: palette.lily,
+    modelKey: 'lily',
+    soldOut: true,
+  },
+  {
+    slug: 'hydrangea',
+    name: { th: 'ไฮเดรนเยีย', en: 'Hydrangea' },
+    description: { th: 'ไฮเดรนเยียช่อกลมสีฟ้าหม่น', en: 'Round dusty-blue hydrangea' },
+    pricePerStemSatang: 7_000,
+    colorHex: palette.hydrangea,
+    modelKey: 'hydrangea',
+  },
   {
     slug: 'rose-red',
     name: { th: 'กุหลาบแดง', en: 'Red rose' },
@@ -20,68 +73,32 @@ export const SEED_FLOWERS: SeedFlower[] = [
       th: 'กุหลาบแดงก้านยาว สื่อถึงความรัก',
       en: 'Long-stem red rose, the classic for love',
     },
-    pricePerStemSatang: 6_000,
-    colorHex: '#c8102e',
+    pricePerStemSatang: 5_000,
+    colorHex: palette.roseRed,
     modelKey: 'rose_red',
   },
   {
-    slug: 'rose-pink',
-    name: { th: 'กุหลาบชมพู', en: 'Pink rose' },
-    description: { th: 'กุหลาบสีชมพูอ่อนหวาน', en: 'Soft pink rose' },
-    pricePerStemSatang: 5_500,
-    colorHex: '#f4a6b8',
-    modelKey: 'rose_pink',
-  },
-  {
-    slug: 'tulip-yellow',
-    name: { th: 'ทิวลิปเหลือง', en: 'Yellow tulip' },
-    description: { th: 'ทิวลิปนำเข้าสีเหลืองสดใส', en: 'Bright imported yellow tulip' },
-    pricePerStemSatang: 8_000,
-    colorHex: '#f5c518',
-    modelKey: 'tulip_yellow',
-    soldOut: true,
-  },
-  {
-    slug: 'sunflower',
-    name: { th: 'ทานตะวัน', en: 'Sunflower' },
-    description: { th: 'ทานตะวันดอกใหญ่ สดชื่น', en: 'Big cheerful sunflower' },
-    pricePerStemSatang: 4_500,
-    colorHex: '#f2a900',
-    modelKey: 'sunflower',
-  },
-  {
-    slug: 'lily-white',
-    name: { th: 'ลิลลี่ขาว', en: 'White lily' },
-    description: { th: 'ลิลลี่สีขาว กลิ่นหอมอ่อน ๆ', en: 'Fragrant white lily' },
-    pricePerStemSatang: 7_000,
-    colorHex: '#f5f2e8',
-    modelKey: 'lily_white',
-  },
-  {
-    slug: 'carnation-pink',
-    name: { th: 'คาร์เนชันชมพู', en: 'Pink carnation' },
-    description: { th: 'คาร์เนชันกลีบหยัก อยู่ได้นาน', en: 'Ruffled, long-lasting carnation' },
-    pricePerStemSatang: 3_000,
-    colorHex: '#e87ea1',
-    modelKey: 'carnation_pink',
-  },
-  {
-    slug: 'lavender',
-    name: { th: 'ลาเวนเดอร์', en: 'Lavender' },
-    description: { th: 'ช่อลาเวนเดอร์สีม่วงพาสเทล', en: 'Pastel purple lavender sprig' },
-    pricePerStemSatang: 2_500,
-    colorHex: '#9b7fc4',
-    modelKey: 'lavender',
-  },
-  {
-    slug: 'baby-breath',
-    name: { th: 'ยิปโซ', en: "Baby's breath" },
-    description: { th: 'ดอกเล็กสีขาวสำหรับแซมช่อ', en: 'Tiny white filler flowers' },
-    pricePerStemSatang: 2_000,
-    colorHex: '#fafafa',
-    modelKey: 'baby_breath',
+    slug: 'tulip-white',
+    name: { th: 'ทิวลิปขาว', en: 'White tulip' },
+    description: { th: 'ทิวลิปสีขาวนวล เรียบหรู', en: 'Elegant soft-white tulip' },
+    pricePerStemSatang: 3_500,
+    colorHex: palette.tulipWhite,
+    modelKey: 'tulip_white',
   },
 ];
+
+/**
+ * Slugs an earlier version of this seed created. `--reset-catalog` removes them (and their lots)
+ * so a development database ends up with exactly the current demo catalog.
+ */
+export const RETIRED_SEED_FLOWER_SLUGS = [
+  'tulip-yellow',
+  'sunflower',
+  'lily-white',
+  'carnation-pink',
+  'lavender',
+  'baby-breath',
+] as const;
 
 export interface SeedLot {
   /** Days relative to today (Asia/Bangkok). */
@@ -119,42 +136,36 @@ export interface SeedOption {
   priceSatang: number;
 }
 
+const { papers, ribbons } = seedPalette;
+
+/** Three papers and three ribbons from the DESIGN.md §7 palette (blush + olive is the Figma bouquet). */
 export const SEED_OPTIONS: SeedOption[] = [
-  { type: 'paper', name: { th: 'ครีม', en: 'Cream' }, colorHex: '#f9f6f0', priceSatang: 3_000 },
-  { type: 'paper', name: { th: 'ชมพูอ่อน', en: 'Blush' }, colorHex: '#f4c7c3', priceSatang: 3_500 },
-  { type: 'paper', name: { th: 'เขียวเสจ', en: 'Sage' }, colorHex: '#b5c4b1', priceSatang: 3_500 },
-  { type: 'paper', name: { th: 'คราฟต์', en: 'Kraft' }, colorHex: '#c8a27a', priceSatang: 2_500 },
-  {
-    type: 'paper',
-    name: { th: 'เทาเข้ม', en: 'Charcoal' },
-    colorHex: '#4a4a4a',
-    priceSatang: 4_000,
-  },
+  { type: 'paper', name: { th: 'บลัช', en: 'Blush' }, colorHex: papers.blush, priceSatang: 3_500 },
+  { type: 'paper', name: { th: 'คราฟต์', en: 'Kraft' }, colorHex: papers.kraft, priceSatang: 3_000 },
+  { type: 'paper', name: { th: 'ครีม', en: 'Cream' }, colorHex: papers.cream, priceSatang: 3_500 },
   {
     type: 'ribbon',
-    name: { th: 'ซาตินงาช้าง', en: 'Ivory satin' },
-    colorHex: '#fffff0',
-    priceSatang: 2_000,
-  },
-  {
-    type: 'ribbon',
-    name: { th: 'ชมพูหม่น', en: 'Dusty rose' },
-    colorHex: '#c08081',
-    priceSatang: 2_000,
-  },
-  {
-    type: 'ribbon',
-    name: { th: 'เขียวมะกอก', en: 'Olive' },
-    colorHex: '#586158',
-    priceSatang: 2_000,
-  },
-  { type: 'ribbon', name: { th: 'ทอง', en: 'Gold' }, colorHex: '#d4af37', priceSatang: 2_500 },
-  {
-    type: 'ribbon',
-    name: { th: 'เบอร์กันดี', en: 'Burgundy' },
-    colorHex: '#8f4748',
+    name: { th: 'โอลีฟ', en: 'Olive' },
+    colorHex: ribbons.olive,
     priceSatang: 2_500,
   },
+  {
+    type: 'ribbon',
+    name: { th: 'แซลมอน', en: 'Salmon' },
+    colorHex: ribbons.salmon,
+    priceSatang: 2_500,
+  },
+  { type: 'ribbon', name: { th: 'ฟ้า', en: 'Sky' }, colorHex: ribbons.sky, priceSatang: 2_500 },
+];
+
+/** Options (type + English name) an earlier version of this seed created; see `--reset-catalog`. */
+export const RETIRED_SEED_OPTIONS: { type: OptionType; nameEn: string }[] = [
+  { type: 'paper', nameEn: 'Sage' },
+  { type: 'paper', nameEn: 'Charcoal' },
+  { type: 'ribbon', nameEn: 'Ivory satin' },
+  { type: 'ribbon', nameEn: 'Dusty rose' },
+  { type: 'ribbon', nameEn: 'Gold' },
+  { type: 'ribbon', nameEn: 'Burgundy' },
 ];
 
 export const SEED_DELIVERY_ZONES: { province: DeliveryProvince; feeSatang: number }[] = [

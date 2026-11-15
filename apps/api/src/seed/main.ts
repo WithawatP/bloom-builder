@@ -1,4 +1,6 @@
 // `pnpm --filter api seed` — fills the database in MONGODB_URI with demo data. Safe to re-run.
+// `pnpm --filter api seed -- --reset-catalog` first removes the seed-owned flowers, lots and
+// options (e.g. after the demo catalog changed); admin-created catalog rows are kept.
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { getConnectionToken } from '@nestjs/mongoose';
@@ -18,9 +20,11 @@ async function main(): Promise<void> {
     await connection.asPromise();
     await Promise.all(Object.values(connection.models).map((model) => model.createIndexes()));
 
-    const summary = await runSeed(app, env);
+    const resetCatalog = process.argv.includes('--reset-catalog');
+    const summary = await runSeed(app, env, { resetCatalog });
     logger.log(
-      `done — inserted ${summary.inserted} new documents. Totals: ${summary.flowers} flowers, ` +
+      `done — ${resetCatalog ? `removed ${summary.removed} seed catalog documents, ` : ''}` +
+        `inserted ${summary.inserted} new documents. Totals: ${summary.flowers} flowers, ` +
         `${summary.lots} seed lots, ${summary.options} options, ${summary.deliveryZones} delivery zones, ` +
         `${summary.users} demo accounts (admin: ${env.SEED_ADMIN_EMAIL}, customer: ${env.SEED_CUSTOMER_EMAIL})`,
     );
