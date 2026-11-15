@@ -7,8 +7,8 @@ Portfolio e-commerce app: customers build flower bouquets in a low-poly 3D scene
 ## Stack
 - Monorepo: pnpm workspaces + Turborepo
 - `apps/web`: Next.js (App Router), TypeScript, Tailwind, next-intl (th/en), TanStack Query, Zustand, react-three-fiber + drei, GSAP
-- `apps/api`: NestJS, Mongoose, Passport-JWT, class-validator, @nestjs/schedule, Stripe SDK
-- `packages/shared`: shared types, zod schemas, constants, pricing function
+- `apps/api`: NestJS, Mongoose, Passport-JWT, zod validation (no class-validator), @nestjs/swagger (`/docs`, non-production only), argon2, @nestjs/schedule, Stripe SDK
+- `packages/shared`: shared types, zod schemas (request/response DTOs), error codes, constants, pricing function, Asia/Bangkok date helpers
 - `assets/blender`: .blend sources + export script → `apps/web/public/models/*.glb`
 
 ## Commands
@@ -36,7 +36,10 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 
 ## Conventions
 - TypeScript strict. No `any` without a comment explaining why.
-- API DTOs/types are defined once in `packages/shared` and imported by both apps.
+- API DTOs/types are defined once in `packages/shared` and imported by both apps. In the api, use `@ZodBody(schema)` / `@ZodQuery(schema)` / `@ApiZodResponse(...)` from `apps/api/src/common/zod-openapi.ts` — they validate and document from the same schema. A field-level domain error is a zod custom issue with `params: { code }` (see `addressProvinceInputSchema`); the pipe responds with that code instead of `VALIDATION_ERROR`.
+- Auth: `@Auth()` (signed in) / `@Auth('admin')` from `apps/api/src/auth/auth.decorator.ts` on any controller. Access token = `Authorization: Bearer`; refresh token = httpOnly cookie `bb_refresh` (path `/auth`), rotated on every refresh, reuse revokes the session. The strategy re-reads user + session per request, so disable/role change/logout apply immediately.
+- Calendar dates (lot `expiresAt`, delivery date) are `YYYY-MM-DD` in Asia/Bangkok; use the helpers in `packages/shared/src/dates.ts`. Sellable stock = `SellableStockService` (`apps/api/src/stock`).
+- Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`).
 - Soft delete for flowers and customers (`deletedAt` / `isDisabled`).
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
 - 3D: until real `.glb` models exist, use placeholder primitives colored by `flower.colorHex`. Wrapping paper and ribbon are procedural meshes (color change = material color change).

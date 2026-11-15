@@ -5,6 +5,10 @@ packages:
 # pnpm blocks dependency install scripts by default; only these may run them.
 allowBuilds:
   '@parcel/watcher': true
+  # swagger-ui-dist pulls in @scarf/scarf, whose postinstall only sends install telemetry.
+  '@scarf/scarf': false
   '@swc/core': true
+  # argon2 ships prebuilt binaries; its install script only falls back to a source build.
+  argon2: true
   esbuild: true
   mongodb-memory-server: true

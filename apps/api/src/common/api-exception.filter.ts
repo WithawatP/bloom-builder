@@ -10,8 +10,10 @@ import { type ApiError, ErrorCode, isApiError } from '@bloom-builder/shared';
 import type { Response } from 'express';
 
 function codeForStatus(status: number): ErrorCode {
+  if (status === 401) return ErrorCode.AUTH_UNAUTHORIZED;
+  if (status === 403) return ErrorCode.FORBIDDEN;
   if (status === 404) return ErrorCode.NOT_FOUND;
-  if (status === 400 || status === 422) return ErrorCode.VALIDATION_ERROR;
+  if (status === 400 || status === 413 || status === 422) return ErrorCode.VALIDATION_ERROR;
   return ErrorCode.INTERNAL_ERROR;
 }
 
