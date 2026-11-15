@@ -37,7 +37,11 @@
   "Language": {
     "label": "Language",
     "th": "ไทย",
-    "en": "EN"
+    "en": "EN",
+    "name": {
+      "th": "ไทย",
+      "en": "English"
+    }
   },
   "Province": {
     "bangkok": "Bangkok",
@@ -106,6 +110,74 @@
     "welcome": "Welcome, {name}",
     "loggedOut": "You have signed out",
     "checkingSession": "Checking your sign-in…"
+  },
+  "Account": {
+    "title": "My account",
+    "navLabel": "Account menu",
+    "nav": {
+      "profile": "Profile",
+      "addresses": "Addresses",
+      "presets": "Presets"
+    }
+  },
+  "Profile": {
+    "heading": "Personal details",
+    "loading": "Loading your profile…",
+    "email": "Email",
+    "emailHint": "Used to sign in; it cannot be changed",
+    "name": "Name",
+    "phone": "Phone number",
+    "phoneHint": "Optional; leave empty to remove",
+    "language": "Language",
+    "languageHint": "Language for the site and notification emails",
+    "passwordHeading": "Change password",
+    "passwordLead": "Other devices that are signed in will be signed out.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmNewPassword": "Confirm new password",
+    "passwordHint": "At least {min} characters",
+    "changePassword": "Change password",
+    "passwordChanged": "Your password has been changed"
+  },
+  "Address": {
+    "heading": "Delivery addresses",
+    "count": "{count}/{max} addresses",
+    "add": "Add address",
+    "empty": "No delivery addresses yet. Add one now to check out faster.",
+    "limitReached": "You can save up to {max} addresses. Delete one to add another.",
+    "default": "Default",
+    "makeDefaultAction": "Make default",
+    "defaultSet": "Default address updated",
+    "noteValue": "Note: {note}",
+    "addTitle": "Add delivery address",
+    "editTitle": "Edit delivery address",
+    "label": "Address name",
+    "labelHint": "e.g. Home, Office, Mum's place",
+    "recipientName": "Recipient name",
+    "recipientPhone": "Recipient phone",
+    "line1": "House no., building, soi, road",
+    "line1Hint": "e.g. 99/1 Soi Sukhumvit 21, Sukhumvit Rd",
+    "province": "Province",
+    "district": "District",
+    "subdistrict": "Subdistrict",
+    "khet": "District (khet)",
+    "khwaeng": "Subdistrict (khwaeng)",
+    "amphoe": "District (amphoe)",
+    "tambon": "Subdistrict (tambon)",
+    "chooseProvince": "Choose a province",
+    "choose": "Select…",
+    "postcode": "Postcode",
+    "postcodeHint": "Filled in when you choose the subdistrict",
+    "note": "Note for the courier",
+    "noteHint": "e.g. Leave with the building office, call first",
+    "makeDefault": "Make this my default address",
+    "added": "Address added",
+    "updated": "Address saved",
+    "deleted": "Address deleted",
+    "deleteTitle": "Delete this address?",
+    "deleteBody": "“{label}” will be deleted permanently.",
+    "deleteDefaultBody": "“{label}” will be deleted permanently and your next address becomes the default.",
+    "deleteConfirm": "Delete address"
   },
   "Errors": {
     "DB_UNAVAILABLE": "The database is not available yet",

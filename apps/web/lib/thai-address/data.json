@@ -1,0 +1,568 @@
+{
+  "source": "https://github.com/kongvut/thai-province-data",
+  "version": "v3.1.0",
+  "license": "MIT, Copyright (c) 2025 Kongvut Sangkla — see lib/thai-address/LICENSE",
+  "provinces": [
+    {
+      "code": "bangkok",
+      "name": { "th": "กรุงเทพมหานคร", "en": "Bangkok" },
+      "districts": [
+        {
+          "name": { "th": "เขตคลองเตย", "en": "Khlong Toei" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองตัน", "en": "Khlong Tan" }, "postcode": "10110" },
+            { "name": { "th": "แขวงคลองเตย", "en": "Khlong Toei" }, "postcode": "10110" },
+            { "name": { "th": "แขวงพระโขนง", "en": "Phra Khanong" }, "postcode": "10110" }
+          ]
+        },
+        {
+          "name": { "th": "เขตคลองสาน", "en": "Khlong San" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองต้นไทร", "en": "Khlong Ton Sai" }, "postcode": "10600" },
+            { "name": { "th": "แขวงคลองสาน", "en": "Khlong San" }, "postcode": "10600" },
+            { "name": { "th": "แขวงบางลำภูล่าง", "en": "Bang Lamphu Lang" }, "postcode": "10600" },
+            {
+              "name": { "th": "แขวงสมเด็จเจ้าพระยา", "en": "Somdet Chao Phraya" },
+              "postcode": "10600"
+            }
+          ]
+        },
+        {
+          "name": { "th": "เขตคลองสามวา", "en": "Khlong Sam Wa" },
+          "subdistricts": [
+            { "name": { "th": "แขวงทรายกองดิน", "en": "Sai Kong Din" }, "postcode": "10510" },
+            { "name": { "th": "แขวงทรายกองดินใต้", "en": "Sai Kong Din Tai" }, "postcode": "10510" },
+            { "name": { "th": "แขวงบางชัน", "en": "Bang Chan" }, "postcode": "10510" },
+            { "name": { "th": "แขวงสามวาตะวันตก", "en": "Sam Wa Tawantok" }, "postcode": "10510" },
+            { "name": { "th": "แขวงสามวาตะวันออก", "en": "Sam Wa Tawan-ok" }, "postcode": "10510" }
+          ]
+        },
+        {
+          "name": { "th": "เขตคันนายาว", "en": "Khan Na Yao" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคันนายาว", "en": "Khan Na Yao" }, "postcode": "10230" },
+            { "name": { "th": "แขวงรามอินทรา", "en": "Ram Inthra" }, "postcode": "10230" }
+          ]
+        },
+        {
+          "name": { "th": "เขตจตุจักร", "en": "Chatuchak" },
+          "subdistricts": [
+            { "name": { "th": "แขวงจตุจักร", "en": "Chatuchak" }, "postcode": "10900" },
+            { "name": { "th": "แขวงจอมพล", "en": "Chom Phon" }, "postcode": "10900" },
+            { "name": { "th": "แขวงจันทรเกษม", "en": "Chan Kasem" }, "postcode": "10900" },
+            { "name": { "th": "แขวงลาดยาว", "en": "Lat Yao" }, "postcode": "10900" },
+            { "name": { "th": "แขวงเสนานิคม", "en": "Sena Nikhom" }, "postcode": "10900" }
+          ]
+        },
+        {
+          "name": { "th": "เขตจอมทอง", "en": "Chom Thong" },
+          "subdistricts": [
+            { "name": { "th": "แขวงจอมทอง", "en": "Chom Thong" }, "postcode": "10150" },
+            { "name": { "th": "แขวงบางขุนเทียน", "en": "Bang Khun Thian" }, "postcode": "10150" },
+            { "name": { "th": "แขวงบางค้อ", "en": "Bang Kho" }, "postcode": "10150" },
+            { "name": { "th": "แขวงบางมด", "en": "Bang Mot" }, "postcode": "10150" }
+          ]
+        },
+        {
+          "name": { "th": "เขตดอนเมือง", "en": "Don Mueang" },
+          "subdistricts": [
+            { "name": { "th": "แขวงดอนเมือง", "en": "Don Mueang" }, "postcode": "10210" },
+            { "name": { "th": "แขวงสนามบิน", "en": "Sanam Bin" }, "postcode": "10210" },
+            { "name": { "th": "แขวงสีกัน", "en": "Si Kan" }, "postcode": "10210" }
+          ]
+        },
+        {
+          "name": { "th": "เขตดินแดง", "en": "Din Daeng" },
+          "subdistricts": [
+            { "name": { "th": "แขวงดินแดง", "en": "Din Daeng" }, "postcode": "10400" },
+            { "name": { "th": "แขวงรัชดาภิเษก", "en": "Ratchadaphisek" }, "postcode": "10400" }
+          ]
+        },
+        {
+          "name": { "th": "เขตดุสิต", "en": "Dusit" },
+          "subdistricts": [
+            { "name": { "th": "แขวงดุสิต", "en": "Dusit" }, "postcode": "10300" },
+            {
+              "name": { "th": "แขวงถนนนครไชยศรี", "en": "Thanon Nakhon Chai Si" },
+              "postcode": "10300"
+            },
+            { "name": { "th": "แขวงวชิรพยาบาล", "en": "Wachiraphayaban" }, "postcode": "10300" },
+            { "name": { "th": "แขวงสวนจิตรลดา", "en": "Suan Chit Lada" }, "postcode": "10300" },
+            { "name": { "th": "แขวงสี่แยกมหานาค", "en": "Si Yaek Maha Nak" }, "postcode": "10300" }
+          ]
+        },
+        {
+          "name": { "th": "เขตตลิ่งชัน", "en": "Taling Chan" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองชักพระ", "en": "Khlong Chak Phra" }, "postcode": "10170" },
+            { "name": { "th": "แขวงฉิมพลี", "en": "Chimphli" }, "postcode": "10170" },
+            { "name": { "th": "แขวงตลิ่งชัน", "en": "Taling Chan" }, "postcode": "10170" },
+            { "name": { "th": "แขวงบางเชือกหนัง", "en": "Bang Chueak Nang" }, "postcode": "10170" },
+            { "name": { "th": "แขวงบางพรม", "en": "Bang Phrom" }, "postcode": "10170" },
+            { "name": { "th": "แขวงบางระมาด", "en": "Bang Ramat" }, "postcode": "10170" }
+          ]
+        },
+        {
+          "name": { "th": "เขตทวีวัฒนา", "en": "Thawi Watthana" },
+          "subdistricts": [
+            { "name": { "th": "แขวงทวีวัฒนา", "en": "Thawi Watthana" }, "postcode": "10170" },
+            { "name": { "th": "แขวงศาลาธรรมสพน์", "en": "Sala Thammasop" }, "postcode": "10170" }
+          ]
+        },
+        {
+          "name": { "th": "เขตทุ่งครุ", "en": "Thung Khru" },
+          "subdistricts": [
+            { "name": { "th": "แขวงทุ่งครุ", "en": "Thung Khru" }, "postcode": "10140" },
+            { "name": { "th": "แขวงบางมด", "en": "Bang Mot" }, "postcode": "10140" }
+          ]
+        },
+        {
+          "name": { "th": "เขตธนบุรี", "en": "Thon Buri" },
+          "subdistricts": [
+            { "name": { "th": "แขวงดาวคะนอง", "en": "Dao Khanong" }, "postcode": "10600" },
+            { "name": { "th": "แขวงตลาดพลู", "en": "Talat Phlu" }, "postcode": "10600" },
+            { "name": { "th": "แขวงบางยี่เรือ", "en": "Bang Yi Ruea" }, "postcode": "10600" },
+            { "name": { "th": "แขวงบุคคโล", "en": "Bukkhalo" }, "postcode": "10600" },
+            { "name": { "th": "แขวงวัดกัลยาณ์", "en": "Wat Kanlaya" }, "postcode": "10600" },
+            { "name": { "th": "แขวงสำเหร่", "en": "Samre" }, "postcode": "10600" },
+            { "name": { "th": "แขวงหิรัญรูจี", "en": "Hiran Ruchi" }, "postcode": "10600" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางกอกน้อย", "en": "Bangkok Noi" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางขุนนนท์", "en": "Bang Khun Non" }, "postcode": "10700" },
+            { "name": { "th": "แขวงบางขุนศรี", "en": "Bang Khun Si" }, "postcode": "10700" },
+            { "name": { "th": "แขวงบ้านช่างหล่อ", "en": "Ban Chang Lo" }, "postcode": "10700" },
+            { "name": { "th": "แขวงศิริราช", "en": "Siri Rat" }, "postcode": "10700" },
+            { "name": { "th": "แขวงอรุณอมรินทร์", "en": "Arun Ammarin" }, "postcode": "10700" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางกอกใหญ่", "en": "Bangkok Yai" },
+          "subdistricts": [
+            { "name": { "th": "แขวงวัดท่าพระ", "en": "Wat Tha Phra" }, "postcode": "10600" },
+            { "name": { "th": "แขวงวัดอรุณ", "en": "Wat Arun" }, "postcode": "10600" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางกะปิ", "en": "Bang Kapi" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองจั่น", "en": "Khlong Chan" }, "postcode": "10240" },
+            { "name": { "th": "แขวงหัวหมาก", "en": "Hua Mak" }, "postcode": "10240" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางขุนเทียน", "en": "Bang Khun Thian" },
+          "subdistricts": [
+            { "name": { "th": "แขวงท่าข้าม", "en": "Tha Kham" }, "postcode": "10150" },
+            { "name": { "th": "แขวงแสมดำ", "en": "Samae Dam" }, "postcode": "10150" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางเขน", "en": "Bang Khen" },
+          "subdistricts": [
+            { "name": { "th": "แขวงท่าแร้ง", "en": "Tha Raeng" }, "postcode": "10220" },
+            { "name": { "th": "แขวงอนุสาวรีย์", "en": "Anusawari" }, "postcode": "10220" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางคอแหลม", "en": "Bang Kho Laem" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางคอแหลม", "en": "Bang Kho Laem" }, "postcode": "10120" },
+            { "name": { "th": "แขวงบางโคล่", "en": "Bang Khlo" }, "postcode": "10120" },
+            { "name": { "th": "แขวงวัดพระยาไกร", "en": "Wat Phraya Krai" }, "postcode": "10120" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางแค", "en": "Bang Khae" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางแค", "en": "Bang Khae" }, "postcode": "10160" },
+            { "name": { "th": "แขวงบางแคเหนือ", "en": "Bang Khae Nuea" }, "postcode": "10160" },
+            { "name": { "th": "แขวงบางไผ่", "en": "Bang Phai" }, "postcode": "10160" },
+            { "name": { "th": "แขวงหลักสอง", "en": "Lak Song" }, "postcode": "10160" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางซื่อ", "en": "Bang Sue" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางซื่อ", "en": "Bang Sue" }, "postcode": "10800" },
+            { "name": { "th": "แขวงวงศ์สว่าง", "en": "Wong Sawang" }, "postcode": "10800" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางนา", "en": "Bang Na" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางนาใต้", "en": "Bang Na Tai" }, "postcode": "10260" },
+            { "name": { "th": "แขวงบางนาเหนือ", "en": "Bang Na Nuea" }, "postcode": "10260" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางบอน", "en": "Bang Bon" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองบางบอน", "en": "Khlong Bang Bon" }, "postcode": "10150" },
+            { "name": { "th": "แขวงคลองบางพราน", "en": "Khlong Bang Phran" }, "postcode": "10150" },
+            { "name": { "th": "แขวงบางบอนใต้", "en": "Bang Bon Tai" }, "postcode": "10150" },
+            { "name": { "th": "แขวงบางบอนเหนือ", "en": "Bang Bon Nuea" }, "postcode": "10150" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางพลัด", "en": "Bang Phlat" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางบำหรุ", "en": "Bang Bamru" }, "postcode": "10700" },
+            { "name": { "th": "แขวงบางพลัด", "en": "Bang Phlat" }, "postcode": "10700" },
+            { "name": { "th": "แขวงบางยี่ขัน", "en": "Bang Yi Khan" }, "postcode": "10700" },
+            { "name": { "th": "แขวงบางอ้อ", "en": "Bang O" }, "postcode": "10700" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบางรัก", "en": "Bang Rak" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางรัก", "en": "Bang Rak" }, "postcode": "10500" },
+            { "name": { "th": "แขวงมหาพฤฒาราม", "en": "Maha Phruettharam" }, "postcode": "10500" },
+            { "name": { "th": "แขวงสี่พระยา", "en": "Si Phraya" }, "postcode": "10500" },
+            { "name": { "th": "แขวงสีลม", "en": "Si Lom" }, "postcode": "10500" },
+            { "name": { "th": "แขวงสุริยวงศ์", "en": "Suriyawong" }, "postcode": "10500" }
+          ]
+        },
+        {
+          "name": { "th": "เขตบึงกุ่ม", "en": "Bueng Kum" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองกุ่ม", "en": "Khlong Kum" }, "postcode": "10240" },
+            { "name": { "th": "แขวงนวมินทร์", "en": "Nawamin" }, "postcode": "10240" },
+            { "name": { "th": "แขวงนวลจันทร์", "en": "Nuan Chan" }, "postcode": "10230" }
+          ]
+        },
+        {
+          "name": { "th": "เขตปทุมวัน", "en": "Pathum Wan" },
+          "subdistricts": [
+            { "name": { "th": "แขวงปทุมวัน", "en": "Pathum Wan" }, "postcode": "10330" },
+            { "name": { "th": "แขวงรองเมือง", "en": "Rong Mueang" }, "postcode": "10330" },
+            { "name": { "th": "แขวงลุมพินี", "en": "Lumphini" }, "postcode": "10330" },
+            { "name": { "th": "แขวงวังใหม่", "en": "Wang Mai" }, "postcode": "10330" }
+          ]
+        },
+        {
+          "name": { "th": "เขตประเวศ", "en": "Prawet" },
+          "subdistricts": [
+            { "name": { "th": "แขวงดอกไม้", "en": "Dokmai" }, "postcode": "10250" },
+            { "name": { "th": "แขวงประเวศ", "en": "Prawet" }, "postcode": "10250" },
+            { "name": { "th": "แขวงหนองบอน", "en": "Nong Bon" }, "postcode": "10250" }
+          ]
+        },
+        {
+          "name": { "th": "เขตป้อมปราบศัตรูพ่าย", "en": "Pom Prap Sattru Phai" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองมหานาค", "en": "Khlong Maha Nak" }, "postcode": "10100" },
+            { "name": { "th": "แขวงบ้านบาตร", "en": "Ban Bat" }, "postcode": "10100" },
+            { "name": { "th": "แขวงป้อมปราบ", "en": "Pom Prap" }, "postcode": "10100" },
+            { "name": { "th": "แขวงวัดเทพศิรินทร์", "en": "Wat Thep Sirin" }, "postcode": "10100" },
+            { "name": { "th": "แขวงวัดโสมนัส", "en": "Wat Sommanat" }, "postcode": "10100" }
+          ]
+        },
+        {
+          "name": { "th": "เขตพญาไท", "en": "Phaya Thai" },
+          "subdistricts": [
+            { "name": { "th": "แขวงพญาไท", "en": "Phaya Thai" }, "postcode": "10400" },
+            { "name": { "th": "แขวงสามเสนใน", "en": "Samsen Nai" }, "postcode": "10400" }
+          ]
+        },
+        {
+          "name": { "th": "เขตพระโขนง", "en": "Phra Khanong" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางจาก", "en": "Bang Chak" }, "postcode": "10260" },
+            { "name": { "th": "แขวงพระโขนงใต้", "en": "Phra Khanong Tai" }, "postcode": "10260" }
+          ]
+        },
+        {
+          "name": { "th": "เขตพระนคร", "en": "Phra Nakhon" },
+          "subdistricts": [
+            { "name": { "th": "แขวงชนะสงคราม", "en": "Chana Songkhram" }, "postcode": "10200" },
+            { "name": { "th": "แขวงตลาดยอด", "en": "Talat Yot" }, "postcode": "10200" },
+            { "name": { "th": "แขวงบวรนิเวศ", "en": "Bowon Niwet" }, "postcode": "10200" },
+            { "name": { "th": "แขวงบางขุนพรหม", "en": "Bang Khun Phrom" }, "postcode": "10200" },
+            { "name": { "th": "แขวงบ้านพานถม", "en": "Ban Phan Thom" }, "postcode": "10200" },
+            {
+              "name": { "th": "แขวงพระบรมมหาราชวัง", "en": "Phra Borom Maha Ratchawang" },
+              "postcode": "10200"
+            },
+            {
+              "name": { "th": "แขวงวังบูรพาภิรมย์", "en": "Wang Burapha Phirom" },
+              "postcode": "10200"
+            },
+            { "name": { "th": "แขวงวัดราชบพิธ", "en": "Wat Ratchabophit" }, "postcode": "10200" },
+            { "name": { "th": "แขวงวัดสามพระยา", "en": "Wat Sam Phraya" }, "postcode": "10200" },
+            { "name": { "th": "แขวงศาลเจ้าพ่อเสือ", "en": "San Chao Pho Suea" }, "postcode": "10200" },
+            { "name": { "th": "แขวงสำราญราษฎร์", "en": "Samran Rat" }, "postcode": "10200" },
+            { "name": { "th": "แขวงเสาชิงช้า", "en": "Sao Chingcha" }, "postcode": "10200" }
+          ]
+        },
+        {
+          "name": { "th": "เขตภาษีเจริญ", "en": "Phasi Charoen" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองขวาง", "en": "Khlong Khwang" }, "postcode": "10160" },
+            { "name": { "th": "แขวงคูหาสวรรค์", "en": "Khuha Sawan" }, "postcode": "10160" },
+            { "name": { "th": "แขวงบางจาก", "en": "Bang Chak" }, "postcode": "10160" },
+            { "name": { "th": "แขวงบางด้วน", "en": "Bang Duan" }, "postcode": "10160" },
+            { "name": { "th": "แขวงบางแวก", "en": "Bang Waek" }, "postcode": "10160" },
+            { "name": { "th": "แขวงบางหว้า", "en": "Bang Wa" }, "postcode": "10160" },
+            {
+              "name": { "th": "แขวงปากคลองภาษีเจริญ", "en": "Pak Khlong Phasi Charoen" },
+              "postcode": "10160"
+            }
+          ]
+        },
+        {
+          "name": { "th": "เขตมีนบุรี", "en": "Min Buri" },
+          "subdistricts": [
+            { "name": { "th": "แขวงมีนบุรี", "en": "Min Buri" }, "postcode": "10510" },
+            { "name": { "th": "แขวงแสนแสบ", "en": "Saen Saep" }, "postcode": "10510" }
+          ]
+        },
+        {
+          "name": { "th": "เขตยานนาวา", "en": "Yan Nawa" },
+          "subdistricts": [
+            { "name": { "th": "แขวงช่องนนทรี", "en": "Chong Nonsi" }, "postcode": "10120" },
+            { "name": { "th": "แขวงบางโพงพาง", "en": "Bang Phongphang" }, "postcode": "10120" }
+          ]
+        },
+        {
+          "name": { "th": "เขตราชเทวี", "en": "Ratchathewi" },
+          "subdistricts": [
+            { "name": { "th": "แขวงถนนพญาไท", "en": "Thanon Phaya Thai" }, "postcode": "10400" },
+            { "name": { "th": "แขวงถนนเพชรบุรี", "en": "Thanon Phetchaburi" }, "postcode": "10400" },
+            { "name": { "th": "แขวงทุ่งพญาไท", "en": "Thung Phaya Thai" }, "postcode": "10400" },
+            { "name": { "th": "แขวงมักกะสัน", "en": "Makkasan" }, "postcode": "10400" }
+          ]
+        },
+        {
+          "name": { "th": "เขตราษฎร์บูรณะ", "en": "Rat Burana" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางปะกอก", "en": "Bang Pakok" }, "postcode": "10140" },
+            { "name": { "th": "แขวงราษฎร์บูรณะ", "en": "Rat Burana" }, "postcode": "10140" }
+          ]
+        },
+        {
+          "name": { "th": "เขตลาดกระบัง", "en": "Lat Krabang" },
+          "subdistricts": [
+            { "name": { "th": "แขวงขุมทอง", "en": "Khum Thong" }, "postcode": "10520" },
+            {
+              "name": { "th": "แขวงคลองสองต้นนุ่น", "en": "Khlong Song Ton Nun" },
+              "postcode": "10520"
+            },
+            {
+              "name": { "th": "แขวงคลองสามประเวศ", "en": "Khlong Sam Prawet" },
+              "postcode": "10520"
+            },
+            { "name": { "th": "แขวงทับยาว", "en": "Thap Yao" }, "postcode": "10520" },
+            { "name": { "th": "แขวงลาดกระบัง", "en": "Lat Krabang" }, "postcode": "10520" },
+            { "name": { "th": "แขวงลำปลาทิว", "en": "Lam Pla Thio" }, "postcode": "10520" }
+          ]
+        },
+        {
+          "name": { "th": "เขตลาดพร้าว", "en": "Lat Phrao" },
+          "subdistricts": [
+            { "name": { "th": "แขวงจรเข้บัว", "en": "Chorakhe Bua" }, "postcode": "10230" },
+            { "name": { "th": "แขวงลาดพร้าว", "en": "Lat Phrao" }, "postcode": "10230" }
+          ]
+        },
+        {
+          "name": { "th": "เขตวังทองหลาง", "en": "Wang Thonglang" },
+          "subdistricts": [
+            {
+              "name": { "th": "แขวงคลองเจ้าคุณสิงห์", "en": "Khlong Chao Khun Sing" },
+              "postcode": "10310"
+            },
+            { "name": { "th": "แขวงพลับพลา", "en": "Phlapphla" }, "postcode": "10310" },
+            { "name": { "th": "แขวงวังทองหลาง", "en": "Wang Thonglang" }, "postcode": "10310" },
+            { "name": { "th": "แขวงสะพานสอง", "en": "Saphan Song" }, "postcode": "10310" }
+          ]
+        },
+        {
+          "name": { "th": "เขตวัฒนา", "en": "Watthana" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองตันเหนือ", "en": "Khlong Tan Nuea" }, "postcode": "10110" },
+            { "name": { "th": "แขวงคลองเตยเหนือ", "en": "Khlong Toei Nuea" }, "postcode": "10110" },
+            { "name": { "th": "แขวงพระโขนงเหนือ", "en": "Phra Khanong Nuea" }, "postcode": "10110" }
+          ]
+        },
+        {
+          "name": { "th": "เขตสวนหลวง", "en": "Suan Luang" },
+          "subdistricts": [
+            { "name": { "th": "แขวงพัฒนาการ", "en": "Phatthanakan" }, "postcode": "10250" },
+            { "name": { "th": "แขวงสวนหลวง", "en": "Suan Luang" }, "postcode": "10250" },
+            { "name": { "th": "แขวงอ่อนนุช", "en": "On Nut" }, "postcode": "10250" }
+          ]
+        },
+        {
+          "name": { "th": "เขตสะพานสูง", "en": "Saphan Sung" },
+          "subdistricts": [
+            { "name": { "th": "แขวงทับช้าง", "en": "Thap Chang" }, "postcode": "10250" },
+            { "name": { "th": "แขวงราษฎร์พัฒนา", "en": "Rat Phatthana" }, "postcode": "10240" },
+            { "name": { "th": "แขวงสะพานสูง", "en": "Sapan Sung" }, "postcode": "10240" }
+          ]
+        },
+        {
+          "name": { "th": "เขตสัมพันธวงศ์", "en": "Samphanthawong" },
+          "subdistricts": [
+            { "name": { "th": "แขวงจักรวรรดิ", "en": "Chakkrawat" }, "postcode": "10100" },
+            { "name": { "th": "แขวงตลาดน้อย", "en": "Talat Noi" }, "postcode": "10100" },
+            { "name": { "th": "แขวงสัมพันธวงศ์", "en": "Samphanthawong" }, "postcode": "10100" }
+          ]
+        },
+        {
+          "name": { "th": "เขตสาทร", "en": "Sathon" },
+          "subdistricts": [
+            { "name": { "th": "แขวงทุ่งมหาเมฆ", "en": "Thung Maha Mek" }, "postcode": "10120" },
+            { "name": { "th": "แขวงทุ่งวัดดอน", "en": "Thung Wat Don" }, "postcode": "10120" },
+            { "name": { "th": "แขวงยานนาวา", "en": "Yan Nawa" }, "postcode": "10120" }
+          ]
+        },
+        {
+          "name": { "th": "เขตสายไหม", "en": "Sai Mai" },
+          "subdistricts": [
+            { "name": { "th": "แขวงคลองถนน", "en": "Khlong Thanon" }, "postcode": "10220" },
+            { "name": { "th": "แขวงสายไหม", "en": "Sai Mai" }, "postcode": "10220" },
+            { "name": { "th": "แขวงออเงิน", "en": "O Ngoen" }, "postcode": "10220" }
+          ]
+        },
+        {
+          "name": { "th": "เขตหนองแขม", "en": "Nong Khaem" },
+          "subdistricts": [
+            { "name": { "th": "แขวงหนองแขม", "en": "Nong Khaem" }, "postcode": "10160" },
+            { "name": { "th": "แขวงหนองค้างพลู", "en": "Nong Khang Phlu" }, "postcode": "10160" }
+          ]
+        },
+        {
+          "name": { "th": "เขตหนองจอก", "en": "Nong Chok" },
+          "subdistricts": [
+            { "name": { "th": "แขวงกระทุ่มราย", "en": "Krathum Rai" }, "postcode": "10530" },
+            { "name": { "th": "แขวงคลองสิบ", "en": "Khlong Sip" }, "postcode": "10530" },
+            { "name": { "th": "แขวงคลองสิบสอง", "en": "Khlong Sip Song" }, "postcode": "10530" },
+            { "name": { "th": "แขวงคู้ฝั่งเหนือ", "en": "Khu Fang Nuea" }, "postcode": "10530" },
+            { "name": { "th": "แขวงโคกแฝด", "en": "Khok Faet" }, "postcode": "10530" },
+            { "name": { "th": "แขวงลำต้อยติ่ง", "en": "Lam Toiting" }, "postcode": "10530" },
+            { "name": { "th": "แขวงลำผักชี", "en": "Lam Phak Chi" }, "postcode": "10530" },
+            { "name": { "th": "แขวงหนองจอก", "en": "Nong Chok" }, "postcode": "10530" }
+          ]
+        },
+        {
+          "name": { "th": "เขตหลักสี่", "en": "Lak Si" },
+          "subdistricts": [
+            { "name": { "th": "แขวงตลาดบางเขน", "en": "Talat Bang Khen" }, "postcode": "10210" },
+            { "name": { "th": "แขวงทุ่งสองห้อง", "en": "Thung Song Hong" }, "postcode": "10210" }
+          ]
+        },
+        {
+          "name": { "th": "เขตห้วยขวาง", "en": "Huai Khwang" },
+          "subdistricts": [
+            { "name": { "th": "แขวงบางกะปิ", "en": "Bang Kapi" }, "postcode": "10310" },
+            { "name": { "th": "แขวงสามเสนนอก", "en": "Samsen Nok" }, "postcode": "10310" },
+            { "name": { "th": "แขวงห้วยขวาง", "en": "Huai Khwang" }, "postcode": "10310" }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "pathum_thani",
+      "name": { "th": "ปทุมธานี", "en": "Pathum Thani" },
+      "districts": [
+        {
+          "name": { "th": "อำเภอคลองหลวง", "en": "Khlong Luang" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลคลองเจ็ด", "en": "Khlong Chet" }, "postcode": "12120" },
+            { "name": { "th": "ตำบลคลองสอง", "en": "Khlong Song" }, "postcode": "12120" },
+            { "name": { "th": "ตำบลคลองสาม", "en": "Khlong Sam" }, "postcode": "12120" },
+            { "name": { "th": "ตำบลคลองสี่", "en": "Khlong Si" }, "postcode": "12120" },
+            { "name": { "th": "ตำบลคลองหก", "en": "Khlong Hok" }, "postcode": "12120" },
+            { "name": { "th": "ตำบลคลองหนึ่ง", "en": "Khlong Nueng" }, "postcode": "12120" },
+            { "name": { "th": "ตำบลคลองห้า", "en": "Khlong Ha" }, "postcode": "12120" }
+          ]
+        },
+        {
+          "name": { "th": "อำเภอธัญบุรี", "en": "Thanyaburi" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลบึงน้ำรักษ์", "en": "Bueng Nam Rak" }, "postcode": "12110" },
+            { "name": { "th": "ตำบลบึงยี่โถ", "en": "Bueng Yitho" }, "postcode": "12130" },
+            { "name": { "th": "ตำบลบึงสนั่น", "en": "Bueng Sanan" }, "postcode": "12110" },
+            { "name": { "th": "ตำบลประชาธิปัตย์", "en": "Prachathipat" }, "postcode": "12130" },
+            { "name": { "th": "ตำบลรังสิต", "en": "Rangsit" }, "postcode": "12110" },
+            { "name": { "th": "ตำบลลำผักกูด", "en": "Lam Phak Kut" }, "postcode": "12110" }
+          ]
+        },
+        {
+          "name": { "th": "อำเภอเมืองปทุมธานี", "en": "Mueang Pathum Thani" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลบางกะดี", "en": "Bang Kadi" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางขะแยง", "en": "Bang Khayaeng" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางคูวัด", "en": "Bang Khu Wat" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางเดื่อ", "en": "Bang Duea" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางปรอก", "en": "Bang Parok" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางพูด", "en": "Bang Phut" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางพูน", "en": "Bang Phun" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบางหลวง", "en": "Bang Luang" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบ้านกระแชง", "en": "Ban Krachaeng" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบ้านกลาง", "en": "Ban Klang" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบ้านฉาง", "en": "Ban Chang" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลบ้านใหม่", "en": "Ban Mai" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลสวนพริกไทย", "en": "Suan Phrikthai" }, "postcode": "12000" },
+            { "name": { "th": "ตำบลหลักหก", "en": "Lak Hok" }, "postcode": "12000" }
+          ]
+        },
+        {
+          "name": { "th": "อำเภอลาดหลุมแก้ว", "en": "Lat Lum Kaeo" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลคลองพระอุดม", "en": "Khlong Phra Udom" }, "postcode": "12140" },
+            { "name": { "th": "ตำบลคูขวาง", "en": "Khu Khwang" }, "postcode": "12140" },
+            { "name": { "th": "ตำบลคูบางหลวง", "en": "Khu Bang Luang" }, "postcode": "12140" },
+            { "name": { "th": "ตำบลบ่อเงิน", "en": "Bo Ngoen" }, "postcode": "12140" },
+            { "name": { "th": "ตำบลระแหง", "en": "Rahaeng" }, "postcode": "12140" },
+            { "name": { "th": "ตำบลลาดหลุมแก้ว", "en": "Lat Lum Kaeo" }, "postcode": "12140" },
+            { "name": { "th": "ตำบลหน้าไม้", "en": "Na Mai" }, "postcode": "12140" }
+          ]
+        },
+        {
+          "name": { "th": "อำเภอลำลูกกา", "en": "Lam Luk Ka" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลคูคต", "en": "Khu Khot" }, "postcode": "12130" },
+            { "name": { "th": "ตำบลบึงคอไห", "en": "Bueng Kho Hai" }, "postcode": "12150" },
+            { "name": { "th": "ตำบลบึงคำพร้อย", "en": "Bueng Kham Phroi" }, "postcode": "12150" },
+            { "name": { "th": "ตำบลบึงทองหลาง", "en": "Bueng Thonglang" }, "postcode": "12150" },
+            { "name": { "th": "ตำบลพืชอุดม", "en": "Phuet Udom" }, "postcode": "12150" },
+            { "name": { "th": "ตำบลลาดสวาย", "en": "Lat Sawai" }, "postcode": "12150" },
+            { "name": { "th": "ตำบลลำไทร", "en": "Lam Sai" }, "postcode": "12150" },
+            { "name": { "th": "ตำบลลำลูกกา", "en": "Lam Luk Ka" }, "postcode": "12150" }
+          ]
+        },
+        {
+          "name": { "th": "อำเภอสามโคก", "en": "Sam Khok" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลกระแชง", "en": "Krachaeng" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลคลองควาย", "en": "Khlong Khwai" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลเชียงรากน้อย", "en": "Chiang Rak Noi" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลเชียงรากใหญ่", "en": "Chiang Rak Yai" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลท้ายเกาะ", "en": "Thai Ko" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลบางกระบือ", "en": "Bang Krabue" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลบางเตย", "en": "Bang Toei" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลบางโพธิ์เหนือ", "en": "Bang Pho Nuea" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลบ้านงิ้ว", "en": "Ban Ngio" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลบ้านปทุม", "en": "Ban Pathum" }, "postcode": "12160" },
+            { "name": { "th": "ตำบลสามโคก", "en": "Sam Khok" }, "postcode": "12160" }
+          ]
+        },
+        {
+          "name": { "th": "อำเภอหนองเสือ", "en": "Nong Suea" },
+          "subdistricts": [
+            { "name": { "th": "ตำบลนพรัตน์", "en": "Noppharat" }, "postcode": "12170" },
+            { "name": { "th": "ตำบลบึงกาสาม", "en": "Bueng Ka Sam" }, "postcode": "12170" },
+            { "name": { "th": "ตำบลบึงชำอ้อ", "en": "Bueng Cham O" }, "postcode": "12170" },
+            { "name": { "th": "ตำบลบึงบอน", "en": "Bueng Bon" }, "postcode": "12170" },
+            { "name": { "th": "ตำบลบึงบา", "en": "Bueng Ba" }, "postcode": "12170" },
+            { "name": { "th": "ตำบลศาลาครุ", "en": "Sala Khru" }, "postcode": "12170" },
+            { "name": { "th": "ตำบลหนองสามวัง", "en": "Nong Sam Wang" }, "postcode": "12170" }
+          ]
+        }
+      ]
+    }
+  ]
+}
