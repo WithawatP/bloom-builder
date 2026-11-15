@@ -2,6 +2,7 @@ export { Button, buttonClasses, type ButtonProps, type ButtonVariant } from './B
 export { Chip, ChipButton, chipClasses, type ChipDot } from './Chip';
 export { EmptyState } from './EmptyState';
 export { Field, type FieldControlProps } from './Field';
+export { FormAlert } from './FormAlert';
 export { IconButton, iconButtonClasses } from './IconButton';
 export { Checkbox, Input, Select, Textarea, fieldClasses } from './Input';
 export { FlowerHead, LowPolyFlower } from './LowPolyFlower';

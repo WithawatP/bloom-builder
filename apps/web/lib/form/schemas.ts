@@ -37,7 +37,7 @@ export const registerFormSchema = registerRequestSchema
   .omit({ locale: true })
   .extend({
     phone: optionalText(phoneSchema),
-    confirmPassword: z.string(),
+    confirmPassword: z.string().min(1),
   })
   .refine((v) => v.password === v.confirmPassword, {
     path: ['confirmPassword'],
@@ -70,7 +70,7 @@ export type ProfileFormValues = z.input<typeof profileFormSchema>;
 export type ProfileFormOutput = z.output<typeof profileFormSchema> & UpdateMeRequest;
 
 export const changePasswordFormSchema = changePasswordRequestSchema
-  .safeExtend({ confirmNewPassword: z.string() })
+  .safeExtend({ confirmNewPassword: z.string().min(1) })
   .refine((v) => v.newPassword === v.confirmNewPassword, {
     path: ['confirmNewPassword'],
     params: mismatch,

@@ -53,7 +53,10 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 md:ml-2">
-          <LanguageSwitcher className="hidden md:inline-flex" />
+          {/* Wrapper: the switcher sets its own display, so hide it from outside. */}
+          <div className="hidden md:block">
+            <LanguageSwitcher />
+          </div>
           <AccountControls />
           <IconButton
             className="md:hidden"
