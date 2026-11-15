@@ -3,6 +3,18 @@
     "title": "Bloom Builder",
     "description": "Build your own flower bouquet in 3D"
   },
+  "Common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saved": "Saved",
+    "retry": "Try again",
+    "loading": "Loading…",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm": "Confirm",
+    "optional": "Optional"
+  },
   "Home": {
     "title": "Bloom Builder",
     "tagline": "Arrange a bouquet your way — coming soon"

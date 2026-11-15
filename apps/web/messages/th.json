@@ -3,6 +3,18 @@
     "title": "Bloom Builder",
     "description": "จัดช่อดอกไม้ของคุณเองในฉาก 3 มิติ"
   },
+  "Common": {
+    "close": "ปิด",
+    "cancel": "ยกเลิก",
+    "save": "บันทึก",
+    "saved": "บันทึกแล้ว",
+    "retry": "ลองอีกครั้ง",
+    "loading": "กำลังโหลด…",
+    "edit": "แก้ไข",
+    "delete": "ลบ",
+    "confirm": "ยืนยัน",
+    "optional": "ไม่บังคับ"
+  },
   "Home": {
     "title": "Bloom Builder",
     "tagline": "จัดช่อดอกไม้ในแบบของคุณ — เร็ว ๆ นี้"
