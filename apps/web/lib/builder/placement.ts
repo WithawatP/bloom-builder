@@ -25,17 +25,17 @@ export function mulberry32(seed: number): Rng {
  */
 export const BOUQUET_ZONE = {
   /** Ellipse radii across (x) and front-to-back (z). */
-  radiusX: 0.1,
-  radiusZ: 0.065,
+  radiusX: 0.09,
+  radiusZ: 0.055,
   /** Height of a stem's bottom; heads vary a little for a natural silhouette. */
   baseY: 0.1,
   minY: 0.08,
   maxY: 0.17,
   /** Outer stems lean outwards by this many radians per unit of distance from the centre. */
-  fanTilt: 2.2,
+  fanTilt: 3.2,
 } as const;
 
-export const MIN_STEM_SPACING = 0.05;
+export const MIN_STEM_SPACING = 0.04;
 export const PLACEMENT_ATTEMPTS = 20;
 
 function inEllipse(x: number, z: number): { x: number; z: number } {
@@ -86,7 +86,7 @@ export function pickStemPlacement(existing: readonly BouquetStem[], rng: Rng): P
     }
   }
   const { baseY, maxY } = BOUQUET_ZONE;
-  const y = baseY + rng() * (maxY - baseY) * 0.6;
+  const y = baseY + rng() * (maxY - baseY);
   const jitter = (rng() - 0.5) * 0.12;
   const rotation = fanRotation(best.x, best.z, rng() * Math.PI * 2);
   return {

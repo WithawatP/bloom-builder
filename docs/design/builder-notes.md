@@ -84,3 +84,23 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 - **Below the total bar**: "ยังไม่รวมค่าส่ง" (the preview has no delivery fee yet), or the reason
   ordering is disabled.
 - The desktop drag hint also mentions removing ("แตะดอกแล้วกดถังขยะเพื่อเอาออก").
+
+## 3D scene (M3)
+
+- `components/builder/scene/`: `BuilderScene` (Canvas, lights, contact shadow), `CameraRig`,
+  `Props` (cloud pedestal, paper cone, ribbon), `BouquetStems` (flight, drag, selection) and
+  `models/` (registry, procedural flowers, glTF loader). Loaded with `next/dynamic` (`ssr: false`)
+  behind a WebGL check and an error boundary; a cloud-2 skeleton shows while it loads.
+- **Light units**: DESIGN.md §7 intensities (hemisphere 1.1, directional 1.4) are in three's legacy
+  units. three.js r155+ uses physically based units (≈ π× darker), so the scene multiplies them by
+  `LIGHT_UNIT_SCALE = 2.4` (a little under π so the cream pedestal does not clip to white).
+  Rendering is `flat` (no tone mapping) so catalogue colours stay true to their hex.
+- **Framing**: the camera distance fits the bouquet + pedestal for the stage's aspect ratio and
+  uses a view offset so the bouquet sits between the stem counter (top) and the drag hint (bottom).
+  Orbit ±25° / ±10°, zoom 0.7–1.25× of the fitted distance, no pan. "Rotate" steps 0° → +25° → −25°.
+- **Stem transforms** are stored like `presets.stems` (position = bottom of the stem, rotation in
+  radians). The Euler order is `XZY` (`STEM_EULER_ORDER`): spin about the stem first, then the
+  outward lean — keep it when presets/snapshots restore a bouquet.
+- **Models**: `models/available-models.ts` lists modelKeys with a Blender `.glb`
+  (`/models/flower_<modelKey>.glb`); it is empty, so every flower uses its procedural placeholder
+  (rose / peony / tulip / daisy / lily / hydrangea / generic, from the modelKey).
