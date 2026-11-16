@@ -42,13 +42,14 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 
 ## Implementation choices
 
-- Layout is a CSS grid with named areas (`components/builder/BuilderView.tsx`): phones
-  `rail / stage / panel / total`, tablets (768–1023) a vertical rail beside stage-over-panel
-  (DESIGN.md §9), desktop `rail | stage | tools | panel` with the total bar under the panel.
+- Layout is a CSS grid with named areas (`components/builder/BuilderView.tsx`): the mobile
+  layout (phones and portrait iPads) `rail / stage / panel / total`, the desktop layout (≥ 1024px
+  landscape) `rail | stage | tools | panel` with the total bar under the panel. There is no tablet
+  layout (dropped in M3.3); `md:` only scales the mobile layout up (96px cards, capped widths).
 - The scene row is `minmax(40dvh, 1fr)` on phones, so the scene is always ≥ 40% of the height
   (DESIGN.md §9). Viewports ≤ 720px tall (`short:` variant) hide category labels visually (kept for
   screen readers) and tighten a few gaps — 375×667 fits without scrolling.
-- Tiles scroll sideways in one row on phones and tablets (SPEC §6 carousel), 4-column grid on desktop.
+- Tiles scroll sideways in one row in the mobile layout (SPEC §6 carousel), 4-column grid on desktop.
 - The builder has its own compact header (`BuilderHeader`); the site header hides on `/builder`.
 - Flower thumbnails are the Figma SVGs (`apps/web/public/thumbnails/flower_<modelKey>.svg`).
   A flower without a bundled thumbnail or `thumbnailUrl` gets the generated `LowPolyFlower`.
@@ -75,7 +76,7 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 
 - **Preset chip** ("Preset 2 / 5") is not shown — presets are not built yet; the Preset tab shows
   "coming soon".
-- **Language switch** is in the builder header from tablet up (not in Figma), so the language can
+- **Language switch** is in the builder header from 768px up (not in Figma), so the language can
   still be changed on this page.
 - **Undo and bin on phones**: the mobile frame has only rotate + reset; the prompt asks for undo, and
   removing a stem needs the bin (tap a stem in the scene, then the bin), so phones get all four.
@@ -106,20 +107,25 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   `layoutReference()`; a test fails when the two differ.
 - **Arranging**: drag a flower onto another = swap, onto leaves = move, elsewhere = glide back; tap
   one then another = swap; a slot picker (shown on keyboard focus) does the same with Enter.
-- **Layout and camera (M3.2)**: `lib/builder/layout-mode.ts` picks desktop (≥ 1024px landscape),
-  tablet (768–1366 portrait, 768–1023 landscape) or mobile (< 768). Tailwind uses the `desk:`
+- **Layout and camera (M3.2, M3.3)**: `lib/builder/layout-mode.ts` picks desktop (≥ 1024px
+  landscape) or mobile (everything else, portrait iPads included). Tailwind uses the `desk:`
   custom variant (same query, kept in sync by a test; extra parentheses so `not-desk:` stays valid
   CSS) instead of `lg:` in the builder. The desktop camera orbits 360° (tilt 55°–90° from
-  vertical, zoom 0.75–1.3×), "rotate" = +90°; tablet/mobile keep ±25° / ±10° and 0° → +25° → −25°.
-- **Stem counter**: dots over the scene on desktop; a 44px vertical capsule (icon + "4/6") in the
-  scene's top-left corner on tablet/mobile.
+  vertical, zoom 0.75–1.3×), "rotate" = +90°; the mobile layout keeps ±25° / ±10° and
+  0° → +25° → −25°.
+- **Stem counter**: dots over the scene on desktop. In the mobile layout a 44px vertical capsule
+  (icon + "4/6") shares one overlay row with the tool buttons (`items-center`, counter left, tools
+  right), so both line up at any size; the row is `pointer-events-none` except the buttons.
 - **Floating bouquet**: 0.04 above the cloud. The slow drift runs on desktop only and stops in a
   hidden tab or after 8 s without interaction, so the demand-driven canvas stops drawing.
-- **Light units**: DESIGN.md §7 intensities (softened in M3.2: hemisphere 1.5, directional 1.0,
-  shadow blur 3.5) are in three's legacy
+- **Lights (M3.3)**: a directional key from above the front-left, a soft fill from the back-right
+  and a low hemisphere, so the facets step through 3–4 tones and the shaded side stays readable;
+  contact shadows 0.55 opacity, blur 3.5. Every value is a token (DESIGN.md §7 → `sceneLighting`,
+  `sceneColors`).
+- **Light units**: the DESIGN.md §7 intensities are in three's legacy
   units. three.js r155+ uses physically based units (≈ π× darker), so the scene multiplies them by
   `LIGHT_UNIT_SCALE = 2.4`. Rendering is `flat` (no tone mapping) so catalogue colours stay true to
-  their hex. Two compensations for the strong light: the cloud uses its colours at 82% (otherwise
+  their hex. Two compensations for the strong light: the cloud uses its colours at 78% (otherwise
   the top burns to pure white), and the hydrangea florets get ×1.9 saturation (capped at 58%) so
   the soft catalogue blue does not wash out to grey.
 - **Framing**: the camera distance fits the floating bouquet + pedestal for the stage's aspect ratio
