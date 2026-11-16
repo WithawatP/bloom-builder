@@ -13,7 +13,7 @@ import { type ThreeEvent, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { HEAD_RADIUS, LARGE_HEADS, headPosition, stemPose } from '@/lib/builder/bouquet-layout';
+import { HEAD_RADIUS, headCentre, STEM_LENGTH, stemPose } from '@/lib/builder/bouquet-layout';
 import { arrangeBouquet, type SlotIndex, type Spot, spotKey } from '@/lib/builder/slots';
 import { builderActions, type DropTarget } from '@/stores/builder-actions';
 import { useBuilderStore } from '@/stores/builder-store';
@@ -353,20 +353,21 @@ function StemNode({
   );
 }
 
-// Decorative leaves for an empty slot of a large bouquet.
+// Decorative leaves for an empty slot of a large bouquet: a low rosette spreading sideways at the
+// height of the missing head, filling the mouth of the paper (no stem to show).
 const leafGeometry = (() => {
-  const g = new THREE.ConeGeometry(0.022, 0.085, 4, 1);
+  const g = new THREE.ConeGeometry(0.02, 0.075, 4, 1);
   g.scale(1, 1, 0.22);
-  g.translate(0, 0.0425, 0);
+  g.translate(0, 0.0375, 0);
   return g;
 })();
-const sprigStem = new THREE.CylinderGeometry(0.004, 0.005, 0.3, 5, 1);
-const LEAVES = [
-  { y: 0.27, spin: 0, tilt: 0.75, color: sceneColors.foliage },
-  { y: 0.285, spin: 2.2, tilt: 0.6, color: sceneColors.foliageLight },
-  { y: 0.3, spin: 4.2, tilt: 0.5, color: sceneColors.foliage },
-  { y: 0.31, spin: 1.1, tilt: 0.15, color: sceneColors.foliageLight },
-];
+const LEAVES = Array.from({ length: 5 }, (_, i) => ({
+  spin: (i / 5) * Math.PI * 2 + 0.3,
+  // Nearly flat, every other leaf a little more upright.
+  tilt: i % 2 ? 1.05 : 1.3,
+  y: STEM_LENGTH - (i % 2 ? 0.004 : 0.012),
+  color: i % 2 ? sceneColors.foliageLight : sceneColors.foliage,
+}));
 
 function LeafSprig({
   slot,
@@ -416,9 +417,6 @@ function LeafSprig({
         builderActions.tapEmptySlot(slot);
       }}
     >
-      <mesh geometry={sprigStem} position={[0, 0.15, 0]}>
-        <meshStandardMaterial color={sceneColors.foliageShadow} flatShading />
-      </mesh>
       {LEAVES.map((leaf, i) => (
         <mesh
           key={i}
@@ -461,11 +459,11 @@ export function BouquetStems({
     () => [
       ...arrangement.placements.map((p) => ({
         target: { kind: 'stem', stemId: p.stemId } as DropTarget,
-        head: headPosition(p.spot),
+        head: headCentre(p.spot),
       })),
       ...arrangement.emptySlots.map((slot) => ({
         target: { kind: 'slot', slot } as DropTarget,
-        head: LARGE_HEADS[slot],
+        head: headCentre({ size: 'large', slot }),
       })),
     ],
     [arrangement],

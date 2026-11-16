@@ -25,6 +25,9 @@ export interface WrapSpec {
 }
 
 const PI = Math.PI;
+/** The back sheet's edge rises to the backdrop height (points included). */
+const BACK_LIFT =
+  CONE.large.backdropY - (CONE.large.mouthY + CONE.large.backLift) - CONE.large.tipHeight;
 
 export const WRAPS: Readonly<Record<'large' | 'small', WrapSpec>> = {
   // Three overlapping sheets: the tall one behind, then the left and right sheets crossing in
@@ -32,7 +35,7 @@ export const WRAPS: Readonly<Record<'large' | 'small', WrapSpec>> = {
   large: {
     cone: CONE.large,
     sheets: [
-      { from: PI - 1.9, to: PI + 1.9, inset: 0, spiral: 0, lift: 0.03, tips: 4, tone: 0.95 },
+      { from: PI - 1.9, to: PI + 1.9, inset: 0, spiral: 0, lift: BACK_LIFT, tips: 4, tone: 0.95 },
       { from: -PI * 0.95, to: 0.35, inset: 0.005, spiral: 0, lift: 0, tips: 3, tone: 1 },
       { from: -0.35, to: PI * 0.95, inset: 0.009, spiral: 0, lift: -0.006, tips: 3, tone: 0.97 },
     ],

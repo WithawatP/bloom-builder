@@ -1,21 +1,27 @@
 // Reference geometry of the bouquet (docs/SPEC.md §6–7), in scene units. The origin is the bottom
 // of the paper; +y is up and +z points at the default camera (the front of the bouquet).
-// The scene draws the paper from CONE and places flowers with stemPose(); the Blender models are
-// sized against the same numbers. Pure maths (no three.js) so the rules are unit-tested.
+// The scene places flowers with stemPose() and draws the fallback paper from CONE; the Blender
+// models are sized against the same numbers through assets/blender/bouquet-layout.json, which is
+// generated from layoutReference() (`pnpm layout:export`).
+//
+// Pure maths with type-only imports (no three.js, no runtime imports), so the rules are
+// unit-tested and Node can run this file directly for the export script.
 import type { SlotIndex, SmallPosition, Spot } from './slots';
 import type { Vec3 } from './types';
 
-/** Flower model convention (SPEC §7): origin at the bottom of the stem, stem ~0.35 long. */
-export const STEM_LENGTH = 0.35;
 export const STEM_RADIUS = 0.006;
 /** Flower heads are ~0.08–0.12 wide (SPEC §7). */
 export const HEAD_RADIUS = 0.05;
+/** Tallest a flower head may be, from where it meets the stem to its top (SPEC §7). */
+export const HEAD_HEIGHT = 0.1;
+/** Every stem ends at least this far (along the stem) above the neck of the cone. */
+const STEM_MARGIN = 0.01;
 
 export interface ConeShape {
-  /** Lowest edge of the paper (the end of the tail under the ribbon for the large wrap). */
+  /** Lowest edge of the paper (the closed tail under the bow). */
   bottomY: number;
   bottomRadius: number;
-  /** Narrowest point, where the ribbon is tied. */
+  /** Narrowest point of the cone, where the bow is tied. Stems all end above it. */
   neckY: number;
   neckRadius: number;
   /** Height of the front edge of the mouth, where the mouth radii are measured. */
@@ -23,86 +29,124 @@ export interface ConeShape {
   /** Mouth radii across (x) and front-to-back (z). */
   mouthRadiusX: number;
   mouthRadiusZ: number;
-  /** The back edge is this much higher than the front (slanted mouth). */
+  /** The back edge of the mouth is this much higher than the front (slanted mouth). */
   backLift: number;
+  /** Top of the paper behind the flowers (the backdrop), higher than every flower head. */
+  backdropY: number;
   /** Height of the petal-like points above the edge (0 = a plain edge). */
   tipHeight: number;
-  ribbonY: number;
-  /** Stems converge towards this point inside the cone. */
-  gather: Vec3;
+}
+
+/** Stems converge on the middle of the neck. */
+export function gatherPoint(cone: ConeShape): Vec3 {
+  return { x: 0, y: cone.neckY, z: 0 };
 }
 
 export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
-  // Large (4–6 stems): wide triangular cone, pinched at the neck, short paper tail below the bow.
+  // Large (4–6 stems): wide triangular cone pinched at the neck, a tall back sheet as backdrop.
   large: {
     bottomY: 0,
     bottomRadius: 0.04,
     neckY: 0.1,
     neckRadius: 0.028,
-    mouthY: 0.27,
+    mouthY: 0.24,
     mouthRadiusX: 0.14,
     mouthRadiusZ: 0.105,
-    backLift: 0.06,
+    backLift: 0.09,
+    backdropY: 0.44,
     tipHeight: 0.03,
-    ribbonY: 0.1,
-    gather: { x: 0, y: 0.03, z: 0 },
   },
-  // Small (1–3 stems): one sheet rolled into a narrow cone, slanted mouth, bow near the bottom.
+  // Small (1–3 stems): one sheet rolled into a narrow cone, steeply slanted mouth (the end of the
+  // sheet folds up at the back), bow near the bottom.
   small: {
     bottomY: 0,
     bottomRadius: 0.012,
-    neckY: 0,
-    neckRadius: 0.012,
-    mouthY: 0.26,
-    mouthRadiusX: 0.075,
-    mouthRadiusZ: 0.065,
-    backLift: 0.06,
+    neckY: 0.055,
+    neckRadius: 0.03,
+    mouthY: 0.22,
+    mouthRadiusX: 0.085,
+    mouthRadiusZ: 0.07,
+    backLift: 0.14,
+    backdropY: 0.36,
     tipHeight: 0,
-    ribbonY: 0.055,
-    gather: { x: 0, y: 0.02, z: 0 },
   },
 };
 
-/** Flower head centres of the large bouquet: a stepped triangle, top row at the back. */
+/**
+ * Where each flower head meets its stem (the head's base) in the large bouquet: a stepped
+ * triangle with the top row at the back. The front rows sit a little inside the mouth, the top row
+ * at the paper edge, so every head shows above the paper by at most HEAD_HEIGHT.
+ */
 export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
-  0: { x: -0.088, y: 0.46, z: -0.035 },
-  1: { x: 0, y: 0.475, z: -0.045 },
-  2: { x: 0.088, y: 0.46, z: -0.035 },
-  3: { x: -0.048, y: 0.405, z: 0.018 },
-  4: { x: 0.048, y: 0.405, z: 0.018 },
-  5: { x: 0, y: 0.35, z: 0.065 },
+  0: { x: -0.08, y: 0.297, z: -0.035 },
+  1: { x: 0, y: 0.322, z: -0.045 },
+  2: { x: 0.08, y: 0.297, z: -0.035 },
+  3: { x: -0.05, y: 0.262, z: 0.015 },
+  4: { x: 0.05, y: 0.262, z: 0.015 },
+  5: { x: 0, y: 0.228, z: 0.06 },
 };
 
+/** Head bases of the small bouquet, mirror-symmetric left/right. */
 export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
-  center: { x: 0, y: 0.4, z: 0.005 },
-  topLeft: { x: -0.048, y: 0.41, z: -0.01 },
-  topRight: { x: 0.048, y: 0.41, z: -0.01 },
-  bottom: { x: 0, y: 0.355, z: 0.045 },
+  center: { x: 0, y: 0.218, z: 0 },
+  topLeft: { x: -0.04, y: 0.25, z: -0.01 },
+  topRight: { x: 0.04, y: 0.25, z: -0.01 },
+  bottom: { x: 0, y: 0.212, z: 0.035 },
 };
 
-/** Spin of each flower round its own stem, so repeated flowers do not look stamped. */
+/**
+ * Spin of each flower round its own stem: small and mirrored, so repeated flowers do not look
+ * stamped while flowers with a face (daisies) still face the front.
+ */
 const LARGE_SPIN: Readonly<Record<SlotIndex, number>> = {
-  0: 0.4,
-  1: 1.9,
-  2: 3.1,
-  3: 2.5,
-  4: 0.9,
-  5: 1.4,
+  0: 0.3,
+  1: 0,
+  2: -0.3,
+  3: 0.2,
+  4: -0.2,
+  5: 0,
 };
 const SMALL_SPIN: Readonly<Record<SmallPosition, number>> = {
-  center: 0.7,
-  topLeft: 2.2,
-  topRight: 0.3,
-  bottom: 1.6,
+  center: 0,
+  topLeft: 0.25,
+  topRight: -0.25,
+  bottom: 0,
 };
+
+const LARGE_SLOTS = Object.keys(LARGE_HEADS).map(Number) as SlotIndex[];
+const SMALL_POSITIONS = Object.keys(SMALL_HEADS) as SmallPosition[];
+
+/** Every spot of both bouquet sizes. */
+export const ALL_SPOTS: readonly Spot[] = [
+  ...LARGE_SLOTS.map((slot): Spot => ({ size: 'large', slot })),
+  ...SMALL_POSITIONS.map((position): Spot => ({ size: 'small', position })),
+];
 
 export function headPosition(spot: Spot): Vec3 {
   return spot.size === 'large' ? LARGE_HEADS[spot.slot] : SMALL_HEADS[spot.position];
 }
 
+function distance(a: Vec3, b: Vec3): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+/**
+ * One stem length for every flower model (SPEC §7): the shortest neck-to-head distance of all
+ * spots, less a margin, rounded down to 0.005 — so every stem ends inside the cone above the neck.
+ */
+export const STEM_LENGTH =
+  Math.floor(
+    (Math.min(
+      ...ALL_SPOTS.map((spot) => distance(gatherPoint(CONE[spot.size]), headPosition(spot))),
+    ) -
+      STEM_MARGIN) /
+      0.005,
+  ) * 0.005;
+
 export interface StemPose {
   /** Bottom of the stem (the model origin). */
   bottom: Vec3;
+  /** Base of the head (the model's y = STEM_LENGTH). */
   head: Vec3;
   /** Unit vector from the bottom of the stem to the head. */
   direction: Vec3;
@@ -110,15 +154,16 @@ export interface StemPose {
   spin: number;
 }
 
-/** Where a flower in `spot` stands: aimed from the cone's gather point at its head position. */
+/** Where a flower in `spot` stands: aimed from the cone's neck at its head position. */
 export function stemPose(spot: Spot): StemPose {
   const head = headPosition(spot);
-  const { gather } = CONE[spot.size];
-  const dx = head.x - gather.x;
-  const dy = head.y - gather.y;
-  const dz = head.z - gather.z;
-  const length = Math.hypot(dx, dy, dz);
-  const direction = { x: dx / length, y: dy / length, z: dz / length };
+  const gather = gatherPoint(CONE[spot.size]);
+  const length = distance(head, gather);
+  const direction = {
+    x: (head.x - gather.x) / length,
+    y: (head.y - gather.y) / length,
+    z: (head.z - gather.z) / length,
+  };
   return {
     head,
     direction,
@@ -129,6 +174,13 @@ export function stemPose(spot: Spot): StemPose {
     },
     spin: spot.size === 'large' ? LARGE_SPIN[spot.slot] : SMALL_SPIN[spot.position],
   };
+}
+
+/** Middle of the head in `spot` (the point a drag aims at). */
+export function headCentre(spot: Spot): Vec3 {
+  const { head, direction } = stemPose(spot);
+  const h = HEAD_HEIGHT / 2;
+  return { x: head.x + direction.x * h, y: head.y + direction.y * h, z: head.z + direction.z * h };
 }
 
 /** Angle round the bouquet: 0 = front (+z, facing the camera), π = back. */
@@ -155,7 +207,7 @@ export function innerRadiusAt(cone: ConeShape, y: number, angle: number): number
   return 1 / Math.hypot(Math.sin(angle) / rx, Math.cos(angle) / rz);
 }
 
-/** Height of the paper edge (between the points) in direction `angle`: back higher than front. */
+/** Height of the mouth edge (between the points) in direction `angle`: back higher than front. */
 export function mouthHeightAt(cone: ConeShape, angle: number): number {
   return cone.mouthY + (cone.backLift * (1 - Math.cos(angle))) / 2;
 }

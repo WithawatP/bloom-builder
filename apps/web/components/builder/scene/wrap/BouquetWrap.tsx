@@ -2,7 +2,7 @@
 
 // The wrapping of the bouquet (docs/SPEC.md §6 "รูปทรงช่อ"), procedural and flat shaded:
 // - large (4–6 stems): three overlapping sheets with pointed edges, back taller than front,
-//   pinched at the neck with the bow tied there, a short paper tail and stem ends below it;
+//   pinched at the neck with the bow tied there and a closed paper tail below it (no stems show);
 // - small (1–3 stems): one sheet rolled into a narrow cone with a slanted mouth, bow near the
 //   bottom.
 // Each sheet has an opaque outside (paper colour) and inside (a shade darker); a low dome of
@@ -21,13 +21,12 @@ import { paperSheetGeometry } from './geometry';
 import { WRAPS } from './sheets';
 
 const bedGeometry = new THREE.IcosahedronGeometry(1, 1);
-const stemStub = new THREE.CylinderGeometry(0.005, 0.005, 0.06, 5);
-/** Stem ends showing under the large wrap's tail: [x, z, length factor]. */
-const STUBS: [number, number, number][] = [
-  [-0.013, 0.004, 1],
-  [0.002, -0.006, 1.15],
-  [0.014, 0.006, 0.9],
-];
+/** Closes the bottom of the tail (unit radius, facing down). */
+const tailCap = (() => {
+  const g = new THREE.CircleGeometry(1, 10);
+  g.rotateX(Math.PI / 2);
+  return g;
+})();
 
 function Paper({
   size,
@@ -49,7 +48,11 @@ function Paper({
   useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
   // Two material slots per sheet: outside, inside.
   const colors = useMemo(
-    () => wrap.sheets.flatMap((sheet) => [shade(color, sheet.tone), shade(color, 0.8)]),
+    () => [
+      ...wrap.sheets.flatMap((sheet) => [shade(color, sheet.tone), shade(color, 0.8)]),
+      // The cap under the tail.
+      shade(color, 0.8),
+    ],
     [wrap, color],
   );
   useColorTween(materials, colors, reducedMotion, () => {
@@ -95,17 +98,21 @@ function Paper({
       <mesh geometry={bedGeometry} position={[0, bedY, 0]} scale={[bedRx, 0.03, bedRz]}>
         <meshStandardMaterial color={sceneColors.foliageShadow} flatShading roughness={0.9} />
       </mesh>
-      {size === 'large' &&
-        STUBS.map(([x, z, f], i) => (
-          <mesh
-            key={i}
-            geometry={stemStub}
-            position={[x, cone.bottomY - 0.02 * f, z]}
-            scale={[1, f, 1]}
-          >
-            <meshStandardMaterial color={sceneColors.foliageShadow} flatShading />
-          </mesh>
-        ))}
+      {size === 'large' && (
+        <mesh
+          geometry={tailCap}
+          position={[0, cone.bottomY, 0]}
+          scale={cone.bottomRadius + Math.max(...wrap.sheets.map((s) => s.inset))}
+        >
+          <meshStandardMaterial
+            ref={(m) => {
+              materials.current[wrap.sheets.length * 2] = m;
+            }}
+            flatShading
+            roughness={0.9}
+          />
+        </mesh>
+      )}
     </group>
   );
 }
@@ -151,7 +158,7 @@ export function BouquetWrap({
 
   const { cone, sheets } = WRAPS[shown];
   const outerInset = Math.max(...sheets.map((s) => s.inset + s.spiral));
-  const ribbonRadius = innerRadiusAt(cone, cone.ribbonY, 0) + outerInset + 0.004;
+  const ribbonRadius = innerRadiusAt(cone, cone.neckY, 0) + outerInset + 0.004;
   return (
     <group ref={group}>
       <Paper key={shown} size={shown} color={paperColor} reducedMotion={reducedMotion} />
@@ -159,7 +166,7 @@ export function BouquetWrap({
         key={`ribbon-${shown}`}
         color={ribbonColor}
         reducedMotion={reducedMotion}
-        y={cone.ribbonY}
+        y={cone.neckY}
         radius={ribbonRadius}
         bowScale={shown === 'large' ? 1 : 0.75}
       />

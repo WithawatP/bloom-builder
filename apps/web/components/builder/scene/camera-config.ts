@@ -20,13 +20,13 @@ export function cameraModeFor(viewportWidth: number): CameraMode {
 
 export const CAMERA_FOV = 30;
 /** Point the camera orbits around (scene units): the middle of the floating bouquet. */
-export const CAMERA_TARGET = { x: 0, y: 0.27, z: 0 } as const;
+export const CAMERA_TARGET = { x: 0, y: 0.22, z: 0 } as const;
 /** Default view: a little above the bouquet, looking straight at its front. */
 export const CAMERA_ELEVATION = deg(6);
 /** Polar angle (from straight up) of the default view. */
 export const BASE_POLAR = Math.PI / 2 - CAMERA_ELEVATION;
-/** Half the size of what must stay in frame: pedestal bottom to the top flower, in scene units. */
-export const FRAME = { halfHeight: 0.35, halfWidth: 0.25 } as const;
+/** Half the size of what must stay in frame: pedestal bottom to the top of the back paper. */
+export const FRAME = { halfHeight: 0.31, halfWidth: 0.25 } as const;
 /** Pixels of the stage covered by the stem counter, so the bouquet is framed below it. */
 export const TOP_INSET_PX = 60;
 export const CAMERA_TWEEN_SECONDS = 0.6;

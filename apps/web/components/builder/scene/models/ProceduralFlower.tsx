@@ -1,8 +1,9 @@
 'use client';
 
 // Procedural low-poly flowers: placeholders until the Blender models exist (SPEC §6 "ระหว่างรอโมเดลจริง").
-// Same conventions as the real models (SPEC §7): Y-up, origin at the bottom of the stem, stem
-// ~0.35 units, head 0.08–0.12 wide, flat shading, one foliage green for every flower, < 2k tris.
+// Same conventions as the real models (SPEC §7): Y-up, origin at the bottom of the stem, head base
+// at y = STEM_LENGTH, head 0.08–0.12 wide and at most HEAD_HEIGHT tall, leaves only just under the
+// head, flat shading, one foliage green for every flower, < 2k tris.
 import { sceneColors, seedPalette } from '@bloom-builder/shared';
 import { useMemo } from 'react';
 import * as THREE from 'three';
@@ -72,6 +73,9 @@ const PEONY_RINGS = [
   { count: 5, tilt: 0.35, y: 0.02, scale: 0.75, offset: 0.25 },
 ];
 
+/** Leaves stay within this distance under the head (SPEC §7). */
+const LEAF_ZONE = 0.03;
+
 const HYDRANGEA_SATURATION = 1.9;
 const MAX_SATURATION = 0.58;
 
@@ -84,11 +88,11 @@ export function saturate(hex: string, factor: number): string {
   return `#${c.getHexString(THREE.SRGBColorSpace)}`;
 }
 
-/** Head scale per variant, so every head ends up ~0.08–0.12 wide (SPEC §7). */
+/** Head scale per variant: ~0.08–0.12 wide and no taller than HEAD_HEIGHT (SPEC §7). */
 const HEAD_SCALE: Record<ProceduralVariant, number> = {
   rose: 1.2,
   peony: 1,
-  tulip: 1.3,
+  tulip: 1.05,
   daisy: 1.05,
   lily: 0.95,
   hydrangea: 0.95,
@@ -235,12 +239,17 @@ export function ProceduralFlower({
   variant: ProceduralVariant;
   color: string;
 }) {
-  // Two small leaves just under the head, at fixed heights so every flower reads as part of the
-  // same set. They sit above the paper's edge: leaves lower on the stem would poke through it.
+  // Two short leaves just under the head (within LEAF_ZONE), at fixed heights so every flower
+  // reads as part of the same set. Lower on the stem they would poke through the paper; longer or
+  // more open they read as thorns.
   const leaves = useMemo(
     () => [
-      { y: STEM_LENGTH - 0.075, rot: [0, 0, 0.9] as const, color: sceneColors.foliage },
-      { y: STEM_LENGTH - 0.05, rot: [0, Math.PI, 0.8] as const, color: sceneColors.foliageLight },
+      { y: STEM_LENGTH - LEAF_ZONE, rot: [0, 0, 0.6] as const, color: sceneColors.foliage },
+      {
+        y: STEM_LENGTH - LEAF_ZONE * 0.55,
+        rot: [0, Math.PI, 0.55] as const,
+        color: sceneColors.foliageLight,
+      },
     ],
     [],
   );
@@ -255,7 +264,7 @@ export function ProceduralFlower({
           geometry={geo.leaf}
           position={[0, leaf.y, 0]}
           rotation={[...leaf.rot]}
-          scale={0.7}
+          scale={0.5}
         >
           <Material color={leaf.color} />
         </mesh>
