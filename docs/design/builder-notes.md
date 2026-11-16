@@ -4,7 +4,7 @@ Source: Figma file `IFzOmejMR0I1MOiXVewFsl`, frames **Builder — Desktop 1440**
 **Builder — Mobile 390** (node `3:740`). Read once each with `get_design_context` (M3, 2026-11-16).
 Where Figma and `DESIGN.md` disagree, **DESIGN.md wins** (table at the end).
 
-## Desktop (1440 frame → implemented from `lg` / 1024px)
+## Desktop (1440 frame → implemented for the desktop layout: ≥ 1024px and landscape, `desk:`)
 
 ```
 Header      pt 28 · pb 12 · px 44   logo box 44 (radius 16, shadow-sm) + h1 "ห้องจัดช่อ" 24/500
@@ -85,11 +85,11 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   ordering is disabled.
 - The desktop drag hint also mentions removing ("แตะดอกแล้วกดถังขยะเพื่อเอาออก").
 
-## 3D scene (M3, reworked in M3.1)
+## 3D scene (M3, reworked in M3.1 and M3.2)
 
 - `components/builder/scene/`: `BuilderScene` (Canvas, lights, contact shadows, floating bouquet),
   `CameraRig` + `camera-config.ts` (every camera / drift value), `use-bob.ts` (drift),
-  `wrap/` (procedural paper sheets + ribbon for both bouquet sizes), `Props` (cloud pedestal,
+  `wrap/` (wrap model loader + procedural paper/ribbon fallback for both sizes), `Props` (cloud pedestal,
   ribbon, colour tween), `BouquetStems` (slots, flight, swap by tap/drag, leaves) and `models/`
   (registry, procedural flowers, glTF loader). Loaded with `next/dynamic` (`ssr: false`) behind a
   WebGL check and an error boundary; a cloud-2 skeleton shows while it loads.
@@ -97,24 +97,38 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   (`lib/builder/slots.ts`); the reference geometry — head positions, cone sizes, stem poses — is in
   `lib/builder/bouquet-layout.ts`, with unit tests that every stem stays inside the paper. 1–3
   stems render as the small wrap from the slots' reading order, so growing/shrinking never rewrites
-  state. Empty slots of the large bouquet show decorative leaves.
+  state. Empty slots of the large bouquet show a low rosette of leaves.
+- **Heads in the mouth, stems out of sight (M3.2)**: positions are head bases. Front rows start
+  just inside the paper edge, the top row at the edge, under a taller back sheet (`backdropY`).
+  `STEM_LENGTH` is derived (shortest neck-to-head distance − margin, now 0.13), so every stem
+  ends inside the cone above the neck; the tail is closed. Tests check each rule.
+- **Blender reference**: `pnpm layout:export` writes `assets/blender/bouquet-layout.json` from
+  `layoutReference()`; a test fails when the two differ.
 - **Arranging**: drag a flower onto another = swap, onto leaves = move, elsewhere = glide back; tap
   one then another = swap; a slot picker (shown on keyboard focus) does the same with Enter.
-- **Camera by screen size**: desktop ≥ 1024px orbits 360° (tilt 55°–90° from vertical, zoom
-  0.75–1.3×), "rotate" = +90°; below 1024px it keeps ±25° / ±10° and 0° → +25° → −25°.
+- **Layout and camera (M3.2)**: `lib/builder/layout-mode.ts` picks desktop (≥ 1024px landscape),
+  tablet (768–1366 portrait, 768–1023 landscape) or mobile (< 768). Tailwind uses the `desk:`
+  custom variant (same query, kept in sync by a test; extra parentheses so `not-desk:` stays valid
+  CSS) instead of `lg:` in the builder. The desktop camera orbits 360° (tilt 55°–90° from
+  vertical, zoom 0.75–1.3×), "rotate" = +90°; tablet/mobile keep ±25° / ±10° and 0° → +25° → −25°.
+- **Stem counter**: dots over the scene on desktop; a 44px vertical capsule (icon + "4/6") in the
+  scene's top-left corner on tablet/mobile.
 - **Floating bouquet**: 0.04 above the cloud. The slow drift runs on desktop only and stops in a
   hidden tab or after 8 s without interaction, so the demand-driven canvas stops drawing.
-- **Light units**: DESIGN.md §7 intensities (hemisphere 1.1, directional 1.4) are in three's legacy
+- **Light units**: DESIGN.md §7 intensities (softened in M3.2: hemisphere 1.5, directional 1.0,
+  shadow blur 3.5) are in three's legacy
   units. three.js r155+ uses physically based units (≈ π× darker), so the scene multiplies them by
   `LIGHT_UNIT_SCALE = 2.4`. Rendering is `flat` (no tone mapping) so catalogue colours stay true to
   their hex. Two compensations for the strong light: the cloud uses its colours at 82% (otherwise
   the top burns to pure white), and the hydrangea florets get ×1.9 saturation (capped at 58%) so
   the soft catalogue blue does not wash out to grey.
 - **Framing**: the camera distance fits the floating bouquet + pedestal for the stage's aspect ratio
-  and uses a view offset so the bouquet sits below the stem counter. The drag hint is below the
+  and, on desktop, uses a view offset so the bouquet sits below the stem counter. The drag hint is below the
   canvas, never over the pedestal.
 - **Models**: `models/available-models.ts` lists modelKeys with a Blender `.glb`
   (`/models/flower_<modelKey>.glb`); it is empty, so every flower uses its procedural placeholder
   (rose / peony / tulip / daisy / lily / hydrangea / generic, from the modelKey). Procedural heads
-  are scaled per variant to 0.08–0.12 wide, with their two leaves just under the head (above the
-  paper edge).
+  are scaled per variant to 0.08–0.12 wide and ≤ 0.1 tall, with two short leaves within 0.03 under
+  the head. `AVAILABLE_WRAP_MODELS` does the same for `/models/wrap_<size>.glb` (paper + bow):
+  `GltfWrap` recolours the `Paper` / `PaperInner` / `Ribbon` materials, enables vertex-colour AO
+  and clones materials per instance; the procedural wrap shows until then (and while loading).
