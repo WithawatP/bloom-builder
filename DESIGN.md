@@ -205,8 +205,8 @@ Figma = https://www.figma.com/design/IFzOmejMR0I1MOiXVewFsl
 | สไตล์ | low-poly, **flat shading** (`flatShading: true`), ไม่มี texture ภาพถ่าย, ไม่มี outline |
 | พื้นหลัง | `gl.setClearColor('#f3ece1')` ตรงกับ `background` — ห้าม skybox / environment map ที่เห็นได้ |
 | แท่นวาง | **ก้อนเมฆ**: ทรงกลมแบนหลายลูกซ้อนกัน สี `#fdfaf5` ด้านล่าง `#efe5d6` + contact shadow |
-| แสง | นุ่ม เงาตัดกันน้อย ร่องไม่ดำ (อ้างอิง `docs/design/refs/wrap-*.png`): `hemisphereLight` sky `#fff6ea` ground `#e3d6c3` intensity 1.5 · `directionalLight` จากซ้ายบน สี `#fff1df` intensity 1.0 · ไม่ใช้แสงสีจัด · ไม่ใช้ post-processing หนัก (SSAO, shadow map) ความนุ่มในร่องมาจาก AO (vertex color) ในโมเดล |
-| เงา | drei `<ContactShadows opacity={0.28} blur={3.5} color="#6e5030" />` ฟุ้งกว้าง ใต้ช่อ (บนผิวเมฆ) และใต้แท่น — ไม่ใช้ shadow map จริง (ประหยัดมือถือ) |
+| แสง | มีมิติแต่นวล (อ้างอิง `docs/design/refs/wrap-*.png`): เหลี่ยม low poly ไล่โทนชัด 3–4 ระดับ ด้านเงาเข้มกว่าด้านสว่างชัดเจนแต่ไม่ดำ · **แสงหลัก** `directionalLight` เฉียงบนด้านหน้า-ซ้าย (−1.4, 1.5, 1.5) สี `#fff1df` intensity 1.9 · **แสงรอง** `directionalLight` จากขวา-หลังต่ำกว่า (1.6, 0.6, −1.2) สี `#eee7df` intensity 0.5 · `hemisphereLight` sky `#fff6ea` ground `#e3d6c3` intensity 0.8 · ไม่ใช้แสงสีจัด · ไม่ใช้ post-processing หนัก (SSAO, shadow map) ความนุ่มในร่องมาจาก AO (vertex color) ในโมเดล |
+| เงา | drei `<ContactShadows opacity={0.55} blur={3.5} color="#6e5030" />` เข้มแต่ฟุ้ง ขอบไล่ระดับนุ่ม ใต้ช่อ (บนผิวเมฆ, scale 0.44) และใต้แท่น (scale 0.6) — ไม่ใช้ shadow map จริง (ประหยัดมือถือ) |
 | กล้อง | ตาม SPEC §6 ผูกกับ layout (§9): เดสก์ท็อป หมุนรอบช่อ 360° จำกัดมุมก้มเงย · มือถือ/แท็บเล็ต หมุนแนวนอน ±25° แนวตั้ง ±10° · ซูมจำกัด ไม่มี pan |
 | ช่อลอย | ลอยเหนือแท่นเมฆ 0.04 · ขยับขึ้นลงช้า ๆ เฉพาะเดสก์ท็อป หยุดเมื่อแท็บซ่อนหรือไม่มีการโต้ตอบ 8 วิ · ไม่ลอยเมื่อ reduced motion |
 | ใบไม้/ก้าน | `#7d8f6e` (สว่าง `#8a9b7b` / เงา `#6e8060`) ทุกดอกใช้เขียวชุดเดียวกัน |

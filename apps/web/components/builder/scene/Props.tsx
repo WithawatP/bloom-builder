@@ -43,7 +43,7 @@ export const PEDESTAL_TOP_Y = 0.016;
  * The scene lights are scaled up for three's physical light units (BuilderScene), which burns the
  * near-white cloud top to pure white; this brings it back to cream on screen.
  */
-const PEDESTAL_TONE = 0.82;
+const PEDESTAL_TONE = 0.78;
 
 /** The cloud the bouquet floats over (DESIGN.md §7). `ref` gets the group for the landing dip. */
 export const CloudPedestal = forwardRef<THREE.Group>(function CloudPedestal(_props, ref) {

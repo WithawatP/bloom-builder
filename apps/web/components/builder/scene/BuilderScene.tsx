@@ -122,7 +122,7 @@ function Bouquet({
       {/* Soft shadow of the floating bouquet on the cloud top. */}
       <ContactShadows
         position={[0, PEDESTAL_TOP_Y + 0.002, 0]}
-        scale={0.44}
+        scale={sceneLighting.contactShadowScale}
         far={0.6}
         resolution={256}
         blur={sceneLighting.contactShadowBlur}
@@ -132,7 +132,7 @@ function Bouquet({
       {/* The cloud's own shadow (static: drawn once). */}
       <ContactShadows
         position={[0, -0.062, 0]}
-        scale={0.6}
+        scale={sceneLighting.pedestalShadowScale}
         far={0.1}
         frames={1}
         resolution={256}
@@ -176,9 +176,14 @@ export default function BuilderScene({
         ]}
       />
       <directionalLight
-        position={[-1.2, 2, 1.4]}
+        position={[...sceneLighting.keyPosition]}
         color={sceneColors.directional}
-        intensity={sceneLighting.directionalIntensity * LIGHT_UNIT_SCALE}
+        intensity={sceneLighting.keyIntensity * LIGHT_UNIT_SCALE}
+      />
+      <directionalLight
+        position={[...sceneLighting.fillPosition]}
+        color={sceneColors.fill}
+        intensity={sceneLighting.fillIntensity * LIGHT_UNIT_SCALE}
       />
       <CameraRig mode={mode} reducedMotion={reducedMotion} />
       <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} />
