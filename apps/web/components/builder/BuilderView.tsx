@@ -19,6 +19,7 @@ import { BuilderHeader } from './BuilderHeader';
 import { CategoryRail } from './CategoryRail';
 import { OptionPanel } from './OptionPanel';
 import { SceneSkeleton, SceneSlot } from './SceneSlot';
+import { ArrangeAnnouncer, SlotPicker } from './SlotPicker';
 import { StemCounter } from './StemCounter';
 import { ToolButtons } from './ToolButtons';
 import { TotalBar } from './TotalBar';
@@ -192,6 +193,8 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           {t('dragHint')}
         </p>
         <p className="sr-only">{summary}</p>
+        <SlotPicker flowersById={flowersById} />
+        <ArrangeAnnouncer flowersById={flowersById} />
       </section>
 
       <ToolButtons

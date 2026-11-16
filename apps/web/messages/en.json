@@ -103,7 +103,27 @@
       "undo": "Undo",
       "remove": "Remove selected flower"
     },
-    "dragHint": "Drag a flower to arrange it · tap one, then the bin, to remove it",
+    "dragHint": "Drag a flower onto another to swap them · tap one, then the bin, to remove it",
+    "slots": {
+      "label": "Bouquet slots",
+      "hint": "Press Enter on a flower, then on another flower or an empty slot to swap or move it",
+      "item": "{position}: {name}",
+      "empty": "leaves (empty)",
+      "position": {
+        "large0": "top left",
+        "large1": "top centre",
+        "large2": "top right",
+        "large3": "middle left",
+        "large4": "middle right",
+        "large5": "bottom",
+        "center": "centre",
+        "topLeft": "top left",
+        "topRight": "top right",
+        "bottom": "bottom"
+      },
+      "swapped": "Swapped {a} and {b}",
+      "moved": "Moved {name} to {position}"
+    },
     "total": "Total",
     "order": "Order",
     "orderLabel": "Order, total {total} baht",

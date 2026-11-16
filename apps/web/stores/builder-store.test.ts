@@ -14,116 +14,146 @@ const catalog = {
 
 function makeStore() {
   let n = 0;
-  return createBuilderStore({ seed: 1, createId: () => `s${++n}` });
+  return createBuilderStore({ createId: () => `s${++n}` });
 }
 
 describe('builder store', () => {
   let store: ReturnType<typeof makeStore>;
+  const state = () => store.getState();
+  const slots = () => Object.fromEntries(state().stems.map((s) => [s.id, s.slot]));
+
   beforeEach(() => {
     store = makeStore();
   });
 
-  it('adds stems with a placement and returns the new stem', () => {
-    const result = store.getState().addStem(rose);
+  it('adds a stem in the first slot of the fill order and returns it', () => {
+    const result = state().addStem(rose);
     expect(result.ok).toBe(true);
-    const { stems } = store.getState();
-    expect(stems).toHaveLength(1);
-    expect(stems[0]).toMatchObject({ id: 's1', flowerId: 'rose', scale: 1 });
-    expect(result).toEqual({ ok: true, stem: stems[0] });
+    expect(state().stems).toEqual([{ id: 's1', flowerId: 'rose', slot: 1 }]);
+    expect(result).toEqual({ ok: true, stem: state().stems[0] });
+  });
+
+  it('fills the slots in order: top-centre, mid-left, mid-right, bottom, top-left, top-right', () => {
+    for (let i = 0; i < MAX_STEMS_PER_BOUQUET; i++) state().addStem(rose);
+    expect(state().stems.map((s) => s.slot)).toEqual([1, 3, 4, 5, 0, 2]);
   });
 
   it(`refuses the ${MAX_STEMS_PER_BOUQUET + 1}th stem with bouquet_full`, () => {
-    for (let i = 0; i < MAX_STEMS_PER_BOUQUET; i++)
-      expect(store.getState().addStem(rose).ok).toBe(true);
-    expect(store.getState().addStem(rose)).toEqual({ ok: false, reason: 'bouquet_full' });
-    expect(store.getState().stems).toHaveLength(MAX_STEMS_PER_BOUQUET);
+    for (let i = 0; i < MAX_STEMS_PER_BOUQUET; i++) expect(state().addStem(rose).ok).toBe(true);
+    expect(state().addStem(rose)).toEqual({ ok: false, reason: 'bouquet_full' });
+    expect(state().stems).toHaveLength(MAX_STEMS_PER_BOUQUET);
   });
 
   it('refuses sold-out flowers and flowers without enough stock', () => {
-    expect(store.getState().addStem(lily)).toEqual({ ok: false, reason: 'sold_out' });
-    expect(store.getState().addStem(peony).ok).toBe(true);
-    expect(store.getState().addStem(peony)).toEqual({ ok: false, reason: 'not_enough_stock' });
+    expect(state().addStem(lily)).toEqual({ ok: false, reason: 'sold_out' });
+    expect(state().addStem(peony).ok).toBe(true);
+    expect(state().addStem(peony)).toEqual({ ok: false, reason: 'not_enough_stock' });
+  });
+
+  it('a removed slot is the next one filled', () => {
+    for (let i = 0; i < 5; i++) state().addStem(rose);
+    state().removeStem('s2'); // slot 3
+    state().addStem(rose);
+    expect(slots().s6).toBe(3);
+  });
+
+  it('swaps two stems', () => {
+    state().addStem(rose);
+    state().addStem(peony);
+    state().swapStems('s1', 's2');
+    expect(slots()).toEqual({ s1: 3, s2: 1 });
+    expect(state().stems.map((s) => s.flowerId)).toEqual(['rose', 'peony']);
+  });
+
+  it('moves a stem to an empty slot, or swaps when the slot is taken', () => {
+    for (let i = 0; i < 4; i++) state().addStem(rose); // slots 1, 3, 4, 5
+    state().moveStemToSlot('s4', 0);
+    expect(slots()).toEqual({ s1: 1, s2: 3, s3: 4, s4: 0 });
+    state().moveStemToSlot('s4', 3);
+    expect(slots()).toEqual({ s1: 1, s2: 0, s3: 4, s4: 3 });
+  });
+
+  it('undoes a swap and a move one step at a time', () => {
+    for (let i = 0; i < 4; i++) state().addStem(rose);
+    const added = slots();
+    state().swapStems('s1', 's4');
+    state().moveStemToSlot('s2', 2);
+    state().undo();
+    expect(slots()).toEqual({ ...added, s1: 5, s4: 1 });
+    state().undo();
+    expect(slots()).toEqual(added);
+  });
+
+  it('ignores swaps and moves that change nothing', () => {
+    state().addStem(rose);
+    state().swapStems('s1', 's1');
+    state().swapStems('s1', 'missing');
+    state().moveStemToSlot('s1', 1);
+    state().moveStemToSlot('missing', 0);
+    expect(state().history).toHaveLength(1);
   });
 
   it('keeps exactly one paper and one ribbon', () => {
-    store.getState().setPaper('blush');
-    store.getState().setPaper('kraft');
-    store.getState().setRibbon('olive');
-    expect(store.getState()).toMatchObject({ paperId: 'kraft', ribbonId: 'olive' });
-  });
-
-  it('removes and moves stems', () => {
-    store.getState().addStem(rose);
-    store.getState().addStem(rose);
-    store.getState().moveStem('s1', { x: 0.01, y: 0.1, z: 0 });
-    expect(store.getState().stems[0]?.position).toEqual({ x: 0.01, y: 0.1, z: 0 });
-    store.getState().removeStem('s1');
-    expect(store.getState().stems.map((s) => s.id)).toEqual(['s2']);
+    state().setPaper('blush');
+    state().setPaper('kraft');
+    state().setRibbon('olive');
+    expect(state()).toMatchObject({ paperId: 'kraft', ribbonId: 'olive' });
   });
 
   it('undoes each change in order', () => {
-    store.getState().setPaper('blush');
-    store.getState().addStem(rose);
-    store.getState().addStem(rose);
-    store.getState().removeStem('s1');
-    store.getState().undo();
-    expect(store.getState().stems.map((s) => s.id)).toEqual(['s1', 's2']);
-    store.getState().undo();
-    store.getState().undo();
-    expect(store.getState().stems).toEqual([]);
-    expect(store.getState().paperId).toBe('blush');
-    store.getState().undo();
-    expect(store.getState().paperId).toBeNull();
-    store.getState().undo(); // nothing left: no-op
-    expect(store.getState().history).toEqual([]);
+    state().setPaper('blush');
+    state().addStem(rose);
+    state().addStem(rose);
+    state().removeStem('s1');
+    state().undo();
+    expect(state().stems.map((s) => s.id)).toEqual(['s1', 's2']);
+    state().undo();
+    state().undo();
+    expect(state().stems).toEqual([]);
+    expect(state().paperId).toBe('blush');
+    state().undo();
+    expect(state().paperId).toBeNull();
+    state().undo(); // nothing left: no-op
+    expect(state().history).toEqual([]);
   });
 
   it(`keeps at most ${UNDO_LIMIT} undo steps`, () => {
-    for (let i = 0; i < UNDO_LIMIT + 10; i++) store.getState().setPaper(i % 2 ? 'blush' : 'kraft');
-    expect(store.getState().history).toHaveLength(UNDO_LIMIT);
+    for (let i = 0; i < UNDO_LIMIT + 10; i++) state().setPaper(i % 2 ? 'blush' : 'kraft');
+    expect(state().history).toHaveLength(UNDO_LIMIT);
   });
 
   it('does not record no-op changes', () => {
-    store.getState().setPaper('blush');
-    store.getState().setPaper('blush');
-    store.getState().removeStem('missing');
-    store.getState().clearStems();
-    expect(store.getState().history).toHaveLength(1);
+    state().setPaper('blush');
+    state().setPaper('blush');
+    state().removeStem('missing');
+    state().clearStems();
+    expect(state().history).toHaveLength(1);
   });
 
   it('clearStems empties the bouquet but keeps paper and ribbon', () => {
-    store.getState().syncCatalog(catalog);
-    store.getState().addStem(rose);
-    store.getState().clearStems();
-    expect(store.getState()).toMatchObject({ stems: [], paperId: 'blush', ribbonId: 'olive' });
-    store.getState().undo();
-    expect(store.getState().stems).toHaveLength(1);
+    state().syncCatalog(catalog);
+    state().addStem(rose);
+    state().clearStems();
+    expect(state()).toMatchObject({ stems: [], paperId: 'blush', ribbonId: 'olive' });
+    state().undo();
+    expect(state().stems).toHaveLength(1);
   });
 
   it('syncCatalog picks defaults and drops stems of flowers that left the catalog', () => {
-    store.getState().syncCatalog(catalog);
-    expect(store.getState()).toMatchObject({ paperId: 'blush', ribbonId: 'olive' });
-    expect(store.getState().history).toEqual([]);
+    state().syncCatalog(catalog);
+    expect(state()).toMatchObject({ paperId: 'blush', ribbonId: 'olive' });
+    expect(state().history).toEqual([]);
 
-    store.getState().setRibbon('sky');
-    store.getState().addStem(rose);
-    store.getState().addStem(peony);
-    store
-      .getState()
-      .syncCatalog({ ...catalog, flowers: [{ id: 'rose' }], papers: [{ id: 'kraft' }] });
-    expect(store.getState().stems.map((s) => s.flowerId)).toEqual(['rose']);
-    expect(store.getState()).toMatchObject({ paperId: 'kraft', ribbonId: 'sky' });
+    state().setRibbon('sky');
+    state().addStem(rose);
+    state().addStem(peony);
+    state().syncCatalog({ ...catalog, flowers: [{ id: 'rose' }], papers: [{ id: 'kraft' }] });
+    expect(state().stems.map((s) => s.flowerId)).toEqual(['rose']);
+    expect(state()).toMatchObject({ paperId: 'kraft', ribbonId: 'sky' });
   });
 
   it('syncCatalog with empty option lists leaves paper/ribbon unset', () => {
-    store.getState().syncCatalog({ flowers: [], papers: [], ribbons: [] });
-    expect(store.getState()).toMatchObject({ paperId: null, ribbonId: null });
-  });
-
-  it('places stems apart from each other', () => {
-    store.getState().addStem(rose);
-    store.getState().addStem(rose);
-    const [a, b] = store.getState().stems;
-    expect(a!.position).not.toEqual(b!.position);
+    state().syncCatalog({ flowers: [], papers: [], ribbons: [] });
+    expect(state()).toMatchObject({ paperId: null, ribbonId: null });
   });
 });

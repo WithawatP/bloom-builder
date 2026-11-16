@@ -7,9 +7,8 @@ import { sceneColors, seedPalette } from '@bloom-builder/shared';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
+import { STEM_LENGTH } from '@/lib/builder/bouquet-layout';
 import type { ProceduralVariant } from './registry';
-
-export const STEM_LENGTH = 0.35;
 
 // Geometries are shared by every instance (they never change); materials are per instance.
 const geo = {

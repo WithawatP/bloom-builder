@@ -1,10 +1,10 @@
-// Bouquet state (docs/SPEC.md §6): stems with their transforms, the paper and the ribbon, plus an
-// undo history. UI-only state (open tab, selection, camera) lives in builder-ui-store.ts.
+// Bouquet state (docs/SPEC.md §6): stems in fixed slots, the paper and the ribbon, plus an undo
+// history. UI-only state (open tab, selection, camera) lives in builder-ui-store.ts.
 // Nothing is persisted yet — saving presets and checkout come in later milestones.
 import { type StoreApi, type UseBoundStore, create } from 'zustand';
-import { mulberry32, pickStemPlacement } from '@/lib/builder/placement';
 import { type AddStemBlock, canAddStem } from '@/lib/builder/rules';
-import type { BouquetStem, StockedFlower, Vec3 } from '@/lib/builder/types';
+import { nextFreeSlot, type SlotIndex } from '@/lib/builder/slots';
+import type { BouquetStem, StockedFlower } from '@/lib/builder/types';
 
 export const UNDO_LIMIT = 30;
 
@@ -25,11 +25,13 @@ export interface CatalogIds {
 
 export interface BuilderState extends BouquetSnapshot {
   history: BouquetSnapshot[];
-  /** Adds one stem at a random spot in the bouquet zone, unless a limit blocks it. */
+  /** Adds one stem in the first free slot (slots.ts FILL_ORDER), unless a limit blocks it. */
   addStem: (flower: StockedFlower) => AddStemResult;
   removeStem: (stemId: string) => void;
-  /** Commit a drag: one undo step per move. */
-  moveStem: (stemId: string, position: Vec3) => void;
+  /** Swaps the slots of two stems (one undo step). */
+  swapStems: (stemId: string, otherStemId: string) => void;
+  /** Moves a stem to `slot`; swaps with the stem already there, if any (one undo step). */
+  moveStemToSlot: (stemId: string, slot: SlotIndex) => void;
   setPaper: (paperId: string) => void;
   setRibbon: (ribbonId: string) => void;
   undo: () => void;
@@ -43,8 +45,6 @@ export interface BuilderState extends BouquetSnapshot {
 }
 
 export interface BuilderStoreOptions {
-  /** Seed for stem placement (tests pass a fixed one). */
-  seed?: number;
   createId?: () => string;
 }
 
@@ -55,11 +55,8 @@ function defaultId(): string {
 }
 
 export function createBuilderStore({
-  seed = Date.now(),
   createId = defaultId,
 }: BuilderStoreOptions = {}): UseBoundStore<StoreApi<BuilderState>> {
-  let placements = 0;
-
   return create<BuilderState>()((set, get) => {
     const snapshot = (): BouquetSnapshot => {
       const { stems, paperId, ribbonId } = get();
@@ -79,18 +76,13 @@ export function createBuilderStore({
       history: [],
 
       addStem(flower) {
-        const check = canAddStem(get().stems, flower);
+        const { stems } = get();
+        const check = canAddStem(stems, flower);
         if (!check.ok) return check;
-        const rng = mulberry32(seed + placements++);
-        const { position, rotation } = pickStemPlacement(get().stems, rng);
-        const stem: BouquetStem = {
-          id: createId(),
-          flowerId: flower.id,
-          position,
-          rotation,
-          scale: 1,
-        };
-        commit({ stems: [...get().stems, stem] });
+        const slot = nextFreeSlot(stems);
+        if (slot === null) return { ok: false, reason: 'bouquet_full' };
+        const stem: BouquetStem = { id: createId(), flowerId: flower.id, slot };
+        commit({ stems: [...stems, stem] });
         return { ok: true, stem };
       },
 
@@ -100,10 +92,28 @@ export function createBuilderStore({
         commit({ stems: stems.filter((s) => s.id !== stemId) });
       },
 
-      moveStem(stemId, position) {
+      swapStems(stemId, otherStemId) {
         const stems = get().stems;
-        if (!stems.some((s) => s.id === stemId)) return;
-        commit({ stems: stems.map((s) => (s.id === stemId ? { ...s, position } : s)) });
+        const a = stems.find((s) => s.id === stemId);
+        const b = stems.find((s) => s.id === otherStemId);
+        if (!a || !b || a === b) return;
+        commit({
+          stems: stems.map((s) =>
+            s === a ? { ...s, slot: b.slot } : s === b ? { ...s, slot: a.slot } : s,
+          ),
+        });
+      },
+
+      moveStemToSlot(stemId, slot) {
+        const stems = get().stems;
+        const stem = stems.find((s) => s.id === stemId);
+        if (!stem || stem.slot === slot) return;
+        const occupant = stems.find((s) => s.slot === slot);
+        if (occupant) {
+          get().swapStems(stemId, occupant.id);
+          return;
+        }
+        commit({ stems: stems.map((s) => (s === stem ? { ...s, slot } : s)) });
       },
 
       setPaper(paperId) {
