@@ -1,21 +1,20 @@
 // Every camera and stage-motion value of the 3D builder, in one place (docs/SPEC.md §6 "มุมกล้อง").
 // Pure TypeScript (no three.js) so the rules are unit-tested.
 //
-// - desktop (≥ 1024px, Tailwind `lg`): free 360° orbit round the bouquet, tilt limited so the
+// The mode follows the builder layout (lib/builder/layout-mode.ts: width + orientation):
+// - desktop layout (≥ 1024px landscape): free 360° orbit round the bouquet, tilt limited so the
 //   camera never looks straight down or from underneath, limited zoom, no pan. The rotate button
 //   turns +90° at a time.
-// - compact (< 1024px): the diorama view — ±25° horizontally, ±10° vertically; the rotate button
-//   cycles 0 → +25° → −25°.
+// - compact (tablet and mobile layouts): the diorama view — ±25° horizontally, ±10° vertically;
+//   the rotate button cycles 0 → +25° → −25°.
+import type { LayoutMode } from '@/lib/builder/layout-mode';
 
 const deg = (degrees: number) => (degrees * Math.PI) / 180;
 
 export type CameraMode = 'desktop' | 'compact';
 
-export const DESKTOP_MIN_WIDTH = 1024;
-export const DESKTOP_MEDIA_QUERY = `(min-width: ${DESKTOP_MIN_WIDTH}px)`;
-
-export function cameraModeFor(viewportWidth: number): CameraMode {
-  return viewportWidth >= DESKTOP_MIN_WIDTH ? 'desktop' : 'compact';
+export function cameraModeFor(layout: LayoutMode): CameraMode {
+  return layout === 'desktop' ? 'desktop' : 'compact';
 }
 
 export const CAMERA_FOV = 30;

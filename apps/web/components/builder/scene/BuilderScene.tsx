@@ -15,12 +15,12 @@ import gsap from 'gsap';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { bouquetSize } from '@/lib/builder/slots';
-import { useMediaQuery } from '@/lib/use-media-query';
+import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BouquetStems } from './BouquetStems';
-import { CAMERA_FOV, type CameraMode, DESKTOP_MEDIA_QUERY, FLOAT_HEIGHT } from './camera-config';
+import { CAMERA_FOV, type CameraMode, cameraModeFor, FLOAT_HEIGHT } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
 import { CloudPedestal, PEDESTAL_TOP_Y } from './Props';
 import { useBob } from './use-bob';
@@ -153,7 +153,7 @@ export default function BuilderScene({
   label: string;
 }) {
   const reducedMotion = useReducedMotion();
-  const mode: CameraMode = useMediaQuery(DESKTOP_MEDIA_QUERY) ? 'desktop' : 'compact';
+  const mode: CameraMode = cameraModeFor(useLayoutMode());
   const selectStem = useBuilderUiStore((s) => s.selectStem);
   return (
     <Canvas

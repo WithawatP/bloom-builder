@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { layoutModeFor } from '@/lib/builder/layout-mode';
 import {
   BOB,
   CAMERA_RULES,
@@ -15,11 +16,13 @@ const deg = (d: number) => (d * Math.PI) / 180;
 const toDeg = (r: number) => Math.round((r * 180) / Math.PI);
 
 describe('camera rules by screen size', () => {
-  it('is compact below 1024px and desktop from 1024px', () => {
-    expect(cameraModeFor(375)).toBe('compact');
-    expect(cameraModeFor(1023)).toBe('compact');
-    expect(cameraModeFor(1024)).toBe('desktop');
-    expect(cameraModeFor(1920)).toBe('desktop');
+  it('follows the layout: desktop only for the desktop layout (≥ 1024px landscape)', () => {
+    const mode = (w: number, h: number) => cameraModeFor(layoutModeFor(w, h));
+    expect(mode(375, 812)).toBe('compact');
+    expect(mode(1023, 700)).toBe('compact');
+    expect(mode(1032, 1376)).toBe('compact'); // portrait iPad: tablet layout, ±25°
+    expect(mode(1024, 768)).toBe('desktop');
+    expect(mode(1920, 1080)).toBe('desktop');
   });
 
   it('compact: ±25° horizontally, ±10° vertically', () => {

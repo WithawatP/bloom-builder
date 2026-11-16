@@ -1,5 +1,8 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { layoutModeFor } from './layout-mode';
+import { DESKTOP_LAYOUT_QUERY, layoutModeFor } from './layout-mode';
 
 describe('builder layout mode', () => {
   it.each([
@@ -18,5 +21,15 @@ describe('builder layout mode', () => {
     [1280, 800, 'desktop'],
   ] as const)('%i×%i → %s', (width, height, mode) => {
     expect(layoutModeFor(width, height)).toBe(mode);
+  });
+});
+
+describe('desk: CSS variant', () => {
+  it('uses the same media query as the JS layout mode', () => {
+    const css = readFileSync(
+      fileURLToPath(new URL('../../app/globals.css', import.meta.url)),
+      'utf8',
+    );
+    expect(css).toContain(`@custom-variant desk (@media (${DESKTOP_LAYOUT_QUERY}));`);
   });
 });

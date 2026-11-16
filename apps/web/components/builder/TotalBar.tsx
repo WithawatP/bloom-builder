@@ -28,17 +28,17 @@ export function TotalBar({ stemCount, totalSatang, onOrder, className }: TotalBa
   const tone = canOrder ? 'text-ink' : 'text-muted';
 
   return (
-    <div className={cn('flex flex-col items-center lg:items-end', className)}>
-      <div className="relative inline-flex items-center py-[13px] pr-4 lg:py-[18px] lg:pr-5">
+    <div className={cn('flex flex-col items-center md:items-end', className)}>
+      <div className="relative inline-flex items-center py-[13px] pr-4 desk:py-[18px] desk:pr-5">
         {/* Right padding = the part of the cart button over the capsule (60 / 76px) + 16px. */}
-        <div className="flex h-[50px] items-center gap-2.5 rounded-full bg-peach py-1 pr-[76px] pl-1 float-md lg:h-[60px] lg:gap-3 lg:py-1.5 lg:pr-[92px] lg:pl-1.5">
+        <div className="flex h-[50px] items-center gap-2.5 rounded-full bg-peach py-1 pr-[76px] pl-1 float-md desk:h-[60px] desk:gap-3 desk:py-1.5 desk:pr-[92px] desk:pl-1.5">
           <span
             className={cn(
-              'relative grid size-[40px] shrink-0 place-items-center rounded-full bg-cloud float-sm lg:size-12',
+              'relative grid size-[40px] shrink-0 place-items-center rounded-full bg-cloud float-sm desk:size-12',
               tone,
             )}
           >
-            <FlowerIcon className="size-[18px] lg:size-[22px]" />
+            <FlowerIcon className="size-[18px] desk:size-[22px]" />
             {stemCount > 0 && (
               <span
                 aria-hidden
@@ -49,10 +49,10 @@ export function TotalBar({ stemCount, totalSatang, onOrder, className }: TotalBa
               </span>
             )}
           </span>
-          <span className={cn('text-sm font-medium lg:text-base', tone)}>{t('total')}</span>
+          <span className={cn('text-sm font-medium desk:text-base', tone)}>{t('total')}</span>
           <span
             className={cn(
-              'text-[22px] leading-[1.2] font-semibold tabular-nums lg:text-price',
+              'text-[22px] leading-[1.2] font-semibold tabular-nums desk:text-price',
               canOrder ? 'text-price' : 'text-muted',
             )}
           >
@@ -68,15 +68,15 @@ export function TotalBar({ stemCount, totalSatang, onOrder, className }: TotalBa
           aria-label={t('orderLabel', { total: total.slice(1) })}
           aria-describedby={reasonId}
           className={cn(
-            'absolute top-1/2 right-0 flex size-[76px] -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-4 border-cloud bg-cloud-2 float-cart lg:size-24 lg:gap-1',
+            'absolute top-1/2 right-0 flex size-[76px] -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-4 border-cloud bg-cloud-2 float-cart desk:size-24 desk:gap-1',
             tone,
             canOrder
               ? 'transition-[translate] hover:-translate-y-[calc(50%+1px)] active:-translate-y-[calc(50%-1px)]'
               : 'cursor-not-allowed',
           )}
         >
-          <CartIcon className="size-[26px] lg:size-8" />
-          <span className="text-xs leading-[1.5] font-medium lg:text-sm">{t('order')}</span>
+          <CartIcon className="size-[26px] desk:size-8" />
+          <span className="text-xs leading-[1.5] font-medium desk:text-sm">{t('order')}</span>
         </button>
       </div>
       <p id={reasonId} className="text-xs text-muted">

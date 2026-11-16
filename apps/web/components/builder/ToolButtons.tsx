@@ -10,7 +10,7 @@ import { ResetViewIcon, RotateIcon, UndoIcon } from './icons';
 
 /**
  * Round tool buttons (DESIGN.md §9): rotate view, reset view, undo, and remove the stem selected
- * in the scene. 50px on desktop, 44px on phones.
+ * in the scene. 50px in the desktop layout, 44px on phones and tablets.
  */
 export function ToolButtons({
   onRemoveSelected,
@@ -28,32 +28,33 @@ export function ToolButtons({
     (s) => selectedStemId !== null && s.stems.some((stem) => stem.id === selectedStemId),
   );
   const sendCamera = useBuilderUiStore((s) => s.sendCamera);
-  const iconClass = 'size-5 lg:size-[21px]';
-  const buttonClass = 'max-lg:size-11';
+  const iconClass = 'size-5 desk:size-[21px]';
+  // 44px on phones and tablets, 50px (IconButton "lg") in the desktop layout.
+  const buttonClass = 'desk:size-[50px]';
 
   return (
     <div
       role="toolbar"
       aria-label={t('label')}
       aria-orientation="vertical"
-      className={cn('flex flex-col gap-3 lg:gap-4', className)}
+      className={cn('flex flex-col gap-3 desk:gap-4', className)}
     >
       <IconButton
-        size="lg"
+        size="md"
         className={buttonClass}
         aria-label={t('rotate')}
         icon={<RotateIcon className={iconClass} />}
         onClick={() => sendCamera('rotate')}
       />
       <IconButton
-        size="lg"
+        size="md"
         className={buttonClass}
         aria-label={t('reset')}
         icon={<ResetViewIcon className={iconClass} />}
         onClick={() => sendCamera('reset')}
       />
       <IconButton
-        size="lg"
+        size="md"
         className={buttonClass}
         aria-label={t('undo')}
         icon={<UndoIcon className={iconClass} />}
@@ -61,7 +62,7 @@ export function ToolButtons({
         onClick={undo}
       />
       <IconButton
-        size="lg"
+        size="md"
         className={cn(buttonClass, 'text-danger')}
         aria-label={t('remove')}
         icon={<Trash2 strokeWidth={1.8} className={iconClass} />}

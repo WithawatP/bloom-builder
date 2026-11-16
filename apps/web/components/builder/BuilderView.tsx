@@ -64,7 +64,7 @@ export function BuilderView() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh">
+    <div className="flex min-h-dvh flex-col bg-background desk:h-dvh">
       <BuilderHeader />
       {content}
     </div>
@@ -176,10 +176,12 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         'grid min-h-0 flex-1 outline-none',
         // Phones: categories → scene (≥ 40% of the height) → bottom sheet with tiles + total.
         "grid-cols-1 grid-rows-[auto_minmax(40dvh,1fr)_auto_auto] [grid-template-areas:'rail'_'stage'_'panel'_'total']",
-        // Tablets: vertical rail, scene on top, full-width panel below (DESIGN.md §9).
-        "md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto_auto] md:gap-x-6 md:pl-6 md:[grid-template-areas:'rail_stage'_'rail_panel'_'rail_total']",
-        // Desktop: rail | scene | tools | panel (≤ 480px), total bar bottom-right.
-        "lg:grid-cols-[auto_minmax(420px,1fr)_auto_minmax(0,480px)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-8 lg:px-11 lg:pt-2 lg:pb-8 lg:[grid-template-areas:'rail_stage_tools_panel'_'rail_stage_tools_total']",
+        // Tablets (portrait iPads too, layout-mode.ts): vertical rail, scene on top, panel below
+        // with every card in a 4-column grid, total bar at its bottom right (DESIGN.md §9).
+        "md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[minmax(40dvh,1fr)_auto_auto] md:gap-x-6 md:pl-6 md:[grid-template-areas:'rail_stage'_'rail_panel'_'rail_total']",
+        // Desktop (≥ 1024px landscape, the `desk:` variant): rail | scene | tools | panel (≤ 480px),
+        // total bar bottom-right.
+        "desk:grid-cols-[auto_minmax(380px,1fr)_auto_minmax(0,480px)] desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-x-5 desk:px-8 desk:xl:gap-x-8 desk:xl:px-11 desk:pt-2 desk:pb-8 desk:[grid-template-areas:'rail_stage_tools_panel'_'rail_stage_tools_total']",
       ].join(' ')}
     >
       <CategoryRail className="px-6 pt-2 pb-1 [grid-area:rail] short:pt-1 short:pb-0 md:px-0 md:pt-4" />
@@ -210,10 +212,10 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
 
       <ToolButtons
         onRemoveSelected={removeSelected}
-        className="z-10 mr-4 self-center justify-self-end [grid-area:stage] md:mr-6 lg:mr-0 lg:[grid-area:tools]"
+        className="z-10 mr-4 self-center justify-self-end [grid-area:stage] md:mr-6 desk:mr-0 desk:[grid-area:tools]"
       />
 
-      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-5 shadow-sheet [grid-area:panel] short:pt-3.5 md:px-6 lg:self-start lg:rounded-panel lg:px-[26px] lg:pt-6 lg:pb-7 lg:float-tray">
+      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-5 shadow-sheet [grid-area:panel] short:pt-3.5 md:px-6 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
         <OptionPanel
           category={category}
           catalog={catalog}
@@ -226,7 +228,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         />
       </div>
 
-      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:px-6 lg:justify-end lg:self-end lg:bg-transparent lg:p-0 lg:pt-2">
+      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:justify-end md:px-6 desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
         <TotalBar
           stemCount={stems.length}
           totalSatang={price?.totalSatang ?? null}

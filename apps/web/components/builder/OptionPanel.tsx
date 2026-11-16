@@ -30,8 +30,9 @@ export interface OptionPanelProps {
 }
 
 /**
- * The list for the open category (DESIGN.md §6 panel): one scrolling row of tiles on phones and
- * tablets, a 4-column grid on desktop.
+ * The list for the open category (DESIGN.md §6 panel): one scrolling row of tiles on phones, a
+ * 4-column grid of flexible cards on tablets and desktop (every card on one screen, never
+ * overlapping).
  */
 export function OptionPanel({
   category,
@@ -92,8 +93,8 @@ export function OptionPanel({
     case 'presets':
       // Saving presets comes in a later milestone; keep this short so the scene keeps its room.
       body = (
-        <div className="flex flex-col items-center gap-3 pb-2 text-center lg:py-6">
-          <LowPolyFlower color={seedPalette.flowers.hydrangea} className="size-14 lg:size-24" />
+        <div className="flex flex-col items-center gap-3 pb-2 text-center desk:py-6">
+          <LowPolyFlower color={seedPalette.flowers.hydrangea} className="size-14 desk:size-24" />
           <p className="text-sm text-ink">{t('presetsSoon')}</p>
           <Link
             href={routes.presets}
@@ -109,10 +110,10 @@ export function OptionPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-3.5 short:gap-2 lg:gap-5"
+      className="flex min-w-0 flex-col gap-3.5 short:gap-2 desk:gap-5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={headingId} className="text-h2-sm font-medium text-ink lg:text-xl">
+        <h2 id={headingId} className="text-h2-sm font-medium text-ink desk:text-xl">
           {t(`panel.${category}`)}
         </h2>
         {caption && <p className="text-xs text-muted">{caption}</p>}
@@ -136,10 +137,16 @@ function TileList({
       role={role ?? 'group'}
       aria-labelledby={labelledBy}
       className={cn(
-        // Phones/tablets: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
-        '-mx-[18px] flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:gap-4 md:px-6',
-        // Desktop: 4 columns, gap 16 / 18 (DESIGN.md §6).
-        'lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-x-4 lg:gap-y-[18px] lg:overflow-visible lg:px-0 lg:pt-0',
+        // Phones: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
+        '-mx-[18px] flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none]',
+        // Tablets: 4 flexible columns up to 112px (two rows for the 8-flower catalogue, so the
+        // scene keeps its room), spread across the panel, no sideways scroll.
+        'md:mx-0 md:grid md:grid-cols-[repeat(4,minmax(0,7rem))] md:justify-between md:gap-x-4 md:gap-y-[18px] md:overflow-visible md:px-0',
+        // Large portrait tablets (iPad Pro): bigger cards up to 144px.
+        'lg:grid-cols-[repeat(4,minmax(0,9rem))]',
+        // Desktop: 4 columns filling the panel (narrower cards on small laptops), gap 16 / 18
+        // (DESIGN.md §6).
+        'desk:grid-cols-[repeat(4,minmax(0,1fr))] desk:justify-normal desk:pt-0',
       )}
     >
       {children}

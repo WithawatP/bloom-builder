@@ -4,6 +4,13 @@
 @custom-variant short (@media (max-height: 720px));
 
 /*
+ * Builder desktop layout: ≥ 1024px wide AND landscape (lib/builder/layout-mode.ts), so portrait
+ * iPads keep the tablet layout. Builder components use `desk:` instead of `lg:`. The extra
+ * parentheses keep the negated query (`not-desk:`) valid CSS.
+ */
+@custom-variant desk (@media ((min-width: 1024px) and (orientation: landscape)));
+
+/*
  * Bloom Builder "Cloud Cream" theme — DESIGN.md §11 is the source of these values.
  * The same values live in packages/shared/src/theme.ts for the 3D scene; app/theme.test.ts
  * fails if the two drift. Change DESIGN.md first, then both files.
