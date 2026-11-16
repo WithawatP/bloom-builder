@@ -194,14 +194,20 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           <div className="absolute inset-0">
             <SceneSlot catalog={catalog} />
           </div>
+          {layout !== 'desktop' && (
+            // One overlay row over the scene: counter on the left, tools on the right, centred on
+            // the same line at any size. Only the buttons take pointer events, so the empty space
+            // still drags/rotates the scene.
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-4 md:px-6">
+              <StemCounter variant="compact" />
+              <ToolButtons onRemoveSelected={removeSelected} className="pointer-events-auto" />
+            </div>
+          )}
         </div>
-        {layout === 'desktop' ? (
+        {layout === 'desktop' && (
           <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
             <StemCounter variant="dots" />
           </div>
-        ) : (
-          // Top-left corner, mirroring the tool buttons' margin on the right.
-          <StemCounter variant="compact" className="absolute top-3 left-4 md:top-4 md:left-6" />
         )}
         {/* Below the canvas (not over it), so it can never cover the pedestal. */}
         <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">{t('dragHint')}</p>
@@ -210,10 +216,12 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         <ArrangeAnnouncer flowersById={flowersById} />
       </section>
 
-      <ToolButtons
-        onRemoveSelected={removeSelected}
-        className="z-10 mr-4 self-center justify-self-end [grid-area:stage] md:mr-6 desk:mr-0 desk:[grid-area:tools]"
-      />
+      {layout === 'desktop' && (
+        <ToolButtons
+          onRemoveSelected={removeSelected}
+          className="z-10 self-center [grid-area:tools]"
+        />
+      )}
 
       <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-5 shadow-sheet [grid-area:panel] short:pt-3.5 md:px-6 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
         <OptionPanel
