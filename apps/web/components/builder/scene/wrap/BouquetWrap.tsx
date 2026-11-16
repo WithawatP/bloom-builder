@@ -3,8 +3,8 @@
 // The wrapping of the bouquet (docs/SPEC.md §6 "รูปทรงช่อ"). The Blender model of the size
 // (/models/wrap_<size>.glb, WrapModel.tsx) when it exists, otherwise this procedural, flat-shaded
 // fallback:
-// - large (4–6 stems): three overlapping sheets with pointed edges, back taller than front,
-//   pinched at the neck with the bow tied there and a closed paper tail below it (no stems show);
+// - large (4–6 stems): three overlapping sheets, a V in front and an M behind, pinched at the
+//   neck with the bow tied there and a closed paper tail below it;
 // - small (1–3 stems): one sheet rolled into a narrow cone with a slanted mouth, bow near the
 //   bottom.
 // Each sheet has an opaque outside (paper colour) and inside (a shade darker); a low dome of
@@ -16,7 +16,7 @@ import gsap from 'gsap';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
-import { innerRadiusAt } from '@/lib/builder/bouquet-layout';
+import { innerRadiusAt, mouthLowY } from '@/lib/builder/bouquet-layout';
 import type { BouquetSize } from '@/lib/builder/slots';
 import { resolveWrapModel } from '../models/registry';
 import { Ribbon, useColorTween } from '../Props';
@@ -70,7 +70,8 @@ function Paper({
   });
 
   const { cone } = wrap;
-  const bedY = cone.mouthY - 0.035;
+  // Under the bottom of the front V, so it never shows above the edge.
+  const bedY = mouthLowY(cone) - 0.035;
   const bedRx = innerRadiusAt(cone, bedY, Math.PI / 2) * 0.96;
   const bedRz = innerRadiusAt(cone, bedY, 0) * 0.96;
   return (

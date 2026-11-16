@@ -1,33 +1,43 @@
 // Procedural paper sheet: a band round the bouquet following the cone profile of
-// lib/builder/bouquet-layout.ts (tail → pinched neck → flared mouth), with a slanted top edge that
-// rises at the back and ends in petal-like points. Flat shaded by the material.
+// lib/builder/bouquet-layout.ts (tail → pinched neck → flared mouth), its top edge on
+// mouthHeightAt() (a V in front, higher at the back). Flat shaded by the material.
 import * as THREE from 'three';
-import { innerRadiusAt, mouthHeightAt, type ConeShape } from '@/lib/builder/bouquet-layout';
+import {
+  edgeCorners,
+  innerRadiusAt,
+  mouthHeightAt,
+  type ConeShape,
+} from '@/lib/builder/bouquet-layout';
 import type { SheetSpec } from './sheets';
 
-/** Columns between two neighbouring points of the edge (2 = point, valley, point…). */
-const COLUMNS_PER_TIP = 2;
-const PLAIN_EDGE_COLUMNS = 18;
+/** Columns per full turn; every corner of the edge gets a column of its own too. */
+const COLUMNS_PER_TURN = 36;
 
-function edgeHeight(cone: ConeShape, sheet: SheetSpec, angle: number, column: number): number {
-  const base = mouthHeightAt(cone, angle) + sheet.lift;
-  // Odd columns are the points, even ones the valleys between them.
-  return sheet.tips > 0 && column % 2 === 1 ? base + cone.tipHeight : base;
+/** Angles of the sheet's columns, from `from` to `to`, with the edge's corners in between. */
+function columnAngles(cone: ConeShape, sheet: SheetSpec): number[] {
+  const span = sheet.to - sheet.from;
+  const steps = Math.max(4, Math.round((span / (2 * Math.PI)) * COLUMNS_PER_TURN));
+  const angles = Array.from({ length: steps + 1 }, (_, i) => sheet.from + (i / steps) * span);
+  for (const corner of edgeCorners(cone)) {
+    for (let k = -2; k <= 2; k++) {
+      const a = corner.angle + k * 2 * Math.PI;
+      if (a > sheet.from && a < sheet.to) angles.push(a);
+    }
+  }
+  return angles.sort((p, q) => p - q);
 }
 
 export function paperSheetGeometry(cone: ConeShape, sheet: SheetSpec): THREE.BufferGeometry {
-  const columns =
-    sheet.tips > 0
-      ? sheet.tips * COLUMNS_PER_TIP
-      : Math.max(4, Math.round(((sheet.to - sheet.from) / (2 * Math.PI)) * PLAIN_EDGE_COLUMNS));
+  const angles = columnAngles(cone, sheet);
+  const columns = angles.length - 1;
   const positions: number[] = [];
   const indices: number[] = [];
   let rows = 0;
 
   for (let i = 0; i <= columns; i++) {
-    const u = i / columns;
-    const angle = sheet.from + u * (sheet.to - sheet.from);
-    const top = edgeHeight(cone, sheet, angle, i);
+    const angle = angles[i]!;
+    const u = (angle - sheet.from) / (sheet.to - sheet.from);
+    const top = mouthHeightAt(cone, angle) + sheet.lift;
     // Rows: bottom, neck (the pinch stays sharp), halfway up, the edge.
     const heights =
       cone.neckY > cone.bottomY

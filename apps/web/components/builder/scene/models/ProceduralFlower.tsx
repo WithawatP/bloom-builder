@@ -2,13 +2,14 @@
 
 // Procedural low-poly flowers: placeholders until the Blender models exist (SPEC §6 "ระหว่างรอโมเดลจริง").
 // Same conventions as the real models (SPEC §7): Y-up, origin at the bottom of the stem, head base
-// at y = STEM_LENGTH, head 0.08–0.12 wide and at most HEAD_HEIGHT tall, leaves only just under the
-// head, flat shading, one foliage green for every flower, < 2k tris.
+// at y = STEM_LENGTH, head within the HEAD_RADIUS sphere (at most 2 × HEAD_RADIUS wide) and at most
+// HEAD_HEIGHT tall, leaves only just under the head, flat shading, one foliage green for every
+// flower, < 2k tris.
 import { sceneColors, seedPalette } from '@bloom-builder/shared';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
-import { LEAF_ZONE, STEM_LENGTH } from '@/lib/builder/bouquet-layout';
+import { HEAD_HEIGHT, HEAD_RADIUS, LEAF_ZONE, STEM_LENGTH } from '@/lib/builder/bouquet-layout';
 import type { ProceduralVariant } from './registry';
 
 // Geometries are shared by every instance (they never change); materials are per instance.
@@ -85,147 +86,189 @@ export function saturate(hex: string, factor: number): string {
   return `#${c.getHexString(THREE.SRGBColorSpace)}`;
 }
 
-/** Head scale per variant: ~0.08–0.12 wide and no taller than HEAD_HEIGHT (SPEC §7). */
-const HEAD_SCALE: Record<ProceduralVariant, number> = {
-  rose: 1.2,
+/** One mesh of a flower head: a shared geometry placed by `matrix` (in the head's own space). */
+export interface HeadPart {
+  geometry: THREE.BufferGeometry;
+  matrix: THREE.Matrix4;
+  color: string;
+  side?: THREE.Side;
+}
+
+type Euler3 = readonly [number, number, number, THREE.EulerOrder?];
+
+function place(
+  geometry: THREE.BufferGeometry,
+  color: string,
+  {
+    position = [0, 0, 0],
+    rotation = [0, 0, 0],
+    scale = 1,
+    parent,
+    side,
+  }: {
+    position?: readonly [number, number, number];
+    rotation?: Euler3;
+    scale?: number | readonly [number, number, number];
+    parent?: THREE.Matrix4;
+    side?: THREE.Side;
+  } = {},
+): HeadPart {
+  const s = typeof scale === 'number' ? [scale, scale, scale] : scale;
+  const matrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(...position),
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(rotation[0], rotation[1], rotation[2], rotation[3] ?? 'XYZ'),
+    ),
+    new THREE.Vector3(s[0], s[1], s[2]),
+  );
+  if (parent) matrix.premultiply(parent);
+  return { geometry, matrix, color, side };
+}
+
+/** The meshes of the head of `variant` at its natural size (before HEAD_SCALE). */
+export function headParts(variant: ProceduralVariant, color: string): HeadPart[] {
+  const dark = shade(color, 0.86);
+  const light = shade(color, 1.08);
+  switch (variant) {
+    case 'rose':
+      return [
+        place(geo.icoHead, dark, { scale: [0.75, 0.85, 0.75], position: [0, 0.03, 0] }),
+        ...Array.from({ length: 5 }, (_, i) =>
+          place(geo.petal, color, {
+            rotation: [0.55, (i / 5) * Math.PI * 2, 0, 'YXZ'],
+            position: [0, 0.006, 0],
+          }),
+        ),
+      ];
+    case 'peony':
+      // Three rings of cupped petals round a small bud — no big faceted core, whose dark facets
+      // read as a face.
+      return [
+        ...PEONY_RINGS.flatMap((ring, r) =>
+          Array.from({ length: ring.count }, (_, i) =>
+            place(geo.petal, r === 0 ? color : r === 1 ? light : shade(color, 1.04), {
+              rotation: [ring.tilt, ((i + ring.offset) / ring.count) * Math.PI * 2, 0, 'YXZ'],
+              position: [0, ring.y, 0],
+              scale: ring.scale,
+            }),
+          ),
+        ),
+        place(geo.icoHead, light, { position: [0, 0.03, 0], scale: 0.32 }),
+      ];
+    case 'tulip':
+      return [
+        place(geo.tulipCup, color, { side: THREE.DoubleSide }),
+        ...Array.from({ length: 3 }, (_, i) =>
+          place(geo.tulipTip, dark, {
+            position: [
+              Math.cos((i / 3) * Math.PI * 2) * 0.016,
+              0.064,
+              Math.sin((i / 3) * Math.PI * 2) * 0.016,
+            ],
+          }),
+        ),
+      ];
+    case 'daisy': {
+      // Tilted towards the camera so the petal ring reads from the front.
+      const tilt = new THREE.Matrix4().compose(
+        new THREE.Vector3(0, 0.01, 0),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(1.05, 0, 0)),
+        new THREE.Vector3(1, 1, 1),
+      );
+      return [
+        ...Array.from({ length: 12 }, (_, i) =>
+          place(geo.daisyPetal, i % 2 ? color : shade(color, 0.94), {
+            rotation: [0, (i / 12) * Math.PI * 2, 0],
+            parent: tilt,
+          }),
+        ),
+        place(geo.daisyCenter, seedPalette.flowers.daisyCenter, {
+          position: [0, 0.003, 0],
+          parent: tilt,
+        }),
+      ];
+    }
+    case 'lily':
+      return [
+        ...Array.from({ length: 6 }, (_, i) =>
+          place(geo.lilyPetal, i % 2 ? color : dark, {
+            rotation: [0.85, (i / 6) * Math.PI * 2, 0, 'YXZ'],
+          }),
+        ),
+        ...Array.from({ length: 3 }, (_, i) =>
+          place(geo.stamen, seedPalette.flowers.daisyCenter, {
+            position: [0, 0.02, 0],
+            rotation: [0.3, (i / 3) * Math.PI * 2, 0, 'YXZ'],
+          }),
+        ),
+      ];
+    case 'hydrangea': {
+      // The catalog blue is soft; under the warm scene light it washes out to grey, so the florets
+      // get more saturation (still under DESIGN.md's 60% cap).
+      const blue = saturate(color, HYDRANGEA_SATURATION);
+      const tones = [shade(blue, 0.86), blue, shade(blue, 1.08)];
+      return FLORETS.map((p, i) =>
+        place(geo.floret, tones[i % 3]!, { position: [p.x, p.y + 0.03, p.z] }),
+      );
+    }
+    case 'generic':
+      return [place(geo.icoHead, color, { position: [0, 0.03, 0] })];
+  }
+}
+
+/** Widest reach from the stem's axis and the top of a head's parts (natural size). */
+export function headExtent(parts: readonly HeadPart[]): { radius: number; height: number } {
+  let radius = 0;
+  let height = 0;
+  const v = new THREE.Vector3();
+  for (const part of parts) {
+    const pos = part.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(part.matrix);
+      radius = Math.max(radius, Math.hypot(v.x, v.z));
+      height = Math.max(height, v.y);
+    }
+  }
+  return { radius, height };
+}
+
+/**
+ * How wide each variant's head is, as a share of the widest a head may be (2 × HEAD_RADIUS,
+ * SPEC §7): roses and peonies nearly full, daisies and tulips smaller.
+ */
+export const HEAD_WIDTH: Record<ProceduralVariant, number> = {
+  rose: 1,
   peony: 1,
-  tulip: 1.05,
-  daisy: 1.05,
+  tulip: 0.8,
+  daisy: 0.8,
   lily: 0.95,
   hydrangea: 0.95,
-  generic: 1.3,
+  generic: 0.9,
 };
+
+/** Scale per variant: its HEAD_WIDTH share of the head sphere, never taller than HEAD_HEIGHT. */
+export const HEAD_SCALE = Object.fromEntries(
+  (Object.keys(HEAD_WIDTH) as ProceduralVariant[]).map((variant) => {
+    const { radius, height } = headExtent(headParts(variant, '#ffffff'));
+    return [variant, Math.min((HEAD_WIDTH[variant] * HEAD_RADIUS) / radius, HEAD_HEIGHT / height)];
+  }),
+) as Record<ProceduralVariant, number>;
 
 function Material({ color, side }: { color: string; side?: THREE.Side }) {
   return <meshStandardMaterial color={color} flatShading roughness={0.85} side={side} />;
 }
 
 function Head({ variant, color }: { variant: ProceduralVariant; color: string }) {
-  const dark = shade(color, 0.86);
-  const light = shade(color, 1.08);
-  switch (variant) {
-    case 'rose':
-      return (
-        <group>
-          <mesh geometry={geo.icoHead} scale={[0.75, 0.85, 0.75]} position={[0, 0.03, 0]}>
-            <Material color={dark} />
-          </mesh>
-          {Array.from({ length: 5 }, (_, i) => (
-            <mesh
-              key={i}
-              geometry={geo.petal}
-              rotation={[0.55, (i / 5) * Math.PI * 2, 0, 'YXZ']}
-              position={[0, 0.006, 0]}
-            >
-              <Material color={color} />
-            </mesh>
-          ))}
-        </group>
-      );
-    case 'peony':
-      // Three rings of cupped petals round a small bud — no big faceted core, whose dark facets
-      // read as a face.
-      return (
-        <group>
-          {PEONY_RINGS.map((ring, r) =>
-            Array.from({ length: ring.count }, (_, i) => (
-              <mesh
-                key={`${r}-${i}`}
-                geometry={geo.petal}
-                rotation={[ring.tilt, ((i + ring.offset) / ring.count) * Math.PI * 2, 0, 'YXZ']}
-                position={[0, ring.y, 0]}
-                scale={ring.scale}
-              >
-                <Material color={r === 0 ? color : r === 1 ? light : shade(color, 1.04)} />
-              </mesh>
-            )),
-          )}
-          <mesh geometry={geo.icoHead} position={[0, 0.03, 0]} scale={0.32}>
-            <Material color={light} />
-          </mesh>
-        </group>
-      );
-    case 'tulip':
-      return (
-        <group>
-          <mesh geometry={geo.tulipCup}>
-            <Material color={color} side={THREE.DoubleSide} />
-          </mesh>
-          {Array.from({ length: 3 }, (_, i) => (
-            <mesh
-              key={i}
-              geometry={geo.tulipTip}
-              position={[
-                Math.cos((i / 3) * Math.PI * 2) * 0.016,
-                0.064,
-                Math.sin((i / 3) * Math.PI * 2) * 0.016,
-              ]}
-            >
-              <Material color={dark} />
-            </mesh>
-          ))}
-        </group>
-      );
-    case 'daisy':
-      // Tilted towards the camera so the petal ring reads from the front.
-      return (
-        <group rotation={[1.05, 0, 0]} position={[0, 0.01, 0]}>
-          {Array.from({ length: 12 }, (_, i) => (
-            <mesh key={i} geometry={geo.daisyPetal} rotation={[0, (i / 12) * Math.PI * 2, 0]}>
-              <Material color={i % 2 ? color : shade(color, 0.94)} />
-            </mesh>
-          ))}
-          <mesh geometry={geo.daisyCenter} position={[0, 0.003, 0]}>
-            <Material color={seedPalette.flowers.daisyCenter} />
-          </mesh>
-        </group>
-      );
-    case 'lily':
-      return (
-        <group>
-          {Array.from({ length: 6 }, (_, i) => (
-            <mesh
-              key={i}
-              geometry={geo.lilyPetal}
-              rotation={[0.85, (i / 6) * Math.PI * 2, 0, 'YXZ']}
-            >
-              <Material color={i % 2 ? color : dark} />
-            </mesh>
-          ))}
-          {Array.from({ length: 3 }, (_, i) => (
-            <mesh
-              key={i}
-              geometry={geo.stamen}
-              position={[0, 0.02, 0]}
-              rotation={[0.3, (i / 3) * Math.PI * 2, 0, 'YXZ']}
-            >
-              <Material color={seedPalette.flowers.daisyCenter} />
-            </mesh>
-          ))}
-        </group>
-      );
-    case 'hydrangea': {
-      // The catalog blue is soft; under the warm scene light it washes out to grey, so the florets
-      // get more saturation (still under DESIGN.md's 60% cap).
-      const blue = saturate(color, HYDRANGEA_SATURATION);
-      const tones = [shade(blue, 0.86), blue, shade(blue, 1.08)];
-      return (
-        <group position={[0, 0.03, 0]}>
-          {FLORETS.map((p, i) => (
-            <mesh key={i} geometry={geo.floret} position={p}>
-              <Material color={tones[i % 3]!} />
-            </mesh>
-          ))}
-        </group>
-      );
-    }
-    case 'generic':
-      return (
-        <mesh geometry={geo.icoHead} position={[0, 0.03, 0]}>
-          <Material color={color} />
+  const parts = useMemo(() => headParts(variant, color), [variant, color]);
+  return (
+    <group>
+      {parts.map((part, i) => (
+        <mesh key={i} geometry={part.geometry} matrix={part.matrix} matrixAutoUpdate={false}>
+          <Material color={part.color} side={part.side} />
         </mesh>
-      );
-  }
+      ))}
+    </group>
+  );
 }
 
 /** A whole flower: stem, two leaves and the head for `variant`, coloured by the catalog colour. */

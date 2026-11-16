@@ -11,10 +11,8 @@ export interface SheetSpec {
   inset: number;
   /** Extra radius added gradually from `from` to `to` (a rolled sheet spirals over itself). */
   spiral: number;
-  /** Extra height of this sheet's edge. */
+  /** Extra height of this sheet's edge (the edge itself is mouthHeightAt: V front, M back). */
   lift: number;
-  /** Petal-like points along the top edge (0 = plain edge). */
-  tips: number;
   /** Shade of the outside relative to the paper colour, so the layers read apart. */
   tone: number;
 }
@@ -27,27 +25,21 @@ export interface WrapSpec {
 const PI = Math.PI;
 /** Shade of the inside of the paper relative to its colour (procedural wrap and `PaperInner`). */
 export const PAPER_INNER_TONE = 0.8;
-/** The back sheet's edge rises to the backdrop height (points included). */
-const BACK_LIFT =
-  CONE.large.backdropY - (CONE.large.mouthY + CONE.large.backLift) - CONE.large.tipHeight;
-
 export const WRAPS: Readonly<Record<'large' | 'small', WrapSpec>> = {
-  // Three overlapping sheets: the tall one behind, then the left and right sheets crossing in
-  // front (the right one on top).
+  // Three overlapping sheets: the one behind (the M), then the left and right sheets crossing in
+  // the front V (the right one on top).
   large: {
     cone: CONE.large,
     sheets: [
-      { from: PI - 1.9, to: PI + 1.9, inset: 0, spiral: 0, lift: BACK_LIFT, tips: 4, tone: 0.95 },
-      { from: -PI * 0.95, to: 0.35, inset: 0.005, spiral: 0, lift: 0, tips: 3, tone: 1 },
-      { from: -0.35, to: PI * 0.95, inset: 0.009, spiral: 0, lift: -0.006, tips: 3, tone: 0.97 },
+      { from: PI - 1.9, to: PI + 1.9, inset: 0, spiral: 0, lift: 0, tone: 0.95 },
+      { from: -PI * 0.95, to: 0.35, inset: 0.005, spiral: 0, lift: 0, tone: 1 },
+      { from: -0.35, to: PI * 0.95, inset: 0.009, spiral: 0, lift: -0.006, tone: 0.97 },
     ],
   },
   // One sheet rolled into a narrow cone, overlapping itself at the back-left seam.
   small: {
     cone: CONE.small,
-    sheets: [
-      { from: -2.4, to: -2.4 + 2 * PI + 0.4, inset: 0, spiral: 0.004, lift: 0, tips: 0, tone: 1 },
-    ],
+    sheets: [{ from: -2.4, to: -2.4 + 2 * PI + 0.4, inset: 0, spiral: 0.004, lift: 0, tone: 1 }],
   },
 };
 

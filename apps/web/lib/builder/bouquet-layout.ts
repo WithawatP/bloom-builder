@@ -10,8 +10,8 @@ import type { SlotIndex, SmallPosition, Spot } from './slots';
 import type { Vec3 } from './types';
 
 export const STEM_RADIUS = 0.006;
-/** Flower heads are ~0.08–0.12 wide (SPEC §7). */
-export const HEAD_RADIUS = 0.05;
+/** Every flower head fits a sphere of this radius on its base (SPEC §7): at most 0.084 wide. */
+export const HEAD_RADIUS = 0.042;
 /** Tallest a flower head may be, from where it meets the stem to its top (SPEC §7). */
 export const HEAD_HEIGHT = 0.1;
 /** A flower's leaves stay within this distance under its head (lower ones would pierce the paper). */
@@ -19,24 +19,47 @@ export const LEAF_ZONE = 0.03;
 /** Every stem ends at least this far (along the stem) above the neck of the cone. */
 const STEM_MARGIN = 0.01;
 
+/** A corner of the paper's top edge: `angle` round the bouquet (0 = front), height `y`. */
+export interface EdgePoint {
+  angle: number;
+  y: number;
+}
+
+/**
+ * The paper's top edge (the rim of the mouth), straight lines with sharp corners all round:
+ * - front: a V. From its lowest point `front`, each arm runs straight — as seen from the front —
+ *   up to the side of the bouquet (angle −π/2 = the viewer's left, +π/2 = right) at height
+ *   `sides.left` / `sides.right`;
+ * - back: from side to side through `back` (angles past ±π/2, in any order), straight segments
+ *   by angle — two points and a valley make the large wrap's M, one point the small wrap's.
+ */
+export interface MouthEdge {
+  front: EdgePoint;
+  sides: { left: number; right: number };
+  back: readonly EdgePoint[];
+}
+
 export interface ConeShape {
-  /** Lowest edge of the paper (the closed tail under the bow). */
+  /** Lowest edge of the paper (the open tail under the bow). */
   bottomY: number;
   bottomRadius: number;
   /** Narrowest point of the cone, where the bow is tied. Stems all end above it. */
   neckY: number;
   neckRadius: number;
-  /** Height of the front edge of the mouth, where the mouth radii are measured. */
+  /** Height where the mouth radii are measured (the cone's profile, not the edge). */
   mouthY: number;
   /** Mouth radii across (x) and front-to-back (z). */
   mouthRadiusX: number;
   mouthRadiusZ: number;
-  /** The back edge of the mouth is this much higher than the front (slanted mouth). */
-  backLift: number;
+  /**
+   * How much the paper keeps flaring above mouthY, across (x) and front-to-back (z), as a share
+   * of its flare below (1 = the same cone, 0 = upright).
+   */
+  flareAbove: { x: number; z: number };
+  /** Top edge of the paper: V in front, back higher (see MouthEdge). */
+  edge: MouthEdge;
   /** Top of the paper behind the flowers (the backdrop), higher than every flower head. */
   backdropY: number;
-  /** Height of the petal-like points above the edge (0 = a plain edge). */
-  tipHeight: number;
 }
 
 /** Stems converge on the middle of the neck. */
@@ -45,21 +68,31 @@ export function gatherPoint(cone: ConeShape): Vec3 {
 }
 
 export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
-  // Large (4–6 stems): wide triangular cone pinched at the neck, a tall back sheet as backdrop.
+  // Large (4–6 stems, bouquet4.png): wide cone pinched at the neck; the front dips in a V so the
+  // front and middle rows show whole, the back rises in an uneven M as the backdrop.
   large: {
     bottomY: 0,
     bottomRadius: 0.04,
     neckY: 0.1,
     neckRadius: 0.028,
     mouthY: 0.24,
-    mouthRadiusX: 0.14,
+    mouthRadiusX: 0.13,
     mouthRadiusZ: 0.105,
-    backLift: 0.09,
+    // Upright at the sides (the paper just clears the outer heads), still deep front-to-back.
+    flareAbove: { x: 0.05, z: 0.4 },
+    edge: {
+      front: { angle: 0.1, y: 0.2 },
+      sides: { left: 0.285, right: 0.26 },
+      back: [
+        { angle: 1.95, y: 0.447 }, // right point, lower
+        { angle: 2.85, y: 0.4 }, // the valley between
+        { angle: -2.75, y: 0.466 }, // left point, higher
+      ],
+    },
     backdropY: 0.44,
-    tipHeight: 0.03,
   },
   // Small (1–3 stems): one sheet rolled into a narrow cone, steeply slanted mouth (the end of the
-  // sheet folds up at the back), bow near the bottom.
+  // sheet folds up at the back into one point), bow near the bottom.
   small: {
     bottomY: 0,
     bottomRadius: 0.012,
@@ -68,9 +101,13 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
     mouthY: 0.22,
     mouthRadiusX: 0.085,
     mouthRadiusZ: 0.07,
-    backLift: 0.14,
+    flareAbove: { x: 0.4, z: 0.4 },
+    edge: {
+      front: { angle: 0, y: 0.22 },
+      sides: { left: 0.29, right: 0.29 },
+      back: [{ angle: Math.PI, y: 0.36 }],
+    },
     backdropY: 0.36,
-    tipHeight: 0,
   },
 };
 
@@ -80,20 +117,20 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
  * at the paper edge, so every head shows above the paper by at most HEAD_HEIGHT.
  */
 export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
-  0: { x: -0.08, y: 0.297, z: -0.035 },
-  1: { x: 0, y: 0.322, z: -0.045 },
-  2: { x: 0.08, y: 0.297, z: -0.035 },
-  3: { x: -0.05, y: 0.262, z: 0.015 },
-  4: { x: 0.05, y: 0.262, z: 0.015 },
-  5: { x: 0, y: 0.228, z: 0.06 },
+  0: { x: -0.057, y: 0.258, z: -0.032 },
+  1: { x: 0, y: 0.283, z: -0.05 },
+  2: { x: 0.057, y: 0.258, z: -0.032 },
+  3: { x: -0.044, y: 0.232, z: 0.025 },
+  4: { x: 0.044, y: 0.232, z: 0.025 },
+  5: { x: 0, y: 0.207, z: 0.055 },
 };
 
 /** Head bases of the small bouquet, mirror-symmetric left/right. */
 export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
-  center: { x: 0, y: 0.218, z: 0 },
+  center: { x: 0, y: 0.235, z: 0 },
   topLeft: { x: -0.04, y: 0.25, z: -0.01 },
   topRight: { x: 0.04, y: 0.25, z: -0.01 },
-  bottom: { x: 0, y: 0.212, z: 0.035 },
+  bottom: { x: 0, y: 0.212, z: 0.03 },
 };
 
 /**
@@ -190,8 +227,6 @@ export function angleOf(x: number, z: number): number {
   return Math.atan2(x, z);
 }
 
-const FLARE_ABOVE_MOUTH = 0.4;
-
 /** Radius of the inside of the paper at height `y`, in direction `angle`. */
 export function innerRadiusAt(cone: ConeShape, y: number, angle: number): number {
   let rx: number;
@@ -200,24 +235,87 @@ export function innerRadiusAt(cone: ConeShape, y: number, angle: number): number
     const t = cone.neckY === cone.bottomY ? 1 : (y - cone.bottomY) / (cone.neckY - cone.bottomY);
     rx = rz = cone.bottomRadius + t * (cone.neckRadius - cone.bottomRadius);
   } else {
-    let t = (y - cone.neckY) / (cone.mouthY - cone.neckY);
-    // Above the front edge (the taller back and the points) the paper flares more gently.
-    if (t > 1) t = 1 + (t - 1) * FLARE_ABOVE_MOUTH;
-    rx = cone.neckRadius + t * (cone.mouthRadiusX - cone.neckRadius);
-    rz = cone.neckRadius + t * (cone.mouthRadiusZ - cone.neckRadius);
+    const t = (y - cone.neckY) / (cone.mouthY - cone.neckY);
+    // Above the mouth the paper flares more gently, each way at its own rate (flareAbove).
+    const tx = t > 1 ? 1 + (t - 1) * cone.flareAbove.x : t;
+    const tz = t > 1 ? 1 + (t - 1) * cone.flareAbove.z : t;
+    rx = cone.neckRadius + tx * (cone.mouthRadiusX - cone.neckRadius);
+    rz = cone.neckRadius + tz * (cone.mouthRadiusZ - cone.neckRadius);
   }
   return 1 / Math.hypot(Math.sin(angle) / rx, Math.cos(angle) / rz);
 }
 
-/** Height of the mouth edge (between the points) in direction `angle`: back higher than front. */
+const HALF_PI = Math.PI / 2;
+
+/** Angle in (−π, π]. */
+function wrapAngle(angle: number): number {
+  const a = ((((angle + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  return a === -Math.PI ? Math.PI : a;
+}
+
+/** Where the paper at height `y`, direction `angle`, appears across a front view (its x). */
+export function frontViewX(cone: ConeShape, angle: number, y: number): number {
+  return innerRadiusAt(cone, y, angle) * Math.sin(angle);
+}
+
+/**
+ * Height of the paper's top edge in direction `angle` (MouthEdge). In front, the height that
+ * puts the paper's front-view x on the straight arm from the V's bottom to the side; the cone
+ * widens a little with height, so this is solved by iteration (it settles in a few steps).
+ */
 export function mouthHeightAt(cone: ConeShape, angle: number): number {
-  return cone.mouthY + (cone.backLift * (1 - Math.cos(angle))) / 2;
+  const { front, sides, back } = cone.edge;
+  const a = wrapAngle(angle);
+  if (Math.abs(a) <= HALF_PI) {
+    const right = a >= front.angle;
+    const sideY = right ? sides.right : sides.left;
+    const x0 = frontViewX(cone, front.angle, front.y);
+    const x1 = frontViewX(cone, right ? HALF_PI : -HALF_PI, sideY);
+    let y = front.y;
+    for (let i = 0; i < 24; i++) {
+      y = front.y + ((frontViewX(cone, a, y) - x0) / (x1 - x0)) * (sideY - front.y);
+    }
+    return y;
+  }
+  // Behind the sides, angles unwrapped to (π/2, 3π/2): right side → back → left side.
+  const unwrap = (t: number) => (t > 0 ? t : t + 2 * Math.PI);
+  const points = [
+    { angle: HALF_PI, y: sides.right },
+    ...back.map((p) => ({ angle: unwrap(p.angle), y: p.y })).sort((p, q) => p.angle - q.angle),
+    { angle: 3 * HALF_PI, y: sides.left },
+  ];
+  const x = unwrap(a);
+  for (let i = 0; i < points.length - 1; i++) {
+    const p = points[i]!;
+    const q = points[i + 1]!;
+    if (x >= p.angle && x <= q.angle)
+      return p.y + ((q.y - p.y) * (x - p.angle)) / (q.angle - p.angle);
+  }
+  return sides.left;
+}
+
+/** Every corner of the edge: the V's bottom, both sides and the back points. */
+export function edgeCorners(cone: ConeShape): EdgePoint[] {
+  const { front, sides, back } = cone.edge;
+  return [front, { angle: HALF_PI, y: sides.right }, ...back, { angle: -HALF_PI, y: sides.left }];
+}
+
+/** Lowest point of the edge (the bottom of the front V). */
+export function mouthLowY(cone: ConeShape): number {
+  return cone.edge.front.y;
 }
 
 // ---- Reference for the Blender models (assets/blender/bouquet-layout.json)
 
 const round = (n: number) => Math.round(n * 10000) / 10000;
 const roundVec = (v: Vec3): Vec3 => ({ x: round(v.x), y: round(v.y), z: round(v.z) });
+
+function edgeProfile(cone: ConeShape): [number, number][] {
+  const angles = new Set<number>();
+  for (let d = -178; d <= 180; d += 2) angles.add(round((d * Math.PI) / 180));
+  for (const p of edgeCorners(cone)) angles.add(round(wrapAngle(p.angle)));
+  return [...angles].sort((a, b) => a - b).map((a) => [a, round(mouthHeightAt(cone, a))]);
+}
 
 function sizeReference(size: 'large' | 'small') {
   const cone = CONE[size];
@@ -236,10 +334,18 @@ function sizeReference(size: 'large' | 'small') {
   return {
     heads: Object.fromEntries(heads),
     mouth: {
-      frontY: round(mouthHeightAt(cone, 0)),
-      backY: round(mouthHeightAt(cone, Math.PI)),
+      radiusY: round(cone.mouthY),
+      flareAbove: { x: round(cone.flareAbove.x), z: round(cone.flareAbove.z) },
       radiusX: round(cone.mouthRadiusX),
       radiusZ: round(cone.mouthRadiusZ),
+      edge: {
+        front: { angle: round(cone.edge.front.angle), y: round(cone.edge.front.y) },
+        sides: { left: round(cone.edge.sides.left), right: round(cone.edge.sides.right) },
+        back: cone.edge.back.map((p) => ({ angle: round(p.angle), y: round(p.y) })),
+      },
+      // mouthHeightAt() sampled every 2° plus at every corner, as [angle, y]: the models
+      // interpolate these instead of re-deriving the rule.
+      edgeProfile: edgeProfile(cone),
     },
     neck: { y: round(cone.neckY), radius: round(cone.neckRadius) },
     backdropY: round(cone.backdropY),

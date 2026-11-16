@@ -3,10 +3,16 @@ import {
   ALL_SPOTS,
   angleOf,
   CONE,
+  edgeCorners,
+  frontViewX,
+  headCentre,
   HEAD_HEIGHT,
+  HEAD_RADIUS,
   innerRadiusAt,
   LARGE_HEADS,
+  LEAF_ZONE,
   mouthHeightAt,
+  mouthLowY,
   SMALL_HEADS,
   STEM_LENGTH,
   STEM_RADIUS,
@@ -17,9 +23,9 @@ import { SMALL_LAYOUTS, type Spot } from './slots';
 const name = (spot: Spot) =>
   spot.size === 'large' ? `large ${spot.slot}` : `small ${spot.position}`;
 const cases = ALL_SPOTS.map((spot) => [name(spot), spot] as const);
-/** Rows whose heads sit a little inside the mouth (the top row may reach the edge). */
+/** Rows in the front V: front and middle of the large bouquet; the small one's front, and its lone centre flower. */
 const isFrontRow = (spot: Spot) =>
-  spot.size === 'large' ? spot.slot >= 3 : spot.position === 'bottom';
+  spot.size === 'large' ? spot.slot >= 3 : spot.position === 'bottom' || spot.position === 'center';
 
 /** Points along the stem, bottom to head. */
 function stemPoints(spot: Spot, steps = 60) {
@@ -64,12 +70,145 @@ describe('bouquet layout', () => {
     const cone = CONE[spot.size];
     const { head } = stemPose(spot);
     const edge = mouthHeightAt(cone, angleOf(head.x, head.z));
-    // Shows above the paper edge by at most one head height…
-    expect(head.y + HEAD_HEIGHT - edge).toBeLessThanOrEqual(HEAD_HEIGHT + 1e-9);
     if (isFrontRow(spot)) {
-      // …and the front rows start a little below it (but are not buried).
+      // The rows in the V may rise past the edge to show whole, but the bare stem that shows is
+      // short enough for the flower's own leaves to cover…
+      expect(head.y - edge).toBeLessThanOrEqual(LEAF_ZONE);
+      // …and they are not buried either: the large bouquet's show whole through the front V
+      // (tested below; at their own angle the side wall may stand higher), the small one's
+      // front head starts just under its edge.
+      if (spot.size === 'small') expect(edge - head.y).toBeLessThan(0.03);
+    } else {
+      // The back rows stand inside the paper, the backdrop rising behind them.
       expect(head.y).toBeLessThan(edge);
-      expect(edge - head.y).toBeLessThan(0.03);
+    }
+  });
+
+  it.each([3, 4, 5] as const)('large %s: shows whole through the front V', (slot) => {
+    const cone = CONE.large;
+    const { head } = stemPose({ size: 'large', slot });
+    // The front half of the edge, seen from the front, where it passes in front of the head.
+    let lo = -Math.PI / 2;
+    let hi = Math.PI / 2;
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      if (frontViewX(cone, mid, mouthHeightAt(cone, mid)) < head.x) lo = mid;
+      else hi = mid;
+    }
+    expect(mouthHeightAt(cone, lo)).toBeLessThanOrEqual(head.y);
+  });
+
+  it.each(['large', 'small'] as const)(
+    '%s: the front of the edge is a V with straight arms, seen from the front',
+    (size) => {
+      const cone = CONE[size];
+      const { front, sides } = cone.edge;
+      expect(Math.abs(front.angle)).toBeLessThanOrEqual(0.3);
+      const bottom = { x: frontViewX(cone, front.angle, front.y), y: front.y };
+      for (const [sideAngle, sideY] of [
+        [-Math.PI / 2, sides.left],
+        [Math.PI / 2, sides.right],
+      ] as const) {
+        const top = { x: frontViewX(cone, sideAngle, sideY), y: sideY };
+        const length = Math.hypot(top.x - bottom.x, top.y - bottom.y);
+        let previous = -Infinity;
+        for (let k = 0; k <= 60; k++) {
+          const a = front.angle + ((sideAngle - front.angle) * k) / 60;
+          const y = mouthHeightAt(cone, a);
+          const x = frontViewX(cone, a, y);
+          // Off the straight arm by under 5 mm…
+          const off =
+            Math.abs((top.x - bottom.x) * (bottom.y - y) - (bottom.x - x) * (top.y - bottom.y)) /
+            length;
+          expect(off).toBeLessThan(0.005);
+          // …and rising all the way from the bottom of the V to the side.
+          expect(y).toBeGreaterThanOrEqual(previous);
+          previous = y;
+        }
+      }
+      // The bottom of the V is the lowest point of the whole edge.
+      for (let d = 0; d < 360; d += 1) {
+        expect(mouthHeightAt(cone, (d * Math.PI) / 180)).toBeGreaterThanOrEqual(mouthLowY(cone));
+      }
+    },
+  );
+
+  it('large: the back rises in an uneven M, its valley still behind the flowers', () => {
+    const { back } = CONE.large.edge;
+    const points = back.filter((p) => p.y >= CONE.large.backdropY);
+    const valleys = back.filter((p) => p.y < CONE.large.backdropY);
+    expect(points).toHaveLength(2);
+    expect(valleys).toHaveLength(1);
+    expect(points[0]!.y).not.toBeCloseTo(points[1]!.y);
+    const topBase = Math.max(...Object.values(LARGE_HEADS).map((h) => h.y));
+    expect(valleys[0]!.y).toBeGreaterThanOrEqual(topBase + HEAD_HEIGHT / 2);
+    // The valley lies between the two points, going round the back.
+    const round = (a: number) => (a > 0 ? a : a + 2 * Math.PI);
+    const [a0, a1] = points.map((p) => round(p.angle)).sort((p, q) => p - q);
+    expect(round(valleys[0]!.angle)).toBeGreaterThan(a0!);
+    expect(round(valleys[0]!.angle)).toBeLessThan(a1!);
+    // Continuous all the way round, sides included.
+    for (const corner of edgeCorners(CONE.large)) {
+      expect(mouthHeightAt(CONE.large, corner.angle)).toBeCloseTo(corner.y, 6);
+    }
+  });
+
+  it.each(cases)('%s: the head clears the paper wall below the edge', (_name, spot) => {
+    // The head as a HEAD_RADIUS sphere on its base (the guide the Blender models are built
+    // against): wherever it is lower than the edge, it stays inside the cone.
+    const cone = CONE[spot.size];
+    const { head, direction } = stemPose(spot);
+    const c = {
+      x: head.x + (direction.x * HEAD_HEIGHT) / 2,
+      y: head.y + (direction.y * HEAD_HEIGHT) / 2,
+      z: head.z + (direction.z * HEAD_HEIGHT) / 2,
+    };
+    const n = 400;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const v = 1 - (2 * (i + 0.5)) / n;
+      const ring = Math.sqrt(1 - v * v);
+      const p = {
+        x: c.x + Math.cos(golden * i) * ring * HEAD_RADIUS,
+        y: c.y + v * HEAD_RADIUS,
+        z: c.z + Math.sin(golden * i) * ring * HEAD_RADIUS,
+      };
+      const angle = angleOf(p.x, p.z);
+      if (p.y > mouthHeightAt(cone, angle)) continue;
+      expect(Math.hypot(p.x, p.z)).toBeLessThanOrEqual(innerRadiusAt(cone, p.y, angle) + 0.001);
+    }
+  });
+
+  it('heads that share a bouquet overlap by at most 20% of their radius', () => {
+    // Pairs that can be in the bouquet together: any two large slots; small positions that share
+    // a layout.
+    const pairs: [Spot, Spot][] = [];
+    const large = ALL_SPOTS.filter((s) => s.size === 'large');
+    for (let i = 0; i < large.length; i++) {
+      for (let j = i + 1; j < large.length; j++) pairs.push([large[i]!, large[j]!]);
+    }
+    for (const layout of Object.values(SMALL_LAYOUTS)) {
+      for (let i = 0; i < layout.length; i++) {
+        for (let j = i + 1; j < layout.length; j++) {
+          pairs.push([
+            { size: 'small', position: layout[i]! },
+            { size: 'small', position: layout[j]! },
+          ]);
+        }
+      }
+    }
+    for (const [a, b] of pairs) {
+      const p = headCentre(a);
+      const q = headCentre(b);
+      const gap = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+      expect(gap, `${name(a)} – ${name(b)}`).toBeGreaterThanOrEqual(1.8 * HEAD_RADIUS);
+    }
+  });
+
+  it('decorative leaves of an empty large slot sit above the bottom of the V', () => {
+    // LeafSprig spreads at the height of the missing head, so it still fills the mouth.
+    for (const head of Object.values(LARGE_HEADS)) {
+      expect(head.y).toBeGreaterThan(mouthLowY(CONE.large));
     }
   });
 

@@ -2,10 +2,11 @@
 
 // The Blender paper + bow of a bouquet size (/models/wrap_<size>.glb, docs/SPEC.md §7). The model
 // contract: Y-up, origin at the bottom of the bouquet, the units of lib/builder/bouquet-layout.ts,
-// and only three materials the scene recolours by name —
+// and three materials the scene recolours by name —
 //   Paper      → the chosen paper colour
 //   PaperInner → a shade of it (the inside of the sheets)
 //   Ribbon     → the chosen ribbon colour
+// — plus `Stems` (the stem ends in the open bottom), which keeps the file's colour.
 // Vertex colours (COLOR_0) hold grey ambient occlusion that multiplies the material colour.
 // Colour changes tween like the procedural wrap's (useColorTween, 300ms) with a small puff.
 import { useGLTF } from '@react-three/drei';
