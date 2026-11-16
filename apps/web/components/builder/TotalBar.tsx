@@ -28,7 +28,7 @@ export function TotalBar({ stemCount, totalSatang, onOrder, className }: TotalBa
   const tone = canOrder ? 'text-ink' : 'text-muted';
 
   return (
-    <div className={cn('flex flex-col items-center md:items-end', className)}>
+    <div className={cn('flex flex-col items-center desk:items-end', className)}>
       <div className="relative inline-flex items-center py-[13px] pr-4 desk:py-[18px] desk:pr-5">
         {/* Right padding = the part of the cart button over the capsule (60 / 76px) + 16px. */}
         <div className="flex h-[50px] items-center gap-2.5 rounded-full bg-peach py-1 pr-[76px] pl-1 float-md desk:h-[60px] desk:gap-3 desk:py-1.5 desk:pr-[92px] desk:pl-1.5">

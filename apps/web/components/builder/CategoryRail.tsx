@@ -15,7 +15,8 @@ const CATEGORIES: { key: BuilderCategory; Icon: ComponentType<SVGProps<SVGSVGEle
 ];
 
 /**
- * DESIGN.md §6 Category rail: vertical with 60px bubbles from tablet up, a 48px row on phones.
+ * DESIGN.md §6 Category rail: vertical in the desktop layout, a row in the mobile layout (48px
+ * bubbles, 60px and capped in width on wide portrait screens).
  * Selected = cloud bubble + shadow-md, ink label weight 500; others = no bubble, muted.
  */
 export function CategoryRail({ className }: { className?: string }) {
@@ -25,7 +26,7 @@ export function CategoryRail({ className }: { className?: string }) {
 
   return (
     <nav aria-label={t('label')} className={className}>
-      <ul className="flex justify-between gap-2 md:flex-col md:justify-start md:gap-6">
+      <ul className="flex justify-between gap-2 md:mx-auto md:max-w-lg desk:mx-0 desk:max-w-none desk:flex-col desk:justify-start desk:gap-6">
         {CATEGORIES.map(({ key, Icon }) => {
           const selected = key === category;
           return (

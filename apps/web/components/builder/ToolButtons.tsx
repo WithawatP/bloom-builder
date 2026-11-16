@@ -10,7 +10,7 @@ import { ResetViewIcon, RotateIcon, UndoIcon } from './icons';
 
 /**
  * Round tool buttons (DESIGN.md §9): rotate view, reset view, undo, and remove the stem selected
- * in the scene. 50px in the desktop layout, 44px on phones and tablets.
+ * in the scene. 50px in the desktop layout, 44px in the mobile layout.
  */
 export function ToolButtons({
   onRemoveSelected,
@@ -29,7 +29,7 @@ export function ToolButtons({
   );
   const sendCamera = useBuilderUiStore((s) => s.sendCamera);
   const iconClass = 'size-5 desk:size-[21px]';
-  // 44px on phones and tablets, 50px (IconButton "lg") in the desktop layout.
+  // 44px in the mobile layout, 50px (IconButton "lg") in the desktop layout.
   const buttonClass = 'desk:size-[50px]';
 
   return (

@@ -34,8 +34,12 @@ export function Tile({
 }: TileProps) {
   return (
     <div
-      // Fixed width in the phone carousel; fills its grid column (minmax) from tablet up.
-      className={cn('flex w-[74px] shrink-0 snap-start flex-col items-center md:w-full', className)}
+      // Fixed width in the mobile carousel (96px on wide screens); fills its grid column
+      // (minmax) on desktop.
+      className={cn(
+        'flex w-[74px] shrink-0 snap-start flex-col items-center md:w-24 desk:w-full',
+        className,
+      )}
     >
       <button
         type={type}
@@ -52,7 +56,7 @@ export function Tile({
         <span
           aria-hidden
           className={cn(
-            'grid size-[46px] place-items-center md:aspect-square md:h-auto md:w-[68%]',
+            'grid size-[46px] place-items-center md:size-[66px] desk:aspect-square desk:h-auto desk:w-[68%]',
             state === 'disabled' && 'opacity-[.38] grayscale',
           )}
         >

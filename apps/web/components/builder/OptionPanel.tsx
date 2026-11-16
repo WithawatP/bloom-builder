@@ -30,9 +30,9 @@ export interface OptionPanelProps {
 }
 
 /**
- * The list for the open category (DESIGN.md §6 panel): one scrolling row of tiles on phones, a
- * 4-column grid of flexible cards on tablets and desktop (every card on one screen, never
- * overlapping).
+ * The list for the open category (DESIGN.md §6 panel): one scrolling row of tiles in the mobile
+ * layout (bigger cards on wide portrait screens, content width capped so it does not spread out),
+ * a 4-column grid of flexible cards on desktop.
  */
 export function OptionPanel({
   category,
@@ -110,7 +110,7 @@ export function OptionPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-3.5 short:gap-2 desk:gap-5"
+      className="flex min-w-0 flex-col gap-3.5 short:gap-2 md:mx-auto md:w-full md:max-w-[56rem] desk:max-w-none desk:gap-5"
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 id={headingId} className="text-h2-sm font-medium text-ink desk:text-xl">
@@ -137,16 +137,11 @@ function TileList({
       role={role ?? 'group'}
       aria-labelledby={labelledBy}
       className={cn(
-        // Phones: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
-        '-mx-[18px] flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none]',
-        // Tablets: 4 flexible columns up to 112px (two rows for the 8-flower catalogue, so the
-        // scene keeps its room), spread across the panel, no sideways scroll.
-        'md:mx-0 md:grid md:grid-cols-[repeat(4,minmax(0,7rem))] md:justify-between md:gap-x-4 md:gap-y-[18px] md:overflow-visible md:px-0',
-        // Large portrait tablets (iPad Pro): bigger cards up to 144px.
-        'lg:grid-cols-[repeat(4,minmax(0,9rem))]',
-        // Desktop: 4 columns filling the panel (narrower cards on small laptops), gap 16 / 18
-        // (DESIGN.md §6).
-        'desk:grid-cols-[repeat(4,minmax(0,1fr))] desk:justify-normal desk:pt-0',
+        // Mobile layout: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
+        '-mx-[18px] flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:gap-4 md:px-6',
+        // Desktop: 4 flexible columns filling the panel (narrower cards on small laptops), gap
+        // 16 / 18 (DESIGN.md §6).
+        'desk:mx-0 desk:grid desk:grid-cols-[repeat(4,minmax(0,1fr))] desk:gap-x-4 desk:gap-y-[18px] desk:overflow-visible desk:px-0 desk:pt-0',
       )}
     >
       {children}

@@ -5,7 +5,7 @@
 // - desktop layout (≥ 1024px landscape): free 360° orbit round the bouquet, tilt limited so the
 //   camera never looks straight down or from underneath, limited zoom, no pan. The rotate button
 //   turns +90° at a time.
-// - compact (tablet and mobile layouts): the diorama view — ±25° horizontally, ±10° vertically;
+// - compact (mobile layout, portrait iPads included): the diorama view — ±25° horizontally, ±10° vertically;
 //   the rotate button cycles 0 → +25° → −25°.
 import type { LayoutMode } from '@/lib/builder/layout-mode';
 

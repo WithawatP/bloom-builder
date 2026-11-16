@@ -20,7 +20,7 @@ describe('camera rules by screen size', () => {
     const mode = (w: number, h: number) => cameraModeFor(layoutModeFor(w, h));
     expect(mode(375, 812)).toBe('compact');
     expect(mode(1023, 700)).toBe('compact');
-    expect(mode(1032, 1376)).toBe('compact'); // portrait iPad: tablet layout, ±25°
+    expect(mode(1032, 1376)).toBe('compact'); // portrait iPad: mobile layout, ±25°
     expect(mode(1024, 768)).toBe('desktop');
     expect(mode(1920, 1080)).toBe('desktop');
   });
@@ -80,7 +80,7 @@ describe('floating bouquet', () => {
     expect(shouldBob({ ...desktop, idleMs: BOB.idleMs - 1 })).toBe(true);
   });
 
-  it('stays still on phones and tablets', () => {
+  it('stays still in the mobile layout (phones, portrait iPads)', () => {
     expect(shouldBob({ ...desktop, mode: 'compact' })).toBe(false);
   });
 

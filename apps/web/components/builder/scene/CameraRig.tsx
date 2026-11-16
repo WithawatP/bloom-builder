@@ -1,8 +1,8 @@
 'use client';
 
-// Camera of the builder (SPEC §6 "มุมกล้อง"). The rules per screen size live in camera-config.ts:
-// desktop orbits freely round the bouquet (rotate = +90°), phones/tablets keep the ±25° diorama
-// view (rotate = 0 → +25° → −25°). Button moves tween the spherical angles, so a quarter turn
+// Camera of the builder (SPEC §6 "มุมกล้อง"). The rules per layout live in camera-config.ts: the
+// desktop layout orbits freely round the bouquet (rotate = +90°), the mobile layout (phones,
+// portrait iPads) keeps the ±25° diorama view (rotate = 0 → +25° → −25°). Button moves tween the spherical angles, so a quarter turn
 // sweeps round the bouquet instead of cutting through it.
 import { OrbitControls } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
