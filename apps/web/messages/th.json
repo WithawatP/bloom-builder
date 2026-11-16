@@ -93,7 +93,8 @@
       "selected": "เลือกอยู่"
     },
     "stemCounter": "{count} / {max} ก้าน",
-    "stemCounterLabel": "ในช่อมี {count} จาก {max} ก้าน",
+    "stemCounterLabel": "{count} จาก {max} ก้าน",
+    "stemCounterShort": "{count}/{max}",
     "bouquetSummary": "ในช่อ: {items}",
     "bouquetEmpty": "ช่อยังว่างอยู่ แตะการ์ดดอกไม้เพื่อเพิ่ม",
     "tools": {

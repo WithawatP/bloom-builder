@@ -48,7 +48,8 @@ export function CameraRig({ mode, reducedMotion }: { mode: CameraMode; reducedMo
   const tween = useRef<gsap.core.Tween | null>(null);
   const command = useBuilderUiStore((s) => s.camera);
   const rules = CAMERA_RULES[mode];
-  const top = Math.min(TOP_INSET_PX, size.height * 0.2);
+  // The desktop stem counter sits over the top of the stage; the compact one is in a corner.
+  const top = mode === 'desktop' ? Math.min(TOP_INSET_PX, size.height * 0.2) : 0;
   const distance = useMemo(
     () => fitDistance(size.width / size.height, top / size.height),
     [size.width, size.height, top],

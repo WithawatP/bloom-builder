@@ -93,7 +93,8 @@
       "selected": "Selected"
     },
     "stemCounter": "{count} / {max} stems",
-    "stemCounterLabel": "{count} of {max} stems in the bouquet",
+    "stemCounterLabel": "{count} of {max} stems",
+    "stemCounterShort": "{count}/{max}",
     "bouquetSummary": "In the bouquet: {items}",
     "bouquetEmpty": "The bouquet is empty. Tap a flower card to add one",
     "tools": {

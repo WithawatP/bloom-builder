@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { previewPrice } from '@/lib/builder/price';
+import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useCatalog } from '@/lib/queries/catalog';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
@@ -89,6 +90,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const selectStem = useBuilderUiStore((s) => s.selectStem);
   const setSpawnOrigin = useBuilderUiStore((s) => s.setSpawnOrigin);
   const shake = useBuilderUiStore((s) => s.shake);
+  const layout = useLayoutMode();
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
@@ -191,9 +193,14 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
             <SceneSlot catalog={catalog} />
           </div>
         </div>
-        <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center md:top-4">
-          <StemCounter />
-        </div>
+        {layout === 'desktop' ? (
+          <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
+            <StemCounter variant="dots" />
+          </div>
+        ) : (
+          // Top-left corner, mirroring the tool buttons' margin on the right.
+          <StemCounter variant="compact" className="absolute top-3 left-4 md:top-4 md:left-6" />
+        )}
         {/* Below the canvas (not over it), so it can never cover the pedestal. */}
         <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">{t('dragHint')}</p>
         <p className="sr-only">{summary}</p>

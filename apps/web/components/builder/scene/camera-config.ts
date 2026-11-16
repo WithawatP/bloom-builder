@@ -27,7 +27,7 @@ export const CAMERA_ELEVATION = deg(6);
 export const BASE_POLAR = Math.PI / 2 - CAMERA_ELEVATION;
 /** Half the size of what must stay in frame: pedestal bottom to the top of the back paper. */
 export const FRAME = { halfHeight: 0.31, halfWidth: 0.25 } as const;
-/** Pixels of the stage covered by the stem counter, so the bouquet is framed below it. */
+/** Pixels of the stage covered by the desktop stem counter, so the bouquet is framed below it. */
 export const TOP_INSET_PX = 60;
 export const CAMERA_TWEEN_SECONDS = 0.6;
 
