@@ -36,15 +36,15 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
   // Large (4–6 stems): wide triangular cone, pinched at the neck, short paper tail below the bow.
   large: {
     bottomY: 0,
-    bottomRadius: 0.042,
-    neckY: 0.12,
-    neckRadius: 0.03,
-    mouthY: 0.3,
-    mouthRadiusX: 0.16,
-    mouthRadiusZ: 0.115,
-    backLift: 0.07,
-    tipHeight: 0.035,
-    ribbonY: 0.12,
+    bottomRadius: 0.04,
+    neckY: 0.1,
+    neckRadius: 0.028,
+    mouthY: 0.27,
+    mouthRadiusX: 0.14,
+    mouthRadiusZ: 0.105,
+    backLift: 0.06,
+    tipHeight: 0.03,
+    ribbonY: 0.1,
     gather: { x: 0, y: 0.03, z: 0 },
   },
   // Small (1–3 stems): one sheet rolled into a narrow cone, slanted mouth, bow near the bottom.
@@ -53,9 +53,9 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
     bottomRadius: 0.012,
     neckY: 0,
     neckRadius: 0.012,
-    mouthY: 0.27,
-    mouthRadiusX: 0.07,
-    mouthRadiusZ: 0.06,
+    mouthY: 0.26,
+    mouthRadiusX: 0.075,
+    mouthRadiusZ: 0.065,
     backLift: 0.06,
     tipHeight: 0,
     ribbonY: 0.055,
@@ -74,10 +74,10 @@ export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
 };
 
 export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
-  center: { x: 0, y: 0.42, z: 0.005 },
-  topLeft: { x: -0.048, y: 0.43, z: -0.01 },
-  topRight: { x: 0.048, y: 0.43, z: -0.01 },
-  bottom: { x: 0, y: 0.37, z: 0.045 },
+  center: { x: 0, y: 0.4, z: 0.005 },
+  topLeft: { x: -0.048, y: 0.41, z: -0.01 },
+  topRight: { x: 0.048, y: 0.41, z: -0.01 },
+  bottom: { x: 0, y: 0.355, z: 0.045 },
 };
 
 /** Spin of each flower round its own stem, so repeated flowers do not look stamped. */
@@ -136,6 +136,8 @@ export function angleOf(x: number, z: number): number {
   return Math.atan2(x, z);
 }
 
+const FLARE_ABOVE_MOUTH = 0.4;
+
 /** Radius of the inside of the paper at height `y`, in direction `angle`. */
 export function innerRadiusAt(cone: ConeShape, y: number, angle: number): number {
   let rx: number;
@@ -144,7 +146,9 @@ export function innerRadiusAt(cone: ConeShape, y: number, angle: number): number
     const t = cone.neckY === cone.bottomY ? 1 : (y - cone.bottomY) / (cone.neckY - cone.bottomY);
     rx = rz = cone.bottomRadius + t * (cone.neckRadius - cone.bottomRadius);
   } else {
-    const t = (y - cone.neckY) / (cone.mouthY - cone.neckY);
+    let t = (y - cone.neckY) / (cone.mouthY - cone.neckY);
+    // Above the front edge (the taller back and the points) the paper flares more gently.
+    if (t > 1) t = 1 + (t - 1) * FLARE_ABOVE_MOUTH;
     rx = cone.neckRadius + t * (cone.mouthRadiusX - cone.neckRadius);
     rz = cone.neckRadius + t * (cone.mouthRadiusZ - cone.neckRadius);
   }

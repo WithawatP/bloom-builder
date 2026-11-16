@@ -182,16 +182,20 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
     >
       <CategoryRail className="px-6 pt-2 pb-1 [grid-area:rail] short:pt-1 short:pb-0 md:px-0 md:pt-4" />
 
-      <section aria-label={t('scene.label')} className="relative min-h-0 [grid-area:stage]">
-        <div className="absolute inset-0">
-          <SceneSlot catalog={catalog} />
+      <section
+        aria-label={t('scene.label')}
+        className="relative flex min-h-0 flex-col [grid-area:stage]"
+      >
+        <div className="relative min-h-0 flex-1">
+          <div className="absolute inset-0">
+            <SceneSlot catalog={catalog} />
+          </div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center md:top-4">
           <StemCounter />
         </div>
-        <p className="pointer-events-none absolute inset-x-0 bottom-2 hidden text-center text-xs text-muted md:block">
-          {t('dragHint')}
-        </p>
+        {/* Below the canvas (not over it), so it can never cover the pedestal. */}
+        <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">{t('dragHint')}</p>
         <p className="sr-only">{summary}</p>
         <SlotPicker flowersById={flowersById} />
         <ArrangeAnnouncer flowersById={flowersById} />

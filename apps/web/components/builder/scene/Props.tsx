@@ -1,8 +1,8 @@
 'use client';
 
-// Static props of the bouquet: the cloud pedestal, the wrapping paper cone and the ribbon. Paper
-// and ribbon are procedural (SPEC §6): changing the option tweens the material colour (300ms) and
-// plays a small puff / spin (DESIGN.md §8).
+// Static props of the scene: the cloud pedestal and the ribbon, plus the colour tween shared by
+// the procedural paper and ribbon (SPEC §6): changing the option tweens the material colour
+// (300ms) and plays a small puff / spin (DESIGN.md §8).
 import { sceneColors } from '@bloom-builder/shared';
 import { useThree } from '@react-three/fiber';
 import gsap from 'gsap';
@@ -10,29 +10,8 @@ import { forwardRef, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
 
-/** Paper cone: narrow end resting on the pedestal, mouth at the bouquet zone (scene units). */
-export const PAPER = { bottomY: 0.03, height: 0.27, bottomRadius: 0.05, topRadius: 0.15 } as const;
-const RIBBON_Y = 0.08;
-/** Folded paper flaps round the mouth of the cone (radians round Y). */
-const FLAP_ANGLES = [0.3, 1.25, 2.2, 3.3, 4.3, 5.3];
-
 const pedestalPuff = new THREE.IcosahedronGeometry(1, 1);
-const paperCone = new THREE.CylinderGeometry(
-  PAPER.topRadius,
-  PAPER.bottomRadius,
-  PAPER.height,
-  7,
-  1,
-  true,
-);
-const paperFlap = (() => {
-  const g = new THREE.ConeGeometry(0.05, 0.09, 3, 1);
-  g.scale(1, 1, 0.12);
-  g.translate(0, 0.045, 0);
-  return g;
-})();
-const stemStub = new THREE.CylinderGeometry(0.005, 0.005, 0.07, 5);
-const ribbonBand = new THREE.TorusGeometry(1, 0.1, 3, 7);
+const ribbonBand = new THREE.TorusGeometry(1, 0.1, 3, 9);
 const bowLoop = (() => {
   const g = new THREE.ConeGeometry(0.03, 0.06, 4, 1);
   g.scale(1, 1, 0.45);
@@ -56,11 +35,22 @@ const PUFFS: [number, number, number, number, number, 'top' | 'bottom'][] = [
   [0.04, -0.032, 0.15, 0.1, 0.3, 'top'],
   [-0.06, -0.032, -0.14, 0.1, 0.3, 'top'],
 ];
+/** The pedestal is drawn at 70% of the M3 size, so the bouquet stays the hero. */
+export const PEDESTAL_SCALE = 0.7;
+/** Height of the top of the pedestal (after scaling): the bouquet floats above it. */
+export const PEDESTAL_TOP_Y = 0.016;
+/**
+ * The scene lights are scaled up for three's physical light units (BuilderScene), which burns the
+ * near-white cloud top to pure white; this brings it back to cream on screen.
+ */
+const PEDESTAL_TONE = 0.82;
 
-/** The cloud the bouquet stands on (DESIGN.md §7). `squashRef` gets the group for the landing dip. */
+/** The cloud the bouquet floats over (DESIGN.md §7). `ref` gets the group for the landing dip. */
 export const CloudPedestal = forwardRef<THREE.Group>(function CloudPedestal(_props, ref) {
+  const top = useMemo(() => shade(sceneColors.pedestalTop, PEDESTAL_TONE), []);
+  const bottom = useMemo(() => shade(sceneColors.pedestalBottom, PEDESTAL_TONE), []);
   return (
-    <group ref={ref}>
+    <group ref={ref} scale={PEDESTAL_SCALE}>
       {PUFFS.map(([x, y, z, r, flatten, tone], i) => (
         <mesh
           key={i}
@@ -69,7 +59,7 @@ export const CloudPedestal = forwardRef<THREE.Group>(function CloudPedestal(_pro
           scale={[r, r * flatten * (tone === 'bottom' ? 1 : 1.6), r]}
         >
           <meshStandardMaterial
-            color={tone === 'top' ? sceneColors.pedestalTop : sceneColors.pedestalBottom}
+            color={tone === 'top' ? top : bottom}
             flatShading
             roughness={0.95}
           />
@@ -79,8 +69,8 @@ export const CloudPedestal = forwardRef<THREE.Group>(function CloudPedestal(_pro
   );
 });
 
-/** Tween a material colour, re-rendering the demand-driven canvas on each step. */
-function useColorTween(
+/** Tween material colours, re-rendering the demand-driven canvas on each step. */
+export function useColorTween(
   materials: React.RefObject<(THREE.MeshStandardMaterial | null)[]>,
   colors: string[],
   reducedMotion: boolean,
@@ -120,88 +110,20 @@ function useColorTween(
   }, [key, reducedMotion, invalidate, materials]);
 }
 
-/** Wrapping paper: an open 7-sided cone with folded flaps, inside one shade darker. */
-export function WrapPaper({ color, reducedMotion }: { color: string; reducedMotion: boolean }) {
-  const group = useRef<THREE.Group>(null);
-  const materials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
-  const invalidate = useThree((s) => s.invalidate);
-  // One colour per material slot: outer, inner, then each flap.
-  const colors = useMemo(
-    () => [
-      color,
-      shade(color, 0.82),
-      ...FLAP_ANGLES.map((_, i) => (i % 2 ? color : shade(color, 0.93))),
-    ],
-    [color],
-  );
-
-  useColorTween(materials, colors, reducedMotion, () => {
-    if (!group.current) return;
-    // Puff up 1.03 and back (DESIGN.md §8).
-    gsap.fromTo(
-      group.current.scale,
-      { x: 1, y: 1, z: 1 },
-      { x: 1.03, y: 1.03, z: 1.03, duration: 0.15, yoyo: true, repeat: 1, onUpdate: invalidate },
-    );
-  });
-
-  const centreY = PAPER.bottomY + PAPER.height / 2;
-  return (
-    <group ref={group}>
-      {/* Stem ends showing under the cone. */}
-      {[-0.018, 0, 0.018].map((x, i) => (
-        <mesh key={i} geometry={stemStub} position={[x, 0.035, 0.01 * i]}>
-          <meshStandardMaterial color={sceneColors.foliageShadow} flatShading />
-        </mesh>
-      ))}
-      <mesh geometry={paperCone} position={[0, centreY, 0]}>
-        <meshStandardMaterial
-          ref={(m) => {
-            materials.current[0] = m;
-          }}
-          flatShading
-          roughness={0.9}
-          side={THREE.FrontSide}
-        />
-      </mesh>
-      <mesh geometry={paperCone} position={[0, centreY, 0]}>
-        <meshStandardMaterial
-          ref={(m) => {
-            materials.current[1] = m;
-          }}
-          flatShading
-          roughness={0.9}
-          side={THREE.BackSide}
-        />
-      </mesh>
-      {FLAP_ANGLES.map((angle, i) => (
-        <mesh
-          key={i}
-          geometry={paperFlap}
-          position={[
-            Math.sin(angle) * PAPER.topRadius * 0.95,
-            PAPER.bottomY + PAPER.height - 0.02,
-            Math.cos(angle) * PAPER.topRadius * 0.95,
-          ]}
-          rotation={[0.5, angle, 0, 'YXZ']}
-          scale={i % 2 ? 0.85 : 1}
-        >
-          <meshStandardMaterial
-            ref={(m) => {
-              materials.current[2 + i] = m;
-            }}
-            flatShading
-            roughness={0.9}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** Ribbon: a band round the narrow end of the cone with a bow at the front. */
-export function Ribbon({ color, reducedMotion }: { color: string; reducedMotion: boolean }) {
+/** Ribbon: a band tied round the wrap at `y` (radius `radius`) with a bow at the front. */
+export function Ribbon({
+  color,
+  reducedMotion,
+  y,
+  radius,
+  bowScale = 1,
+}: {
+  color: string;
+  reducedMotion: boolean;
+  y: number;
+  radius: number;
+  bowScale?: number;
+}) {
   const bow = useRef<THREE.Group>(null);
   const materials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const invalidate = useThree((s) => s.invalidate);
@@ -221,9 +143,6 @@ export function Ribbon({ color, reducedMotion }: { color: string; reducedMotion:
     );
   });
 
-  const radius =
-    PAPER.bottomRadius +
-    ((RIBBON_Y - PAPER.bottomY) / PAPER.height) * (PAPER.topRadius - PAPER.bottomRadius);
   const material = (i: number) => (
     <meshStandardMaterial
       ref={(m) => {
@@ -234,15 +153,11 @@ export function Ribbon({ color, reducedMotion }: { color: string; reducedMotion:
     />
   );
   return (
-    <group position={[0, RIBBON_Y, 0]}>
-      <mesh
-        geometry={ribbonBand}
-        rotation={[Math.PI / 2, 0, 0]}
-        scale={[radius + 0.004, radius + 0.004, 0.09]}
-      >
+    <group position={[0, y, 0]}>
+      <mesh geometry={ribbonBand} rotation={[Math.PI / 2, 0, 0]} scale={[radius, radius, 0.09]}>
         {material(0)}
       </mesh>
-      <group ref={bow} position={[0, 0, radius + 0.008]}>
+      <group ref={bow} position={[0, 0, radius + 0.006]} scale={bowScale}>
         <mesh geometry={bowLoop} rotation={[0, 0, -0.25]}>
           {material(1)}
         </mesh>

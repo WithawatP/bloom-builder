@@ -85,22 +85,36 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   ordering is disabled.
 - The desktop drag hint also mentions removing ("แตะดอกแล้วกดถังขยะเพื่อเอาออก").
 
-## 3D scene (M3)
+## 3D scene (M3, reworked in M3.1)
 
-- `components/builder/scene/`: `BuilderScene` (Canvas, lights, contact shadow), `CameraRig`,
-  `Props` (cloud pedestal, paper cone, ribbon), `BouquetStems` (flight, drag, selection) and
-  `models/` (registry, procedural flowers, glTF loader). Loaded with `next/dynamic` (`ssr: false`)
-  behind a WebGL check and an error boundary; a cloud-2 skeleton shows while it loads.
+- `components/builder/scene/`: `BuilderScene` (Canvas, lights, contact shadows, floating bouquet),
+  `CameraRig` + `camera-config.ts` (every camera / drift value), `use-bob.ts` (drift),
+  `wrap/` (procedural paper sheets + ribbon for both bouquet sizes), `Props` (cloud pedestal,
+  ribbon, colour tween), `BouquetStems` (slots, flight, swap by tap/drag, leaves) and `models/`
+  (registry, procedural flowers, glTF loader). Loaded with `next/dynamic` (`ssr: false`) behind a
+  WebGL check and an error boundary; a cloud-2 skeleton shows while it loads.
+- **Slots, not free placement (M3.1)**: stems are `{ id, flowerId, slot }` with six fixed slots
+  (`lib/builder/slots.ts`); the reference geometry — head positions, cone sizes, stem poses — is in
+  `lib/builder/bouquet-layout.ts`, with unit tests that every stem stays inside the paper. 1–3
+  stems render as the small wrap from the slots' reading order, so growing/shrinking never rewrites
+  state. Empty slots of the large bouquet show decorative leaves.
+- **Arranging**: drag a flower onto another = swap, onto leaves = move, elsewhere = glide back; tap
+  one then another = swap; a slot picker (shown on keyboard focus) does the same with Enter.
+- **Camera by screen size**: desktop ≥ 1024px orbits 360° (tilt 55°–90° from vertical, zoom
+  0.75–1.3×), "rotate" = +90°; below 1024px it keeps ±25° / ±10° and 0° → +25° → −25°.
+- **Floating bouquet**: 0.04 above the cloud. The slow drift runs on desktop only and stops in a
+  hidden tab or after 8 s without interaction, so the demand-driven canvas stops drawing.
 - **Light units**: DESIGN.md §7 intensities (hemisphere 1.1, directional 1.4) are in three's legacy
   units. three.js r155+ uses physically based units (≈ π× darker), so the scene multiplies them by
-  `LIGHT_UNIT_SCALE = 2.4` (a little under π so the cream pedestal does not clip to white).
-  Rendering is `flat` (no tone mapping) so catalogue colours stay true to their hex.
-- **Framing**: the camera distance fits the bouquet + pedestal for the stage's aspect ratio and
-  uses a view offset so the bouquet sits between the stem counter (top) and the drag hint (bottom).
-  Orbit ±25° / ±10°, zoom 0.7–1.25× of the fitted distance, no pan. "Rotate" steps 0° → +25° → −25°.
-- **Stem transforms** are stored like `presets.stems` (position = bottom of the stem, rotation in
-  radians). The Euler order is `XZY` (`STEM_EULER_ORDER`): spin about the stem first, then the
-  outward lean — keep it when presets/snapshots restore a bouquet.
+  `LIGHT_UNIT_SCALE = 2.4`. Rendering is `flat` (no tone mapping) so catalogue colours stay true to
+  their hex. Two compensations for the strong light: the cloud uses its colours at 82% (otherwise
+  the top burns to pure white), and the hydrangea florets get ×1.9 saturation (capped at 58%) so
+  the soft catalogue blue does not wash out to grey.
+- **Framing**: the camera distance fits the floating bouquet + pedestal for the stage's aspect ratio
+  and uses a view offset so the bouquet sits below the stem counter. The drag hint is below the
+  canvas, never over the pedestal.
 - **Models**: `models/available-models.ts` lists modelKeys with a Blender `.glb`
   (`/models/flower_<modelKey>.glb`); it is empty, so every flower uses its procedural placeholder
-  (rose / peony / tulip / daisy / lily / hydrangea / generic, from the modelKey).
+  (rose / peony / tulip / daisy / lily / hydrangea / generic, from the modelKey). Procedural heads
+  are scaled per variant to 0.08–0.12 wide, with their two leaves just under the head (above the
+  paper edge).

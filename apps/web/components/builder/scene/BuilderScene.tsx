@@ -1,7 +1,8 @@
 'use client';
 
 // The 3D bouquet scene (DESIGN.md §7, SPEC §6). Loaded with next/dynamic (ssr: false) from
-// SceneSlot. Mobile budget: dpr ≤ 2, render on demand, no shadow maps — only drei ContactShadows.
+// SceneSlot. Mobile budget: dpr ≤ 2, render on demand, no shadow maps — only drei ContactShadows,
+// and the bouquet only drifts on desktop while someone is using the page (use-bob.ts).
 import {
   type CatalogResponse,
   sceneColors,
@@ -13,23 +14,45 @@ import { Canvas, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
+import { bouquetSize } from '@/lib/builder/slots';
+import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BouquetStems } from './BouquetStems';
-import { CAMERA_FOV, CameraRig, fitDistance } from './CameraRig';
-import { CloudPedestal, Ribbon, WrapPaper } from './Props';
+import { CAMERA_FOV, type CameraMode, DESKTOP_MEDIA_QUERY, FLOAT_HEIGHT } from './camera-config';
+import { CameraRig, fitDistance } from './CameraRig';
+import { CloudPedestal, PEDESTAL_TOP_Y } from './Props';
+import { useBob } from './use-bob';
+import { BouquetWrap } from './wrap/BouquetWrap';
 
+/**
+ * DESIGN.md §7 intensities were tuned in three's legacy light units; three.js uses physically
+ * based units since r155 (≈ ×π darker). This restores the look, a little under π.
+ */
 const LIGHT_UNIT_SCALE = 2.4;
+/** Height of the bottom of the bouquet: floating a little above the cloud. */
+const BOUQUET_Y = PEDESTAL_TOP_Y + FLOAT_HEIGHT;
 
-function Bouquet({ catalog, reducedMotion }: { catalog: CatalogResponse; reducedMotion: boolean }) {
+function Bouquet({
+  catalog,
+  mode,
+  reducedMotion,
+}: {
+  catalog: CatalogResponse;
+  mode: CameraMode;
+  reducedMotion: boolean;
+}) {
   const invalidate = useThree((s) => s.invalidate);
   const paperId = useBuilderStore((s) => s.paperId);
   const ribbonId = useBuilderStore((s) => s.ribbonId);
+  const size = useBuilderStore((s) => bouquetSize(s.stems.length));
   const shakeNonce = useBuilderUiStore((s) => s.shakeNonce);
+  const drift = useRef<THREE.Group>(null);
   const bouquet = useRef<THREE.Group>(null);
   const pedestal = useRef<THREE.Group>(null);
   const [dragging, setDragging] = useState(false);
+  useBob(drift, mode, reducedMotion);
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
@@ -45,8 +68,15 @@ function Bouquet({ catalog, reducedMotion }: { catalog: CatalogResponse; reduced
     if (!pedestal.current || reducedMotion) return;
     gsap.fromTo(
       pedestal.current.scale,
-      { y: 1 },
-      { y: 0.97, duration: 0.1, yoyo: true, repeat: 1, ease: 'power1.out', onUpdate: invalidate },
+      { y: pedestal.current.scale.x },
+      {
+        y: pedestal.current.scale.x * 0.97,
+        duration: 0.1,
+        yoyo: true,
+        repeat: 1,
+        ease: 'power1.out',
+        onUpdate: invalidate,
+      },
     );
   }, [invalidate, reducedMotion]);
 
@@ -70,24 +100,44 @@ function Bouquet({ catalog, reducedMotion }: { catalog: CatalogResponse; reduced
 
   return (
     <>
-      <group ref={bouquet}>
-        <WrapPaper color={paperColor} reducedMotion={reducedMotion} />
-        <Ribbon color={ribbonColor} reducedMotion={reducedMotion} />
-        <BouquetStems
-          flowersById={flowersById}
-          reducedMotion={reducedMotion}
-          onLand={onLand}
-          onDragChange={setDragging}
-        />
+      <group position={[0, BOUQUET_Y, 0]}>
+        <group ref={drift}>
+          <group ref={bouquet}>
+            <BouquetWrap
+              size={size}
+              paperColor={paperColor}
+              ribbonColor={ribbonColor}
+              reducedMotion={reducedMotion}
+            />
+            <BouquetStems
+              flowersById={flowersById}
+              reducedMotion={reducedMotion}
+              onLand={onLand}
+              onDragChange={setDragging}
+            />
+          </group>
+        </group>
       </group>
       <CloudPedestal ref={pedestal} />
+      {/* Soft shadow of the floating bouquet on the cloud top. */}
       <ContactShadows
-        position={[0, -0.075, 0]}
-        scale={0.9}
-        far={0.45}
+        position={[0, PEDESTAL_TOP_Y + 0.002, 0]}
+        scale={0.34}
+        far={0.6}
         resolution={256}
         blur={sceneLighting.contactShadowBlur}
         opacity={sceneLighting.contactShadowOpacity + (dragging ? 0.08 : 0)}
+        color={sceneColors.contactShadow}
+      />
+      {/* The cloud's own shadow (static: drawn once). */}
+      <ContactShadows
+        position={[0, -0.062, 0]}
+        scale={0.6}
+        far={0.1}
+        frames={1}
+        resolution={256}
+        blur={sceneLighting.contactShadowBlur}
+        opacity={sceneLighting.contactShadowOpacity}
         color={sceneColors.contactShadow}
       />
     </>
@@ -103,6 +153,7 @@ export default function BuilderScene({
   label: string;
 }) {
   const reducedMotion = useReducedMotion();
+  const mode: CameraMode = useMediaQuery(DESKTOP_MEDIA_QUERY) ? 'desktop' : 'compact';
   const selectStem = useBuilderUiStore((s) => s.selectStem);
   return (
     <Canvas
@@ -117,9 +168,6 @@ export default function BuilderScene({
       onPointerMissed={() => selectStem(null)}
       style={{ touchAction: 'none' }}
     >
-      {/* DESIGN.md §7 intensities were tuned in three's legacy light units; three.js uses
-          physically based units since r155 (≈ ×π darker). LIGHT_UNIT_SCALE restores the look
-          (a little under π so the cream pedestal does not clip to white). */}
       <hemisphereLight
         args={[
           sceneColors.hemisphereSky,
@@ -132,8 +180,8 @@ export default function BuilderScene({
         color={sceneColors.directional}
         intensity={sceneLighting.directionalIntensity * LIGHT_UNIT_SCALE}
       />
-      <CameraRig reducedMotion={reducedMotion} />
-      <Bouquet catalog={catalog} reducedMotion={reducedMotion} />
+      <CameraRig mode={mode} reducedMotion={reducedMotion} />
+      <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} />
     </Canvas>
   );
 }

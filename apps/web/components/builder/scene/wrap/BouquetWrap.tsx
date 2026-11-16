@@ -1,0 +1,168 @@
+'use client';
+
+// The wrapping of the bouquet (docs/SPEC.md §6 "รูปทรงช่อ"), procedural and flat shaded:
+// - large (4–6 stems): three overlapping sheets with pointed edges, back taller than front,
+//   pinched at the neck with the bow tied there, a short paper tail and stem ends below it;
+// - small (1–3 stems): one sheet rolled into a narrow cone with a slanted mouth, bow near the
+//   bottom.
+// Each sheet has an opaque outside (paper colour) and inside (a shade darker); a low dome of
+// foliage under the mouth hides the inside of the cone from above and behind. Switching size
+// squashes the wrap, swaps it and springs back.
+import { sceneColors } from '@bloom-builder/shared';
+import { useThree } from '@react-three/fiber';
+import gsap from 'gsap';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { shade } from '@/components/ui/LowPolyFlower';
+import { innerRadiusAt } from '@/lib/builder/bouquet-layout';
+import type { BouquetSize } from '@/lib/builder/slots';
+import { Ribbon, useColorTween } from '../Props';
+import { paperSheetGeometry } from './geometry';
+import { WRAPS } from './sheets';
+
+const bedGeometry = new THREE.IcosahedronGeometry(1, 1);
+const stemStub = new THREE.CylinderGeometry(0.005, 0.005, 0.06, 5);
+/** Stem ends showing under the large wrap's tail: [x, z, length factor]. */
+const STUBS: [number, number, number][] = [
+  [-0.013, 0.004, 1],
+  [0.002, -0.006, 1.15],
+  [0.014, 0.006, 0.9],
+];
+
+function Paper({
+  size,
+  color,
+  reducedMotion,
+}: {
+  size: BouquetSize;
+  color: string;
+  reducedMotion: boolean;
+}) {
+  const wrap = WRAPS[size];
+  const group = useRef<THREE.Group>(null);
+  const materials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const invalidate = useThree((s) => s.invalidate);
+  const geometries = useMemo(
+    () => wrap.sheets.map((sheet) => paperSheetGeometry(wrap.cone, sheet)),
+    [wrap],
+  );
+  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
+  // Two material slots per sheet: outside, inside.
+  const colors = useMemo(
+    () => wrap.sheets.flatMap((sheet) => [shade(color, sheet.tone), shade(color, 0.8)]),
+    [wrap, color],
+  );
+  useColorTween(materials, colors, reducedMotion, () => {
+    if (!group.current) return;
+    // Puff up 1.03 and back (DESIGN.md §8).
+    gsap.fromTo(
+      group.current.scale,
+      { x: 1, y: 1, z: 1 },
+      { x: 1.03, y: 1.03, z: 1.03, duration: 0.15, yoyo: true, repeat: 1, onUpdate: invalidate },
+    );
+  });
+
+  const { cone } = wrap;
+  const bedY = cone.mouthY - 0.035;
+  const bedRx = innerRadiusAt(cone, bedY, Math.PI / 2) * 0.96;
+  const bedRz = innerRadiusAt(cone, bedY, 0) * 0.96;
+  return (
+    <group ref={group}>
+      {geometries.map((geometry, i) => (
+        <group key={i}>
+          <mesh geometry={geometry}>
+            <meshStandardMaterial
+              ref={(m) => {
+                materials.current[i * 2] = m;
+              }}
+              flatShading
+              roughness={0.9}
+              side={THREE.FrontSide}
+            />
+          </mesh>
+          <mesh geometry={geometry}>
+            <meshStandardMaterial
+              ref={(m) => {
+                materials.current[i * 2 + 1] = m;
+              }}
+              flatShading
+              roughness={0.9}
+              side={THREE.BackSide}
+            />
+          </mesh>
+        </group>
+      ))}
+      <mesh geometry={bedGeometry} position={[0, bedY, 0]} scale={[bedRx, 0.03, bedRz]}>
+        <meshStandardMaterial color={sceneColors.foliageShadow} flatShading roughness={0.9} />
+      </mesh>
+      {size === 'large' &&
+        STUBS.map(([x, z, f], i) => (
+          <mesh
+            key={i}
+            geometry={stemStub}
+            position={[x, cone.bottomY - 0.02 * f, z]}
+            scale={[1, f, 1]}
+          >
+            <meshStandardMaterial color={sceneColors.foliageShadow} flatShading />
+          </mesh>
+        ))}
+    </group>
+  );
+}
+
+export function BouquetWrap({
+  size,
+  paperColor,
+  ribbonColor,
+  reducedMotion,
+}: {
+  size: BouquetSize;
+  paperColor: string;
+  ribbonColor: string;
+  reducedMotion: boolean;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const [shown, setShown] = useState(size);
+  const shownRef = useRef(size);
+
+  // Size change: squash, swap the wrap at the bottom of the squash, spring back.
+  useEffect(() => {
+    const show = (next: BouquetSize) => {
+      shownRef.current = next;
+      setShown(next);
+    };
+    if (size === shownRef.current) return;
+    const node = group.current;
+    if (reducedMotion || !node) {
+      show(size);
+      return;
+    }
+    const timeline = gsap
+      .timeline({ onUpdate: invalidate })
+      .to(node.scale, { x: 1.06, y: 0.9, z: 1.06, duration: 0.15, ease: 'power2.in' })
+      .call(() => show(size))
+      .to(node.scale, { x: 1, y: 1, z: 1, duration: 0.35, ease: 'back.out(2)' });
+    return () => {
+      timeline.kill();
+      node.scale.set(1, 1, 1);
+    };
+  }, [size, reducedMotion, invalidate]);
+
+  const { cone, sheets } = WRAPS[shown];
+  const outerInset = Math.max(...sheets.map((s) => s.inset + s.spiral));
+  const ribbonRadius = innerRadiusAt(cone, cone.ribbonY, 0) + outerInset + 0.004;
+  return (
+    <group ref={group}>
+      <Paper key={shown} size={shown} color={paperColor} reducedMotion={reducedMotion} />
+      <Ribbon
+        key={`ribbon-${shown}`}
+        color={ribbonColor}
+        reducedMotion={reducedMotion}
+        y={cone.ribbonY}
+        radius={ribbonRadius}
+        bowScale={shown === 'large' ? 1 : 0.75}
+      />
+    </group>
+  );
+}

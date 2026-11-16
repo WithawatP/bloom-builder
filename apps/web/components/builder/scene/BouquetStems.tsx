@@ -18,7 +18,7 @@ import { arrangeBouquet, type SlotIndex, type Spot, spotKey } from '@/lib/builde
 import { builderActions, type DropTarget } from '@/stores/builder-actions';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
-import { CAMERA_TARGET } from './CameraRig';
+import { TARGET as CAMERA_TARGET } from './CameraRig';
 import { FlowerModel } from './models/FlowerModel';
 
 const DRAG_THRESHOLD_PX = 4;

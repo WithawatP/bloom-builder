@@ -20,7 +20,6 @@ const geo = {
     return g;
   })(),
   icoHead: new THREE.IcosahedronGeometry(0.042, 0),
-  dodecaHead: new THREE.DodecahedronGeometry(0.05, 0),
   petal: (() => {
     const g = new THREE.ConeGeometry(0.026, 0.05, 4, 1);
     g.scale(1, 1, 0.35);
@@ -66,6 +65,36 @@ const FLORETS = Array.from({ length: 16 }, (_, i) => {
   return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(0.042);
 });
 
+/** Peony petal rings, outside in. */
+const PEONY_RINGS = [
+  { count: 8, tilt: 1.2, y: 0.008, scale: 1.05, offset: 0 },
+  { count: 6, tilt: 0.75, y: 0.014, scale: 0.95, offset: 0.5 },
+  { count: 5, tilt: 0.35, y: 0.02, scale: 0.75, offset: 0.25 },
+];
+
+const HYDRANGEA_SATURATION = 1.9;
+const MAX_SATURATION = 0.58;
+
+/** `hex` with its HSL saturation multiplied by `factor` (capped below DESIGN.md's 60%). */
+export function saturate(hex: string, factor: number): string {
+  const c = new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl, THREE.SRGBColorSpace);
+  c.setHSL(hsl.h, Math.min(MAX_SATURATION, hsl.s * factor), hsl.l, THREE.SRGBColorSpace);
+  return `#${c.getHexString(THREE.SRGBColorSpace)}`;
+}
+
+/** Head scale per variant, so every head ends up ~0.08–0.12 wide (SPEC §7). */
+const HEAD_SCALE: Record<ProceduralVariant, number> = {
+  rose: 1.2,
+  peony: 1,
+  tulip: 1.3,
+  daisy: 1.05,
+  lily: 0.95,
+  hydrangea: 0.95,
+  generic: 1.3,
+};
+
 function Material({ color, side }: { color: string; side?: THREE.Side }) {
   return <meshStandardMaterial color={color} flatShading roughness={0.85} side={side} />;
 }
@@ -93,22 +122,26 @@ function Head({ variant, color }: { variant: ProceduralVariant; color: string })
         </group>
       );
     case 'peony':
+      // Three rings of cupped petals round a small bud — no big faceted core, whose dark facets
+      // read as a face.
       return (
         <group>
-          <mesh geometry={geo.dodecaHead} scale={[1, 0.72, 1]} position={[0, 0.035, 0]}>
-            <Material color={color} />
+          {PEONY_RINGS.map((ring, r) =>
+            Array.from({ length: ring.count }, (_, i) => (
+              <mesh
+                key={`${r}-${i}`}
+                geometry={geo.petal}
+                rotation={[ring.tilt, ((i + ring.offset) / ring.count) * Math.PI * 2, 0, 'YXZ']}
+                position={[0, ring.y, 0]}
+                scale={ring.scale}
+              >
+                <Material color={r === 0 ? color : r === 1 ? light : shade(color, 1.04)} />
+              </mesh>
+            )),
+          )}
+          <mesh geometry={geo.icoHead} position={[0, 0.03, 0]} scale={0.32}>
+            <Material color={light} />
           </mesh>
-          {Array.from({ length: 7 }, (_, i) => (
-            <mesh
-              key={i}
-              geometry={geo.petal}
-              rotation={[1.0, (i / 7) * Math.PI * 2, 0, 'YXZ']}
-              position={[0, 0.012, 0]}
-              scale={1.15}
-            >
-              <Material color={light} />
-            </mesh>
-          ))}
         </group>
       );
     case 'tulip':
@@ -170,16 +203,21 @@ function Head({ variant, color }: { variant: ProceduralVariant; color: string })
           ))}
         </group>
       );
-    case 'hydrangea':
+    case 'hydrangea': {
+      // The catalog blue is soft; under the warm scene light it washes out to grey, so the florets
+      // get more saturation (still under DESIGN.md's 60% cap).
+      const blue = saturate(color, HYDRANGEA_SATURATION);
+      const tones = [shade(blue, 0.86), blue, shade(blue, 1.08)];
       return (
         <group position={[0, 0.03, 0]}>
           {FLORETS.map((p, i) => (
             <mesh key={i} geometry={geo.floret} position={p}>
-              <Material color={i % 3 === 0 ? dark : i % 3 === 1 ? color : light} />
+              <Material color={tones[i % 3]!} />
             </mesh>
           ))}
         </group>
       );
+    }
     case 'generic':
       return (
         <mesh geometry={geo.icoHead} position={[0, 0.03, 0]}>
@@ -197,11 +235,12 @@ export function ProceduralFlower({
   variant: ProceduralVariant;
   color: string;
 }) {
-  // One leaf per side, at fixed heights, so every flower reads as part of the same set.
+  // Two small leaves just under the head, at fixed heights so every flower reads as part of the
+  // same set. They sit above the paper's edge: leaves lower on the stem would poke through it.
   const leaves = useMemo(
     () => [
-      { y: 0.12, rot: [0, 0, 0.9] as const, color: sceneColors.foliage },
-      { y: 0.19, rot: [0, Math.PI, 0.8] as const, color: sceneColors.foliageLight },
+      { y: STEM_LENGTH - 0.075, rot: [0, 0, 0.9] as const, color: sceneColors.foliage },
+      { y: STEM_LENGTH - 0.05, rot: [0, Math.PI, 0.8] as const, color: sceneColors.foliageLight },
     ],
     [],
   );
@@ -211,12 +250,17 @@ export function ProceduralFlower({
         <Material color={sceneColors.foliageShadow} />
       </mesh>
       {leaves.map((leaf, i) => (
-        <mesh key={i} geometry={geo.leaf} position={[0, leaf.y, 0]} rotation={[...leaf.rot]}>
+        <mesh
+          key={i}
+          geometry={geo.leaf}
+          position={[0, leaf.y, 0]}
+          rotation={[...leaf.rot]}
+          scale={0.7}
+        >
           <Material color={leaf.color} />
         </mesh>
       ))}
-      {/* Heads end up ~0.1–0.12 wide (SPEC §7). */}
-      <group position={[0, STEM_LENGTH, 0]} scale={1.3}>
+      <group position={[0, STEM_LENGTH, 0]} scale={HEAD_SCALE[variant]}>
         <Head variant={variant} color={color} />
       </group>
     </group>

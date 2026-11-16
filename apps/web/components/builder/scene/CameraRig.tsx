@@ -1,30 +1,31 @@
 'use client';
 
-// Diorama camera (SPEC §6 / A4): looks at the bouquet from the front, orbits at most ±25°
-// horizontally and ±10° vertically, zooms within limits, never pans or spins round.
+// Camera of the builder (SPEC §6 "มุมกล้อง"). The rules per screen size live in camera-config.ts:
+// desktop orbits freely round the bouquet (rotate = +90°), phones/tablets keep the ±25° diorama
+// view (rotate = 0 → +25° → −25°). Button moves tween the spherical angles, so a quarter turn
+// sweeps round the bouquet instead of cutting through it.
 import { OrbitControls } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { type ComponentRef, useEffect, useMemo, useRef } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
+import {
+  BASE_POLAR,
+  CAMERA_FOV,
+  CAMERA_RULES,
+  CAMERA_TARGET,
+  CAMERA_TWEEN_SECONDS,
+  type CameraMode,
+  COMPACT_ROTATE_STEPS,
+  FRAME,
+  nextCompactStep,
+  nextDesktopAzimuth,
+  resetAzimuth,
+  TOP_INSET_PX,
+} from './camera-config';
 
-export const CAMERA_FOV = 30;
-/** Point the camera orbits around: the middle of the bouquet. */
-export const CAMERA_TARGET = new THREE.Vector3(0, 0.29, 0);
-const ELEVATION = THREE.MathUtils.degToRad(6);
-const AZIMUTH_LIMIT = THREE.MathUtils.degToRad(25);
-const POLAR_LIMIT = THREE.MathUtils.degToRad(10);
-/** The rotate button steps through these azimuths. */
-const ROTATE_STEPS = [0, AZIMUTH_LIMIT, -AZIMUTH_LIMIT];
-/** Half the size of what must stay in frame (bouquet + pedestal), in scene units. */
-const FRAME = { halfHeight: 0.43, halfWidth: 0.33 };
-/**
- * Pixels of the stage covered by overlays — the stem counter at the top, the drag hint at the
- * bottom (tablet/desktop) — so the bouquet is framed between them.
- */
-const TOP_INSET_PX = 60;
-const BOTTOM_INSET_PX = 28;
+export const TARGET = new THREE.Vector3(CAMERA_TARGET.x, CAMERA_TARGET.y, CAMERA_TARGET.z);
 
 /**
  * Distance that fits the bouquet and pedestal in a viewport of this aspect ratio, leaving
@@ -36,79 +37,124 @@ export function fitDistance(aspect: number, insetFraction = 0): number {
   return Math.max(FRAME.halfHeight / (t * usable), FRAME.halfWidth / (t * aspect));
 }
 
-function cameraPosition(distance: number, azimuth: number): THREE.Vector3 {
-  const polar = Math.PI / 2 - ELEVATION;
-  return new THREE.Vector3().setFromSphericalCoords(distance, polar, azimuth).add(CAMERA_TARGET);
-}
-
-export function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
+export function CameraRig({ mode, reducedMotion }: { mode: CameraMode; reducedMotion: boolean }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   // Start from the current nonce so remounting the scene does not replay an old command.
   const handledNonce = useRef(useBuilderUiStore.getState().camera?.nonce ?? 0);
-  const step = useRef(0);
+  const compactStep = useRef(0);
+  const tween = useRef<gsap.core.Tween | null>(null);
   const command = useBuilderUiStore((s) => s.camera);
+  const rules = CAMERA_RULES[mode];
   const top = Math.min(TOP_INSET_PX, size.height * 0.2);
-  const bottom = Math.min(BOTTOM_INSET_PX, size.height * 0.08);
   const distance = useMemo(
-    () => fitDistance(size.width / size.height, (top + bottom) / size.height),
-    [size.width, size.height, top, bottom],
+    () => fitDistance(size.width / size.height, top / size.height),
+    [size.width, size.height, top],
   );
-  const basePolar = Math.PI / 2 - ELEVATION;
 
-  // Frame the bouquet whenever the viewport changes shape. The view offset centres the picture
-  // in the space between the overlays, so the stem counter never covers the flowers.
+  const place = useCallback(
+    (spherical: THREE.Spherical) => {
+      camera.position.setFromSpherical(spherical).add(TARGET);
+      camera.lookAt(TARGET);
+      controls.current?.update();
+      invalidate();
+    },
+    [camera, invalidate],
+  );
+
+  const current = useCallback(
+    () => new THREE.Spherical().setFromVector3(camera.position.clone().sub(TARGET)),
+    [camera],
+  );
+
+  /** Tween the camera to these spherical angles (instantly under reduced motion). */
+  const moveTo = useCallback(
+    (to: { theta: number; phi?: number; radius?: number }) => {
+      tween.current?.kill();
+      const from = current();
+      const state = { theta: from.theta, phi: from.phi, radius: from.radius };
+      const target = { theta: to.theta, phi: to.phi ?? from.phi, radius: to.radius ?? from.radius };
+      if (reducedMotion) {
+        place(new THREE.Spherical(target.radius, target.phi, target.theta));
+        return;
+      }
+      tween.current = gsap.to(state, {
+        ...target,
+        duration: CAMERA_TWEEN_SECONDS,
+        ease: 'power2.inOut',
+        onUpdate: () => place(new THREE.Spherical(state.radius, state.phi, state.theta)),
+      });
+    },
+    [current, place, reducedMotion],
+  );
+
+  useEffect(() => () => void tween.current?.kill(), []);
+
+  // The view offset frames the bouquet below the stem counter overlay.
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera) {
-      const shift = -(top - bottom) / 2;
-      camera.setViewOffset(size.width, size.height, 0, shift, size.width, size.height);
+      camera.setViewOffset(size.width, size.height, 0, -top / 2, size.width, size.height);
     }
-    camera.position.copy(cameraPosition(distance, ROTATE_STEPS[step.current] ?? 0));
-    camera.lookAt(CAMERA_TARGET);
-    controls.current?.update();
     invalidate();
-  }, [camera, distance, invalidate, top, bottom, size.width, size.height]);
+  }, [camera, invalidate, top, size.width, size.height]);
 
-  // Rotate / reset buttons: tween to the next step or back to the front view.
+  // Fit the distance to the viewport, keeping the angles the visitor picked.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!placed.current) {
+      placed.current = true;
+      place(new THREE.Spherical(distance, BASE_POLAR, 0));
+      return;
+    }
+    const s = current();
+    s.radius = distance;
+    place(s);
+  }, [distance, current, place]);
+
+  // Crossing the desktop breakpoint: back to the front view of the new mode.
+  const lastMode = useRef(mode);
+  useEffect(() => {
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    compactStep.current = 0;
+    tween.current?.kill();
+    place(new THREE.Spherical(distance, BASE_POLAR, 0));
+  }, [mode, distance, place]);
+
+  // Rotate / reset buttons.
   useEffect(() => {
     // Only a new button press moves the camera (not a resize re-running this effect).
     if (!command || command.nonce === handledNonce.current) return;
     handledNonce.current = command.nonce;
-    step.current = command.command === 'reset' ? 0 : (step.current + 1) % ROTATE_STEPS.length;
-    const to = cameraPosition(distance, ROTATE_STEPS[step.current] ?? 0);
-    const tween = gsap.to(camera.position, {
-      x: to.x,
-      y: to.y,
-      z: to.z,
-      duration: reducedMotion ? 0 : 0.6,
-      ease: 'power2.inOut',
-      onUpdate: () => {
-        controls.current?.update();
-        invalidate();
-      },
-    });
-    return () => {
-      tween.kill();
-    };
-  }, [command, camera, distance, invalidate, reducedMotion]);
+    const theta = current().theta;
+    if (command.command === 'reset') {
+      compactStep.current = 0;
+      moveTo({ theta: resetAzimuth(theta), phi: BASE_POLAR, radius: distance });
+    } else if (mode === 'desktop') {
+      moveTo({ theta: nextDesktopAzimuth(theta) });
+    } else {
+      compactStep.current = nextCompactStep(compactStep.current);
+      moveTo({ theta: COMPACT_ROTATE_STEPS[compactStep.current] ?? 0 });
+    }
+  }, [command, current, distance, mode, moveTo]);
 
   return (
     <OrbitControls
       ref={controls}
       makeDefault
-      target={CAMERA_TARGET}
+      target={TARGET}
       enablePan={false}
       enableDamping={!reducedMotion}
       dampingFactor={0.12}
       rotateSpeed={0.6}
-      minAzimuthAngle={-AZIMUTH_LIMIT}
-      maxAzimuthAngle={AZIMUTH_LIMIT}
-      minPolarAngle={basePolar - POLAR_LIMIT}
-      maxPolarAngle={basePolar + POLAR_LIMIT}
-      minDistance={distance * 0.7}
-      maxDistance={distance * 1.25}
+      minAzimuthAngle={rules.minAzimuth}
+      maxAzimuthAngle={rules.maxAzimuth}
+      minPolarAngle={rules.minPolar}
+      maxPolarAngle={rules.maxPolar}
+      minDistance={distance * rules.minZoom}
+      maxDistance={distance * rules.maxZoom}
     />
   );
 }
