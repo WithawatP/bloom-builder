@@ -122,7 +122,7 @@ function Bouquet({
       {/* Soft shadow of the floating bouquet on the cloud top. */}
       <ContactShadows
         position={[0, PEDESTAL_TOP_Y + 0.002, 0]}
-        scale={0.34}
+        scale={0.44}
         far={0.6}
         resolution={256}
         blur={sceneLighting.contactShadowBlur}

@@ -2,25 +2,14 @@
 
 import { useGLTF } from '@react-three/drei';
 import { Suspense, useMemo } from 'react';
-import type * as THREE from 'three';
+import { cloneWithMaterials } from './clone-model';
 import { ProceduralFlower } from './ProceduralFlower';
 import { proceduralVariant, resolveFlowerModel } from './registry';
 
 function GltfFlower({ url }: { url: string }) {
   const { scene } = useGLTF(url);
   // Each stem gets its own copy (and its own materials, so highlight/fade stay per stem).
-  const clone = useMemo(() => {
-    const copy = scene.clone(true);
-    copy.traverse((node) => {
-      const mesh = node as THREE.Mesh;
-      if (mesh.isMesh) {
-        mesh.material = Array.isArray(mesh.material)
-          ? mesh.material.map((m) => m.clone())
-          : mesh.material.clone();
-      }
-    });
-    return copy;
-  }, [scene]);
+  const clone = useMemo(() => cloneWithMaterials(scene), [scene]);
   return <primitive object={clone} />;
 }
 

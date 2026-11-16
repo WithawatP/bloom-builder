@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { proceduralVariant, resolveFlowerModel } from './registry';
+import { proceduralVariant, resolveFlowerModel, resolveWrapModel } from './registry';
 
 describe('flower model registry', () => {
   it('uses the procedural placeholder while no .glb exists', () => {
@@ -24,5 +24,21 @@ describe('flower model registry', () => {
     expect(proceduralVariant('lily')).toBe('lily');
     expect(proceduralVariant('hydrangea')).toBe('hydrangea');
     expect(proceduralVariant('orchid')).toBe('generic');
+  });
+});
+
+describe('wrap model registry', () => {
+  it('uses the procedural wrap while no .glb exists', () => {
+    expect(resolveWrapModel('large')).toEqual({ kind: 'procedural' });
+    expect(resolveWrapModel('small')).toEqual({ kind: 'procedural' });
+  });
+
+  it('loads /models/wrap_<size>.glb for the sizes that have one', () => {
+    const available = new Set(['large'] as const);
+    expect(resolveWrapModel('large', available)).toEqual({
+      kind: 'gltf',
+      url: '/models/wrap_large.glb',
+    });
+    expect(resolveWrapModel('small', available)).toEqual({ kind: 'procedural' });
   });
 });

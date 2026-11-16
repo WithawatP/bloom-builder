@@ -25,6 +25,8 @@ export interface WrapSpec {
 }
 
 const PI = Math.PI;
+/** Shade of the inside of the paper relative to its colour (procedural wrap and `PaperInner`). */
+export const PAPER_INNER_TONE = 0.8;
 /** The back sheet's edge rises to the backdrop height (points included). */
 const BACK_LIFT =
   CONE.large.backdropY - (CONE.large.mouthY + CONE.large.backLift) - CONE.large.tipHeight;

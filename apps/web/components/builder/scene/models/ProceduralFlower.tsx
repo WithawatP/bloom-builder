@@ -8,7 +8,7 @@ import { sceneColors, seedPalette } from '@bloom-builder/shared';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
-import { STEM_LENGTH } from '@/lib/builder/bouquet-layout';
+import { LEAF_ZONE, STEM_LENGTH } from '@/lib/builder/bouquet-layout';
 import type { ProceduralVariant } from './registry';
 
 // Geometries are shared by every instance (they never change); materials are per instance.
@@ -72,9 +72,6 @@ const PEONY_RINGS = [
   { count: 6, tilt: 0.75, y: 0.014, scale: 0.95, offset: 0.5 },
   { count: 5, tilt: 0.35, y: 0.02, scale: 0.75, offset: 0.25 },
 ];
-
-/** Leaves stay within this distance under the head (SPEC §7). */
-const LEAF_ZONE = 0.03;
 
 const HYDRANGEA_SATURATION = 1.9;
 const MAX_SATURATION = 0.58;

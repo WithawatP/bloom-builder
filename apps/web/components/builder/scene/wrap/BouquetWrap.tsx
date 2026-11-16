@@ -1,6 +1,8 @@
 'use client';
 
-// The wrapping of the bouquet (docs/SPEC.md §6 "รูปทรงช่อ"), procedural and flat shaded:
+// The wrapping of the bouquet (docs/SPEC.md §6 "รูปทรงช่อ"). The Blender model of the size
+// (/models/wrap_<size>.glb, WrapModel.tsx) when it exists, otherwise this procedural, flat-shaded
+// fallback:
 // - large (4–6 stems): three overlapping sheets with pointed edges, back taller than front,
 //   pinched at the neck with the bow tied there and a closed paper tail below it (no stems show);
 // - small (1–3 stems): one sheet rolled into a narrow cone with a slanted mouth, bow near the
@@ -11,14 +13,16 @@
 import { sceneColors } from '@bloom-builder/shared';
 import { useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
 import { innerRadiusAt } from '@/lib/builder/bouquet-layout';
 import type { BouquetSize } from '@/lib/builder/slots';
+import { resolveWrapModel } from '../models/registry';
 import { Ribbon, useColorTween } from '../Props';
 import { paperSheetGeometry } from './geometry';
-import { WRAPS } from './sheets';
+import { PAPER_INNER_TONE, WRAPS } from './sheets';
+import { GltfWrap } from './WrapModel';
 
 const bedGeometry = new THREE.IcosahedronGeometry(1, 1);
 /** Closes the bottom of the tail (unit radius, facing down). */
@@ -49,9 +53,9 @@ function Paper({
   // Two material slots per sheet: outside, inside.
   const colors = useMemo(
     () => [
-      ...wrap.sheets.flatMap((sheet) => [shade(color, sheet.tone), shade(color, 0.8)]),
+      ...wrap.sheets.flatMap((sheet) => [shade(color, sheet.tone), shade(color, PAPER_INNER_TONE)]),
       // The cap under the tail.
-      shade(color, 0.8),
+      shade(color, PAPER_INNER_TONE),
     ],
     [wrap, color],
   );
@@ -159,8 +163,8 @@ export function BouquetWrap({
   const { cone, sheets } = WRAPS[shown];
   const outerInset = Math.max(...sheets.map((s) => s.inset + s.spiral));
   const ribbonRadius = innerRadiusAt(cone, cone.neckY, 0) + outerInset + 0.004;
-  return (
-    <group ref={group}>
+  const procedural = (
+    <>
       <Paper key={shown} size={shown} color={paperColor} reducedMotion={reducedMotion} />
       <Ribbon
         key={`ribbon-${shown}`}
@@ -170,6 +174,25 @@ export function BouquetWrap({
         radius={ribbonRadius}
         bowScale={shown === 'large' ? 1 : 0.75}
       />
+    </>
+  );
+  const source = resolveWrapModel(shown);
+  return (
+    <group ref={group}>
+      {source.kind === 'gltf' ? (
+        // The procedural wrap stands in while the model loads.
+        <Suspense fallback={procedural}>
+          <GltfWrap
+            key={shown}
+            url={source.url}
+            paperColor={paperColor}
+            ribbonColor={ribbonColor}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
+      ) : (
+        procedural
+      )}
     </group>
   );
 }

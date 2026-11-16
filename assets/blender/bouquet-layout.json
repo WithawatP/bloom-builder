@@ -1,0 +1,233 @@
+{
+  "generatedFrom": "apps/web/lib/builder/bouquet-layout.ts (pnpm layout:export) - do not edit",
+  "units": "scene units, the same as the web scene",
+  "axes": "Y-up; +Z is the front of the bouquet (towards the default camera)",
+  "origin": {
+    "wrap": "bottom of the bouquet (the end of the paper tail)",
+    "flower": "bottom of the stem; the head starts at y = stemLength"
+  },
+  "flower": {
+    "stemLength": 0.13,
+    "headHeight": 0.1,
+    "headRadius": 0.05,
+    "leafZone": 0.03
+  },
+  "large": {
+    "heads": {
+      "slot0": {
+        "headBase": {
+          "x": -0.08,
+          "y": 0.297,
+          "z": -0.035
+        },
+        "stemBottom": {
+          "x": -0.0317,
+          "y": 0.1782,
+          "z": -0.0139
+        },
+        "stemDirection": {
+          "x": -0.3713,
+          "y": 0.9142,
+          "z": -0.1624
+        },
+        "spin": 0.3
+      },
+      "slot1": {
+        "headBase": {
+          "x": 0,
+          "y": 0.322,
+          "z": -0.045
+        },
+        "stemBottom": {
+          "x": 0,
+          "y": 0.1946,
+          "z": -0.0192
+        },
+        "stemDirection": {
+          "x": 0,
+          "y": 0.9801,
+          "z": -0.1987
+        },
+        "spin": 0
+      },
+      "slot2": {
+        "headBase": {
+          "x": 0.08,
+          "y": 0.297,
+          "z": -0.035
+        },
+        "stemBottom": {
+          "x": 0.0317,
+          "y": 0.1782,
+          "z": -0.0139
+        },
+        "stemDirection": {
+          "x": 0.3713,
+          "y": 0.9142,
+          "z": -0.1624
+        },
+        "spin": -0.3
+      },
+      "slot3": {
+        "headBase": {
+          "x": -0.05,
+          "y": 0.262,
+          "z": 0.015
+        },
+        "stemBottom": {
+          "x": -0.0118,
+          "y": 0.1383,
+          "z": 0.0035
+        },
+        "stemDirection": {
+          "x": -0.2938,
+          "y": 0.9518,
+          "z": 0.0881
+        },
+        "spin": 0.2
+      },
+      "slot4": {
+        "headBase": {
+          "x": 0.05,
+          "y": 0.262,
+          "z": 0.015
+        },
+        "stemBottom": {
+          "x": 0.0118,
+          "y": 0.1383,
+          "z": 0.0035
+        },
+        "stemDirection": {
+          "x": 0.2938,
+          "y": 0.9518,
+          "z": 0.0881
+        },
+        "spin": -0.2
+      },
+      "slot5": {
+        "headBase": {
+          "x": 0,
+          "y": 0.228,
+          "z": 0.06
+        },
+        "stemBottom": {
+          "x": 0,
+          "y": 0.1103,
+          "z": 0.0048
+        },
+        "stemDirection": {
+          "x": 0,
+          "y": 0.9055,
+          "z": 0.4244
+        },
+        "spin": 0
+      }
+    },
+    "mouth": {
+      "frontY": 0.24,
+      "backY": 0.33,
+      "radiusX": 0.14,
+      "radiusZ": 0.105
+    },
+    "neck": {
+      "y": 0.1,
+      "radius": 0.028
+    },
+    "backdropY": 0.44,
+    "bottom": {
+      "y": 0,
+      "radius": 0.04
+    }
+  },
+  "small": {
+    "heads": {
+      "center": {
+        "headBase": {
+          "x": 0,
+          "y": 0.218,
+          "z": 0
+        },
+        "stemBottom": {
+          "x": 0,
+          "y": 0.088,
+          "z": 0
+        },
+        "stemDirection": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "spin": 0
+      },
+      "topLeft": {
+        "headBase": {
+          "x": -0.04,
+          "y": 0.25,
+          "z": -0.01
+        },
+        "stemBottom": {
+          "x": -0.0139,
+          "y": 0.1228,
+          "z": -0.0035
+        },
+        "stemDirection": {
+          "x": -0.2007,
+          "y": 0.9784,
+          "z": -0.0502
+        },
+        "spin": 0.25
+      },
+      "topRight": {
+        "headBase": {
+          "x": 0.04,
+          "y": 0.25,
+          "z": -0.01
+        },
+        "stemBottom": {
+          "x": 0.0139,
+          "y": 0.1228,
+          "z": -0.0035
+        },
+        "stemDirection": {
+          "x": 0.2007,
+          "y": 0.9784,
+          "z": -0.0502
+        },
+        "spin": -0.25
+      },
+      "bottom": {
+        "headBase": {
+          "x": 0,
+          "y": 0.212,
+          "z": 0.035
+        },
+        "stemBottom": {
+          "x": 0,
+          "y": 0.0851,
+          "z": 0.0067
+        },
+        "stemDirection": {
+          "x": 0,
+          "y": 0.976,
+          "z": 0.2176
+        },
+        "spin": 0
+      }
+    },
+    "mouth": {
+      "frontY": 0.22,
+      "backY": 0.36,
+      "radiusX": 0.085,
+      "radiusZ": 0.07
+    },
+    "neck": {
+      "y": 0.055,
+      "radius": 0.03
+    },
+    "backdropY": 0.36,
+    "bottom": {
+      "y": 0,
+      "radius": 0.012
+    }
+  }
+}

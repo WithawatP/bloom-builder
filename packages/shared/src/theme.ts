@@ -57,10 +57,10 @@ export const sceneColors = {
 
 /** Light intensities and contact-shadow settings for the scene (DESIGN.md §7). */
 export const sceneLighting = {
-  hemisphereIntensity: 1.1,
-  directionalIntensity: 1.4,
+  hemisphereIntensity: 1.5,
+  directionalIntensity: 1.0,
   contactShadowOpacity: 0.28,
-  contactShadowBlur: 2.6,
+  contactShadowBlur: 3.5,
   soldOutOpacity: 0.45,
   dragLift: 0.03,
 } as const;

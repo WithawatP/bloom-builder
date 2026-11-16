@@ -14,6 +14,8 @@ export const STEM_RADIUS = 0.006;
 export const HEAD_RADIUS = 0.05;
 /** Tallest a flower head may be, from where it meets the stem to its top (SPEC §7). */
 export const HEAD_HEIGHT = 0.1;
+/** A flower's leaves stay within this distance under its head (lower ones would pierce the paper). */
+export const LEAF_ZONE = 0.03;
 /** Every stem ends at least this far (along the stem) above the neck of the cone. */
 const STEM_MARGIN = 0.01;
 
@@ -210,4 +212,61 @@ export function innerRadiusAt(cone: ConeShape, y: number, angle: number): number
 /** Height of the mouth edge (between the points) in direction `angle`: back higher than front. */
 export function mouthHeightAt(cone: ConeShape, angle: number): number {
   return cone.mouthY + (cone.backLift * (1 - Math.cos(angle))) / 2;
+}
+
+// ---- Reference for the Blender models (assets/blender/bouquet-layout.json)
+
+const round = (n: number) => Math.round(n * 10000) / 10000;
+const roundVec = (v: Vec3): Vec3 => ({ x: round(v.x), y: round(v.y), z: round(v.z) });
+
+function sizeReference(size: 'large' | 'small') {
+  const cone = CONE[size];
+  const heads = ALL_SPOTS.filter((spot) => spot.size === size).map((spot) => {
+    const pose = stemPose(spot);
+    return [
+      spot.size === 'large' ? `slot${spot.slot}` : spot.position,
+      {
+        headBase: roundVec(pose.head),
+        stemBottom: roundVec(pose.bottom),
+        stemDirection: roundVec(pose.direction),
+        spin: round(pose.spin),
+      },
+    ] as const;
+  });
+  return {
+    heads: Object.fromEntries(heads),
+    mouth: {
+      frontY: round(mouthHeightAt(cone, 0)),
+      backY: round(mouthHeightAt(cone, Math.PI)),
+      radiusX: round(cone.mouthRadiusX),
+      radiusZ: round(cone.mouthRadiusZ),
+    },
+    neck: { y: round(cone.neckY), radius: round(cone.neckRadius) },
+    backdropY: round(cone.backdropY),
+    bottom: { y: round(cone.bottomY), radius: round(cone.bottomRadius) },
+  };
+}
+
+/**
+ * Every size the Blender models are built against, rounded to 0.1 mm of scene units. Written to
+ * assets/blender/bouquet-layout.json by `pnpm layout:export`; a test keeps the two in sync.
+ */
+export function layoutReference() {
+  return {
+    generatedFrom: 'apps/web/lib/builder/bouquet-layout.ts (pnpm layout:export) - do not edit',
+    units: 'scene units, the same as the web scene',
+    axes: 'Y-up; +Z is the front of the bouquet (towards the default camera)',
+    origin: {
+      wrap: 'bottom of the bouquet (the end of the paper tail)',
+      flower: 'bottom of the stem; the head starts at y = stemLength',
+    },
+    flower: {
+      stemLength: round(STEM_LENGTH),
+      headHeight: HEAD_HEIGHT,
+      headRadius: HEAD_RADIUS,
+      leafZone: LEAF_ZONE,
+    },
+    large: sizeReference('large'),
+    small: sizeReference('small'),
+  };
 }

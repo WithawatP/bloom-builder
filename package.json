@@ -12,7 +12,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "layout:export": "pnpm --filter web layout:export"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
