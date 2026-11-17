@@ -6,7 +6,7 @@
 //   Paper      → the chosen paper colour
 //   PaperInner → a shade of it (the inside of the sheets)
 //   Ribbon     → the chosen ribbon colour
-// — plus `Stems` (the stem ends in the open bottom), which keeps the file's colour.
+// An optional `Stems` material (stem ends deep in the open bottom) keeps its own colour.
 // Vertex colours (COLOR_0) hold grey ambient occlusion that multiplies the material colour.
 // Colour changes tween like the procedural wrap's (useColorTween, 300ms) with a small puff.
 import { useGLTF } from '@react-three/drei';
@@ -15,9 +15,14 @@ import gsap from 'gsap';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
+import { AVAILABLE_WRAP_MODELS } from '../models/available-models';
 import { cloneWithMaterials } from '../models/clone-model';
+import { wrapModelUrl } from '../models/registry';
 import { useColorTween } from '../Props';
 import { PAPER_INNER_TONE } from './sheets';
+
+// Fetch every wrap up front: the 3 ↔ 4 stem swap then shows the model, not the fallback.
+for (const size of AVAILABLE_WRAP_MODELS) useGLTF.preload(wrapModelUrl(size));
 
 export const WRAP_MATERIALS = ['Paper', 'PaperInner', 'Ribbon'] as const;
 type WrapMaterial = (typeof WRAP_MATERIALS)[number];

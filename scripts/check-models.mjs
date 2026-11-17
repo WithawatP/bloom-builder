@@ -1,0 +1,80 @@
+// `pnpm models:check`: every .glb in apps/web/public/models against the model contract
+// (docs/SPEC.md §6–7):
+// - Meshopt-compressed and at most 150 KB;
+// - triangles within budget: wrap_large 3,000, wrap_small 1,800, each flower 2,000;
+// - every primitive has COLOR_0 (the baked AO the scene multiplies in);
+// - wrap_*: materials Paper, PaperInner and Ribbon (the scene recolours them by name), optionally
+//   Stems (fixed colour), nothing else.
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+
+const dir = fileURLToPath(new URL('../apps/web/public/models/', import.meta.url));
+const MAX_BYTES = 150 * 1000;
+const TRIANGLES = { wrap_large: 3000, wrap_small: 1800, flower: 2000 };
+const WRAP_REQUIRED = ['Paper', 'PaperInner', 'Ribbon'];
+const WRAP_OPTIONAL = ['Stems'];
+const TRIANGLE_MODE = 4;
+
+await MeshoptDecoder.ready;
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+
+let failed = false;
+const files = readdirSync(dir).filter((f) => f.endsWith('.glb'));
+if (files.length === 0) console.log('no models in apps/web/public/models');
+
+for (const name of files) {
+  const path = join(dir, name);
+  const key = name.replace(/\.glb$/, '');
+  const problems = [];
+  const bytes = statSync(path).size;
+  const doc = await io.read(path);
+  const root = doc.getRoot();
+
+  if (!root.listExtensionsUsed().some((e) => e.extensionName === 'EXT_meshopt_compression')) {
+    problems.push('not Meshopt-compressed (run pnpm models:compress)');
+  }
+  if (bytes > MAX_BYTES) problems.push(`${(bytes / 1000).toFixed(1)} KB > 150 KB`);
+
+  let triangles = 0;
+  for (const mesh of root.listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      if (prim.getMode() !== TRIANGLE_MODE) {
+        problems.push(`${mesh.getName()}: primitive mode ${prim.getMode()}, not triangles`);
+        continue;
+      }
+      const count = (prim.getIndices() ?? prim.getAttribute('POSITION')).getCount();
+      triangles += count / 3;
+      if (!prim.getAttribute('COLOR_0')) problems.push(`${mesh.getName()}: no COLOR_0`);
+    }
+  }
+  const budget = TRIANGLES[key] ?? (key.startsWith('flower_') ? TRIANGLES.flower : undefined);
+  if (budget === undefined) problems.push('unknown model name (wrap_large, wrap_small, flower_*)');
+  else if (triangles > budget) problems.push(`${triangles} triangles > ${budget}`);
+
+  const materials = root.listMaterials().map((m) => m.getName());
+  if (key.startsWith('wrap_')) {
+    for (const m of WRAP_REQUIRED) {
+      if (!materials.includes(m)) problems.push(`material ${m} missing`);
+    }
+    for (const m of materials) {
+      if (!WRAP_REQUIRED.includes(m) && !WRAP_OPTIONAL.includes(m)) {
+        problems.push(`unexpected material ${m}`);
+      }
+    }
+  }
+
+  const summary = `${name}: ${(bytes / 1000).toFixed(1)} KB, ${triangles} triangles, materials ${materials.join(', ')}`;
+  if (problems.length) {
+    failed = true;
+    console.error(`FAIL ${summary}\n  - ${problems.join('\n  - ')}`);
+  } else {
+    console.log(`ok   ${summary}`);
+  }
+}
+process.exit(failed ? 1 : 0);

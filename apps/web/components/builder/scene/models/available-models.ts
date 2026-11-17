@@ -7,4 +7,7 @@ import type { BouquetSize } from '@/lib/builder/slots';
 export const AVAILABLE_MODELS: ReadonlySet<string> = new Set<string>([]);
 
 /** Bouquet sizes with a /models/wrap_<size>.glb (paper + bow). */
-export const AVAILABLE_WRAP_MODELS: ReadonlySet<BouquetSize> = new Set<BouquetSize>([]);
+export const AVAILABLE_WRAP_MODELS: ReadonlySet<BouquetSize> = new Set<BouquetSize>([
+  'large',
+  'small',
+]);

@@ -137,4 +137,8 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   are scaled per variant to 0.08–0.12 wide and ≤ 0.1 tall, with two short leaves within 0.03 under
   the head. `AVAILABLE_WRAP_MODELS` does the same for `/models/wrap_<size>.glb` (paper + bow):
   `GltfWrap` recolours the `Paper` / `PaperInner` / `Ribbon` materials, enables vertex-colour AO
-  and clones materials per instance; the procedural wrap shows until then (and while loading).
+  and clones materials per instance. Both wrap models are in (`wrap_large.glb`, `wrap_small.glb`,
+  built by `assets/blender/scripts/build_wrap.py`, exported by `assets/blender/export.py`, then
+  `pnpm models:compress` and `pnpm models:check`); they are preloaded so the 3 ↔ 4 stem swap never
+  shows the procedural wrap, which remains the fallback for a size without a file. The optional
+  `Stems` material (stem ends deep in the open bottom, seen only from below) keeps its colour.

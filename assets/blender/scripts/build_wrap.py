@@ -17,13 +17,16 @@ Re-runnable and deterministic (seeded RNG): each run deletes and rebuilds the `w
 is in docs/SPEC.md §7 and apps/web/components/builder/scene/wrap/WrapModel.tsx.
 
 Building blocks shared by both sizes:
-  polyline()      the bottom edge: straight segments through keypoints snapped to columns
   mouth_height()  the top edge, from the layout's edge profile (V in front, M behind)
-  build_sheet()   one sheet wrapped past a full turn: open gathered tail, neck gather, diagonal
+  build_sheet()   one sheet wrapped past a full turn, from the band up: neck gather, diagonal
                   creases, crumple, a flat overlap with one straight edge, fitted round the heads
-  build_stems()   the short bundle of stem ends showing in the open bottom
+  build_tail()    under the band: a slim wrapped tube, coarse 6-sided (its sharp corners carry
+                  the deepest folds down from above the band), one diagonal overlap seam, a
+                  slanted straight cut, open only there (rolled inner turns inside)
+  build_stems()   a few thin stem ends deep in that open end
   ribbon_strip()  the one ribbon primitive (a thin flat strip along a path)
-  build_bow()     band sunk in the gather, two loops, knot, two tails, all ribbon_strip
+  build_bow()     band round the gather, two loops, flat knot, two short free tails, all
+                  ribbon_strip
 """
 
 import json
@@ -87,35 +90,43 @@ OPTS = {
         "row_jitter": 0.35,  # rows wander up/down by this share of their gap
         "edge_calm": 0.85,  # crumple eases off this much at the front edge (a straight V)
         "above_rows": (0.1, 0.25, 0.42, 0.6, 0.8, 1.0),
-        # --- neck gather and the open tail under the bow
-        "folds": 5,  # wide folds running out from the band, up and down
-        "gather": 0.55,  # fold depth × neck.radius, deepest just above/below the band
+        # --- neck gather
+        "folds": 5,  # wide folds running up from the band
+        "gather": 0.55,  # fold depth × neck.radius, deepest just above the band
         "gather_up": 0.5,  # folds relax into planes upward over × (mouth.radiusY − neck.y)
-        "gather_down": 0.3,  # …and downward over × neck.y
         "neck_squeeze": 0.88,  # radius under the band × neck.radius
-        "tail_puff": 0.3,  # bulge just under the band × neck.radius
-        "tail_waist": 0.8,  # narrowest tail radius × neck.radius…
-        "tail_waist_at": 0.35,  # …at this share of the tail height
-        "tail_open": 0.8,  # open bottom radius × bottom.radius (flares out)
-        "tail_folds": 0.22,  # the folds running on down the tail × neck.radius
-        "tail_rows": (0.0, 0.15, 0.4, 0.7, 0.9),  # 0 = the bottom edge, 1 = the band
-        # Uneven bottom edge: (angle, height × tail height). The 0 point is the origin; the
-        # three low points are the flaps.
-        "bottom_edge": [
-            (0.5, 0.0),
-            (1.5, 0.4),
-            (2.55, 0.08),
-            (3.3, 0.36),
-            (-1.95, 0.12),
-            (-0.75, 0.42),
-        ],
-        # --- stems in the open bottom
-        "flap_flare": 0.35,  # flap tips flare out × neck.radius
-        "stems": 5,
-        "stem_radius": 0.17,  # × neck.radius
-        "stem_peek": 0.14,  # stem ends sit this × tail height above the origin (±35 %)
-        "stem_cut": 35,  # degrees the cut end slants
-        "stem_splay": 0.35,  # ends spread this × the waist radius more than at the neck
+        # The crumple tables are drawn for this many rows more than the sheet has (the rows of
+        # the old open tail), so the approved paper above the band keeps its exact shape.
+        "rng_pad_rows": 6,
+        # --- the tube under the band (docs/design/refs/tail-simple-*.png, tail-open.png)
+        "tail_corners": 6,  # a coarse cross-section…
+        "tail_ridges": 3,  # …whose sharp corners are the deepest folds above the band, carried on
+        "tail_ridge": 0.16,  # ridge corners stand out × radius (× the fold's depth)
+        "tail_flat": 0.04,  # the other corners sit in × radius: nearly flat
+        # Radii × the neck as you see it (the band's radius; the layout's neck.radius is the
+        # paper squeezed under it): the top of the tube, this × ribbon width under the band…
+        "tail_top": 0.8,
+        "tail_top_at": 0.15,
+        "tail_mid": 0.68,  # …barely narrower down to the bend…
+        # …then tapering to the end (to this at y = bottom.y; the slanted cut stops short of
+        # that on its high side, so the end measures about 0.45)
+        "tail_tip": 0.36,
+        "tail_bend": 0.3,  # the bend's low side × the tube's height above the bottom…
+        "tail_bend_slant": 1.6,  # …on a plane this much steeper than the cut
+        "tail_cut": 0.15,  # the straight end cut rises this × the tube's height across…
+        "tail_tip_angle": 0.7,  # …lowest at the ridge nearest this angle (front-right)
+        "tail_seam": 0.1,  # the overlap's edge stands this × neck.radius off the inner turn…
+        "tail_seam_angle": 0.0,  # …on the face nearest this angle (the front)…
+        "tail_seam_run": (0.05, 0.95),  # …running across it from this far along (top) to this (cut)
+        # The end: rolled inner turns at these scales of its outline…
+        "tail_layers": (0.8, 0.62),
+        "tail_layer_step": 0.08,  # …each cut this × neck.radius further up…
+        "tail_spiral": 0.6,  # …drawn in off-centre (toward the seam): they spiral in…
+        "tail_hole": 0.5,  # …round a hole this scale of the outline…
+        "tail_hollow": 0.2,  # …into a hollow this × the tube's height deep
+        "stems": 3,  # thin stem ends deep in the hollow
+        "stem_radius": 0.09,  # × neck.radius
+        "stem_peek": 0.15,  # they end this × the hollow's depth above the cut
         # --- bow
         "ribbon_width": 0.16,  # × mouth.radiusX (also the height of the squeezed collar)
         "ribbon_thickness": 0.02,  # × neck.radius: very thin
@@ -123,15 +134,18 @@ OPTS = {
         "bow_span": 1.8,  # both loops tip to tip × neck diameter
         "loop_puff": 0.55,  # front/back strands apart × ribbon width
         "loop_up": 8,  # degrees the loop tips rise
-        "knot": (0.42, 0.28),  # knot half height / depth × ribbon width
+        "knot": (0.42, 0.14),  # knot half height / depth × ribbon width: flat on the band
         "knot_width": 0.6,  # × ribbon width
-        "tail_end": (0.1, 0.2),  # tail ends this × neck.y above the bottom (left, right)
-        "tail_lean": (0.4, 0.32),
-        "tail_twist": 25,  # degrees
-        "tail_off": 0.2,  # tails hang this × ribbon width off the paper
+        # Ribbon tails: hanging free. Their lowest point is this × the tube's height above the
+        # bottom (left, right): about half way down the tube.
+        "tail_end": (0.46, 0.52),
+        "tail_lean": (0.7, 0.62),  # outward to the side at the top…
+        "tail_curve": 2.2,  # …curving out more toward the end (lean × this at the end)
+        "tail_twist": 12,  # degrees
+        "tail_gap": (0.19, 0.27),  # clear of the paper surface × neck.radius (min, max)
     },
 }
-# Small (1–3 stems, "Little-Bouquet"): the same sheet, bow and open tail as the large wrap, one
+# Small (1–3 stems, "Little-Bouquet"): the same sheet, bow and cone as the large wrap, one
 # narrow rolled sheet with a single back point (the layout's edge), on a smaller budget.
 OPTS["small"] = {
     **OPTS["large"],
@@ -142,17 +156,12 @@ OPTS["small"] = {
     "creases": 6,
     "folds": 4,
     "above_rows": (0.06, 0.3, 0.55, 0.8, 1.0),
-    "tail_rows": (0.0, 0.3, 0.65, 0.9),
+    "rng_pad_rows": 5,
     "neck_puff": 0.3,  # the cone barely widens above this low neck: puff it out over the band
     "fit": 0.03,
-    # The layout's small bottom.radius is a closed point; the open tail is sized off the neck.
-    "tail_open": 0.95,
-    "tail_open_of": "neck",
-    "stems": 3,
-    "stem_radius": 0.17,
-    # The tail under this low band is short: a smaller puff, or it reads as a ledge.
-    "tail_puff": 0.12,
-    "flap_flare": 0.25,
+    "tail_ridges": 2,
+    "stems": 2,
+    "tail_gap": (0.24, 0.34),  # the same 5–8 mm off the paper round this slimmer neck
     "band_segments": 24,
     "loop_segments": 10,
     "knot_segments": 6,
@@ -365,40 +374,15 @@ def outer_max(tree, angle, y, spread=0.0, default=0.0):
     return max(rs) if rs else default
 
 
-# ---------------------------------------------------------------- edges
-
-
-def polyline(keys, base, step):
-    """A closed edge round the bouquet (the bottom edge of the tail): straight segments through
-    (angle, height) keys, each snapped to a column (angle base + i·step) so every corner is a
-    sharp mesh vertex."""
-    C = round(TAU / step)
-
-    def snap(a):
-        return base + (round(((a - base) % TAU) / step) % C) * step
-
-    pts = sorted((snap(a), h) for a, h in keys)
-    ext = [(pts[-1][0] - TAU, pts[-1][1])] + pts + [(pts[0][0] + TAU, pts[0][1])]
-
-    def f(a):
-        x = base + ((a - base) % TAU)
-        for (a0, h0), (a1, h1) in zip(ext, ext[1:]):
-            if a0 <= x <= a1:
-                return h0 + (h1 - h0) * (x - a0) / (a1 - a0)
-        raise ValueError(a)
-
-    return f, pts, snap
-
-
 # ---------------------------------------------------------------- paper
 
 
 def build_sheet(layout, size, o, coll, mats):
-    """One paper sheet wrapped a little more than one turn, solidified.
+    """One paper sheet wrapped a little more than one turn, solidified, from the middle of the
+    band up (under the band the paper is build_tail's cone; the band hides the join).
 
-    Rows (bottom → top): the open tail under the bow (its bottom edge uneven, with flaps; it
-    narrows under the band, then flares open), three collar rows the band squeezes, then rows
-    from the collar to the top edge — the layout's mouth edge (mouth_height), each of its corners
+    Rows (bottom → top): two collar rows the band squeezes, then rows from the collar to the top
+    edge — the layout's mouth edge (mouth_height), each of its corners
     on a column. Columns of the inner turn lean by `twist` from the collar to the top, so creases
     on a column are straight diagonal lines. The outer turn (past one full turn) lies on the inner
     one, a hair off: under it the inner turn has no crumple, and the outer turn is an offset copy
@@ -409,7 +393,6 @@ def build_sheet(layout, size, o, coll, mats):
     rng_fold, rng_crease, rng_jit = (random.Random(o["seed"] * 10 + k) for k in (1, 2, 3))
     n_y, n_r = L["neck"]["y"], L["neck"]["radius"]
     rad_y = L["mouth"]["radiusY"]
-    bottom_y = L["bottom"]["y"]
     w = ribbon_width(L, o)
     C, K = o["columns_per_turn"], o["overlap_columns"]
     step = TAU / C
@@ -453,38 +436,19 @@ def build_sheet(layout, size, o, coll, mats):
     def col_angle(i, s):
         return start + i * step + (twist + warp(i)) * s
 
-    y_lo, y_hi = n_y - w / 2, n_y + w / 2  # the band
-    tail_h = y_lo - bottom_y
-    bottom, _, _ = polyline(
-        [(a, bottom_y + f * tail_h) for a, f in o["bottom_edge"]], start, step
-    )
-    flap_span = max(f for _, f in o["bottom_edge"]) * tail_h  # notch height over the tips
-    r_waist, t_w = o["tail_waist"] * n_r, o["tail_waist_at"]
-    r_open = o["tail_open"] * (n_r if o.get("tail_open_of") == "neck" else L["bottom"]["radius"])
-
-    def tail_r(t):
-        if t < t_w:  # flares open toward the bottom
-            return r_waist + (r_open - r_waist) * ((t_w - t) / t_w) ** 2
-        u = (t - t_w) / (1 - t_w)
-        return r_waist + (n_r - r_waist) * u * u
-
+    y_hi = n_y + w / 2  # top edge of the band
     af = o["gather"] * n_r
-    dec_up, dec_dn = o["gather_up"] * (rad_y - n_y), o["gather_down"] * n_y
+    dec_up = o["gather_up"] * (rad_y - n_y)
 
     def from_band(y):
-        """(distance from the band, how fast its folds relax there); 0 under the band."""
-        if y > y_hi:
-            return y - y_hi, dec_up
-        if y < y_lo:
-            return y_lo - y, dec_dn
-        return 0.0, 1.0
+        """(distance above the band, how fast its folds relax there); 0 under the band."""
+        return (y - y_hi, dec_up) if y > y_hi else (0.0, 1.0)
 
-    rows = [("tail", t) for t in o["tail_rows"]]
-    rows += [("collar", y_lo), ("collar", n_y), ("collar", y_hi)]
+    rows = [("collar", n_y), ("collar", y_hi)]
     rows += [("s", s) for s in o["above_rows"]]
     R = len(rows)
+    pad = o["rng_pad_rows"]  # see OPTS: table row j + pad is sheet row j
     s_list = [0.0] + list(o["above_rows"])
-    t_list = list(o["tail_rows"]) + [1.0]
 
     # Per-column tables: both turns share them, and runs repeat exactly.
     def accordion(n, depth_lo):
@@ -503,15 +467,15 @@ def build_sheet(layout, size, o, coll, mats):
                 tab[(p0 + x) % C] = (
                     d0 * (1 - x / valley) if x <= valley else d1 * (x - valley) / (span - valley)
                 )
-        return tab
+        return tab, list(zip(ridges, depths))
 
-    broad_tab = accordion(o["folds"], 0.45)  # 4–6 wide folds running out from the band
-    fine_tab = accordion(2 * o["folds"], 0.3)  # tighter wrinkles right at the band
+    broad_tab, broad_ridges = accordion(o["folds"], 0.45)  # 4–6 wide folds running up from the band
+    fine_tab, _ = accordion(2 * o["folds"], 0.3)  # tighter wrinkles right at the band
     crease_tab = [0.0] * C
     for c in rng_crease.sample(range(C), o["creases"]):
         crease_tab[c] = rng_crease.uniform(0.4, 1.0)
-    jit = [[rng_jit.random() for _ in range(R)] for _ in range(C)]
-    jit_y = [[rng_jit.uniform(-1, 1) for _ in range(R)] for _ in range(C)]
+    jit = [[rng_jit.random() for _ in range(R + pad)][pad:] for _ in range(C)]
+    jit_y = [[rng_jit.uniform(-1, 1) for _ in range(R + pad)][pad:] for _ in range(C)]
     phases = [rng_jit.uniform(0, TAU) for _ in range(3)]
 
     def s_of(j):
@@ -539,13 +503,7 @@ def build_sheet(layout, size, o, coll, mats):
             a = col_angle(i, s)
             # 0 under the outer turn (it lies flat there), 1 from a column past its free edge.
             free = min(1.0, max(0.0, (a - start - twist * s - overlap(s)) / step)) if kind == "s" else 1.0
-            if kind == "tail":
-                y0 = bottom(a)
-                # Straight rows: the bottom edge is clean straight lines between its corners.
-                y = y0 + val * (y_lo - y0)
-                # The squeeze pushes the paper out right under the band.
-                local = tail_r(val) + o["tail_puff"] * n_r * math.exp(-(y_lo - y) / (0.12 * n_y))
-            elif kind == "collar":
+            if kind == "collar":
                 y = val
                 local = o["neck_squeeze"] * n_r  # the band pulls the neck in
             else:
@@ -565,14 +523,7 @@ def build_sheet(layout, size, o, coll, mats):
             # ribbon lies on it all the way round and never sinks into a fold.
             if kind != "collar":
                 r += af * (broad_tab[c] * far + 0.5 * fine_tab[c] * near)
-            if kind == "tail":
-                # The same folds run on down the tail as wide planes, easing off at the edge…
-                ease = 0.4 + 0.6 * min(1.0, val / 0.4)
-                r += o["tail_folds"] * n_r * (local / n_r) * broad_tab[c] * (1 - far) * ease
-                # …where each flap flares out: most at its tip, none at the notches between.
-                flap = 1 - (bottom(a) - bottom_y) / flap_span
-                r += o["flap_flare"] * n_r * flap * (1 - val) ** 2
-            elif kind == "s":
+            if kind == "s":
                 fade = min(1.0, s / 0.15) * (1 - 0.5 * max(0.0, (s - 0.85) / 0.15))
                 cw = free * calm(a, s)
                 # Centre the crumple on the wall (not at the front: the front head leans out).
@@ -619,14 +570,293 @@ def build_sheet(layout, size, o, coll, mats):
     paper = mesh_object(f"{coll.name}_paper", coll, verts, faces, [mats["Paper"], mats["PaperInner"]])
     # Normals point out; offset -1 grows the shell inward, so the inside is PaperInner.
     solidify_and_apply(paper, thick, -1.0, material_offset=1, even=False)
-    for v in paper.data.vertices:  # nothing below the origin
-        v.co.z = max(v.co.z, bottom_y)
-    return paper, {"w": w, "r_waist": r_waist, "tail_h": tail_h}
+    # Where the folds above the band stand out: (angle at the band, depth 0..1).
+    ridges = [(start + p * step, d) for p, d in broad_ridges]
+    # The band rests on the collar: its outer radius sets how wide the cone must start.
+    collar = max(v.co.xy.length for v in paper.data.vertices if v.co.z <= y_hi + 1e-6)
+    verts, faces, fmats, inside, hole = build_tail(L, o, ridges, collar)
+    new = add_to_mesh(paper, verts, faces, fmats)
+    interior = {f for f, flag in zip(new, inside) if flag}
+    return paper, {"w": w, "interior": interior, "hole": hole}
+
+
+def add_to_mesh(obj, verts, faces, mats=None):
+    """Append a part (layout space) to obj's mesh, each face wound as given (counter-clockwise
+    seen from outside) with its material index (`mats`, default 0). Returns the new faces'
+    indices in the mesh."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    first = len(bm.faces)
+    vs = [bm.verts.new(to_bl(v)) for v in verts]
+    for k, f in enumerate(faces):
+        face = bm.faces.new([vs[i] for i in f])
+        face.material_index = mats[k] if mats else 0
+        face.smooth = False
+    bm.to_mesh(obj.data)
+    bm.free()
+    return range(first, first + len(faces))
+
+
+def build_tail(L, o, ridges, collar):
+    """The paper under the band (tail-simple-*.png, tail-open.png): a slim wrapped tube, closed
+    at the sides, its bottom end cut by one slanted plane and open only there.
+
+    Cross-section: one coarse polygon (`tail_corners`), only scaled from ring to ring, so the
+    sides are wide flat planes. Its sharp corners sit at the angles of the deepest folds above
+    the band (`tail_ridges`), which so run on down in line. Rings (bottom → top): the cut; a bend
+    on a slanted plane (`tail_bend`: above it the tube barely narrows, below it the end tapers
+    to `tail_tip`); the top of the tube right under the band (`tail_top`, a little narrower than
+    the band); then, hidden under the band, round.
+    One overlap seam (`tail_seam`): the paper spirals out by a step from one side of the seam
+    round to the other, so the outer sheet's edge lies on the inner sheet as one diagonal ridge
+    across a face, from under the band (near one corner) to the cut (near the next).
+
+    The end, on the cut plane: the tube's wall (a flat rim, the paper's cut edge), the rolled
+    inner turns (`tail_layers`) and a hole into a hollow with a level opening (see below).
+    Lowest corner of the cut at y = bottom.y (the origin).
+
+    Returns (verts, faces, material per face, interior face flags, hole) — interior = surfaces
+    inside the open end (the walls of the hollow and the inner turns), which only a view from
+    below may show; hole = what build_stems needs."""
+    n_y, n_r = L["neck"]["y"], L["neck"]["radius"]
+    w = ribbon_width(L, o)
+    y_lo, bottom_y = n_y - w / 2, L["bottom"]["y"]
+    h = y_lo - bottom_y
+    thick = o["thickness"] * n_r
+
+    # Cross-section: (angle, radius factor), sorted round the bouquet. Corners evenly spaced (a
+    # near-regular, convex polygon), turned so the deepest folds above the band fall on corners;
+    # each of those corners then moves onto its fold (at most a third of the spacing) and stands
+    # out as a ridge. The rest stay nearly flat.
+    n = o["tail_corners"]
+    spacing = TAU / n
+    deep = sorted(ridges, key=lambda q: -q[1])[: o["tail_ridges"]]
+
+    def miss(t0):
+        return sum(min(abs(wrap_angle(a - t0 - k * spacing)) for k in range(n)) ** 2 for a, _ in deep)
+
+    t0 = min((spacing * i / 90 for i in range(90)), key=miss)
+    corners = [[wrap_angle(t0 + k * spacing), 1 - o["tail_flat"]] for k in range(n)]
+    for a, d in deep:
+        k = min(range(n), key=lambda k: abs(wrap_angle(a - corners[k][0])))
+        shift = max(-spacing / 3, min(spacing / 3, wrap_angle(a - corners[k][0])))
+        corners[k] = [wrap_angle(corners[k][0] + shift), 1 + o["tail_ridge"] * d]
+    corners = sorted(tuple(c) for c in corners)
+    unit = [polar(a, f, 0) for a, f in corners]
+    N = len(corners)
+
+    def ring(y, s, round_=False):
+        """The cross-section at height y, scaled by s (round_: corners all at s, no ridges)."""
+        return [Vector((d.x * k, y, d.z * k)) for d in unit for k in [s / (d.length if round_ else 1)]]
+
+    def mean_radius():
+        """Mean distance of the unit polygon's outline from the axis (corners and flat sides)."""
+        pts = ring(0.0, 1.0)
+        out = []
+        for p, q in zip(pts, pts[1:] + pts[:1]):
+            out += [(p + (q - p) * f).length for f in (0.0, 0.25, 0.5, 0.75)]
+        return sum(out) / len(out)
+
+    mr = mean_radius()
+    # The band's outer radius (band_r in build_bow: collar + gap + thickness, polygon chord).
+    band = collar / math.cos(math.pi / o.get("band_segments", 24)) + 0.05 * n_r
+    r_under = 0.97 * collar  # under the band the tube is round and inside the collar
+    # Right under the band the tube is already a little narrower than it (the band sits on the
+    # gathered top, tail-simple-2..4).
+    r_puff = o["tail_top"] * band / mr
+    r_mid = o["tail_mid"] * band / mr
+    r_tip = o["tail_tip"] * band / mr
+    y_puff = y_lo - o["tail_top_at"] * w
+    puff = ring(y_puff, r_puff)
+
+    # Slanted planes, rising away from the lowest corner (the ridge nearest tail_tip_angle).
+    k_low = min(
+        (k for k in range(N) if corners[k][1] > 1),
+        key=lambda k: abs(wrap_angle(corners[k][0] - o["tail_tip_angle"])),
+    )
+    u = Vector((unit[k_low].x, 0, unit[k_low].z)).normalized()
+
+    def plane(through, slope):
+        return lambda p: through.y + slope * (through.dot(u) - Vector((p.x, 0, p.z)).dot(u))
+
+    def meet(tops, bots, plane_y):
+        """Where each line from tops[k] to bots[k] crosses the plane."""
+        out = []
+        for m, b in zip(tops, bots):
+            f0, f1 = m.y - plane_y(m), b.y - plane_y(b)
+            t = f0 / (f0 - f1)
+            assert 0 < t <= 1 + 1e-9, "the slanted planes cross: lower tail_cut / tail_bend"
+            out.append(m + (b - m) * t)
+        return out
+
+    # The cut: through the tip ring's low corner; its far side `tail_cut` × h higher.
+    tip = ring(bottom_y, r_tip)
+    across = max((tip[k_low] - b).dot(u) for b in tip)
+    slope = o["tail_cut"] * h / across
+    cut_y = plane(tip[k_low], slope)
+    # The bend: the tube runs straight from the bulge down toward radius r_mid at
+    # y = bottom + tail_bend × h, and bends on a plane through there, slanting the same way as the
+    # cut but steeper (a crease pinched toward the tip, never a horizontal line).
+    y_b = bottom_y + o["tail_bend"] * h
+    r_v = r_puff + (r_mid - r_puff) * (y_puff - bottom_y) / (y_puff - y_b)
+    virt = ring(bottom_y, r_v)
+    anchor = puff[k_low] + (virt[k_low] - puff[k_low]) * (y_puff - y_b) / (y_puff - bottom_y)
+    bend = meet(puff, virt, plane(anchor, slope * o["tail_bend_slant"]))
+    bottom = meet(bend, tip, cut_y)
+
+    # The seam: on the face (ks, ks + 1) whose middle is nearest tail_seam_angle.
+    def mid_angle(k):
+        a0, a1 = corners[k][0], corners[(k + 1) % N][0]
+        return wrap_angle(a0 + wrap_angle(a1 - a0) / 2)
+
+    ks = min(range(N), key=lambda k: abs(wrap_angle(mid_angle(k) - o["tail_seam_angle"])))
+    step = o["tail_seam"] * n_r
+    f_top, f_bot = o["tail_seam_run"]
+
+    def with_seam(rg, f, k_step):
+        """rg with the seam's two points on face ks, `f` of the way along it: the outer sheet's
+        edge (high) and the inner turn under it (low). Round from low to high the paper spirals
+        out by k_step."""
+        p = rg[ks] + (rg[(ks + 1) % N] - rg[ks]) * f
+        th = math.atan2(p.x, p.z)
+
+        def lift(q, frac):
+            return q + Vector((q.x, 0, q.z)).normalized() * k_step * frac
+
+        out = []
+        for k, q in enumerate(rg):
+            out.append(lift(q, ((math.atan2(q.x, q.z) - th) % TAU) / TAU))
+            if k == ks:
+                out += [lift(p, 1.0), p.copy()]
+        return out
+
+    def face_y(rg):
+        return (rg[ks].y + rg[(ks + 1) % N].y) / 2
+
+    yb, yp = face_y(bottom), face_y(puff)
+
+    def run(rg):
+        return f_bot + (f_top - f_bot) * (face_y(rg) - yb) / (yp - yb)
+
+    rings = [  # bottom → top
+        with_seam(bottom, f_bot, step),
+        with_seam(bend, run(bend), step),
+        with_seam(puff, f_top, step),
+        with_seam(ring(y_lo + 0.1 * w, r_under, round_=True), f_top, 0.3 * step),
+        with_seam(ring(n_y, r_under * 0.97, round_=True), f_top, 0.3 * step),
+    ]
+    M = N + 2
+    verts = [p for rg in rings for p in rg]
+    faces, mats, inside = [], [], []
+
+    def add(face, mat, interior):
+        faces.append(tuple(face))
+        mats.append(mat)
+        inside.append(interior)
+
+    def strip(lo, hi, closed, mat, interior, outward=True):
+        """Quads between two index rows (lo below hi), facing out (or in, toward the axis)."""
+        for k in range(len(lo) if closed else len(lo) - 1):
+            k1 = (k + 1) % len(lo)
+            q = (lo[k], lo[k1], hi[k1], hi[k])
+            add(q if outward else q[::-1], mat, interior)
+
+    rows = [list(range(j * M, (j + 1) * M)) for j in range(len(rings))]
+    for j in range(len(rings) - 1):  # the tube's outside (the top stays open inside the sheet)
+        strip(rows[j], rows[j + 1], True, 0, False)
+
+    # The end. On the cut plane: the wall's cut edge (a flat rim), then the rolled inner turns,
+    # each cut a step further up (`tail_layer_step`) so their edges show as lines, drawn in
+    # toward a centre that slides toward the seam turn by turn, so they spiral in (close on one
+    # side, wider apart on the other). In the middle a hole whose opening is level, a little
+    # above the highest point of its outline: under the opening a shallow dimple (its sides are
+    # more cut paper), over it the hollow (`tail_hollow` deep) with the stem ends. A level
+    # opening never faces sideways, so from level or above no ray gets into the hollow, however
+    # the cut slants.
+    c = sum(bottom, Vector()) / N
+    r_end = sum(Vector((p.x - c.x, 0, p.z - c.z)).length for p in bottom) / N
+    depth = o["tail_hollow"] * h
+    normal = Vector((slope * u.x, 1, slope * u.z)).normalized()  # the cut plane's, into the tube
+    lip = o["tail_layer_step"] * n_r
+    seam_p = verts[rows[0][ks + 1]]
+    toward_seam = seam_p - c  # in the cut plane
+
+    def new_row(points):
+        verts.extend(points)
+        return list(range(len(verts) - len(points), len(verts)))
+
+    def outline(s):
+        """The end's outline drawn in to scale s round a centre moved toward the seam."""
+        cc = c + toward_seam * (1 - s) * o["tail_spiral"]
+        return [cc + (verts[k] - cc) * s for k in rows[0]]
+
+    prev = new_row([c + (verts[k] - c) * (1 - 1.5 * thick / r_end) for k in rows[0]])
+    strip(rows[0], prev, True, 0, False, outward=False)  # the wall's cut edge, facing down
+    scales = list(o["tail_layers"]) + [o["tail_hole"]]
+    for m, s in enumerate(scales):
+        ring_s = outline(s)
+        at = new_row([p + normal * lip * m for p in ring_s])
+        strip(prev, at, True, 0, False, outward=False)  # a turn's cut edge, facing down
+        if m < len(scales) - 1:
+            prev = new_row([p + normal * lip * (m + 1) for p in ring_s])
+            strip(at, prev, True, 0, False, outward=False)  # the step up to the next turn
+        else:
+            prev = at
+    y_open = max(verts[k].y for k in prev) + 0.03 * depth
+    opening = new_row([Vector((verts[k].x, y_open, verts[k].z)) for k in prev])
+    strip(prev, opening, True, 1, False, outward=False)  # the dimple's side: cut paper
+    top = new_row([verts[k] + Vector((0, depth, 0)) for k in opening])
+    strip(opening, top, True, 1, True, outward=False)  # the hollow's wall…
+    add(top[::-1], 1, True)  # …and its floor, facing down
+    hole_c = sum((verts[k] for k in opening), Vector()) / len(opening)
+    hole_r = min(Vector((verts[k].x - hole_c.x, 0, verts[k].z - hole_c.z)).length for k in opening)
+    hole = {"c": hole_c, "r": hole_r, "depth": depth, "y_open": y_open, "bottom": bottom}
+    return verts, faces, mats, inside, hole
+
+
+def build_stems(L, o, coll, mats, hole):
+    """A few thin six-sided stem ends deep in the tube's open end (tail-open.png): they end
+    `stem_peek` of the hollow's depth above its level opening and run on up out of sight; seen
+    only from below."""
+    rng = random.Random(o["seed"] + 2)
+    n_r = L["neck"]["radius"]
+    sr = o["stem_radius"] * n_r
+    c, depth = hole["c"], hole["depth"]
+    room = max(0.0, hole["r"] - 1.2 * sr)
+    k = o["stems"]
+    verts, faces = [], []
+    for i in range(k):
+        a = TAU * i / k + 0.5 + rng.uniform(-0.3, 0.3)
+        p = c + polar(a, room * (0.95 if k > 1 else 0.3), 0)
+        low = Vector((p.x, hole["y_open"] + depth * o["stem_peek"] * rng.uniform(0.85, 1.15), p.z))
+        top = Vector((p.x * 0.7, low.y + 2 * depth, p.z * 0.7))  # leaning in toward the neck
+        axis = (top - low).normalized()
+        side = axis.cross(Vector((0, 0, 1))).normalized()
+        fwd = axis.cross(side)
+        spin = rng.uniform(0, TAU)
+        base = len(verts)
+        for end, slant in ((low, 1.0), (top, 0.0)):
+            for m in range(6):
+                t = spin + TAU * m / 6
+                off = side * math.cos(t) * sr + fwd * math.sin(t) * sr
+                verts.append(end + off + axis * 0.6 * sr * math.cos(t) * slant)  # cut aslant
+        for m in range(6):
+            q0, q1 = base + m, base + (m + 1) % 6
+            faces.append((q0, q1, q1 + 6, q0 + 6))
+        faces.append(tuple(base + m for m in reversed(range(6))))
+        faces.append(tuple(base + 6 + m for m in range(6)))
+    obj = mesh_object(f"{coll.name}_stems", coll, verts, faces, [mats["Stems"]])
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # closed prisms: reliable
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
 
 
 def build_floor(L, coll, mats, tree):
-    """PaperInner floor under the bottom of the front V (so it never shows above the edge), both
-    sides (the bottom of the wrap is open)."""
+    """PaperInner floor under the bottom of the front V (so it never shows above the edge): you
+    never look down the sheet to the band."""
     n_y, low = L["neck"]["y"], L["mouth"]["edge"]["front"]["y"]
     y = low - 0.12 * (low - n_y)
     k = 16
@@ -643,50 +873,6 @@ def build_floor(L, coll, mats, tree):
     b = k + 1
     faces += [(b, b + 1 + (i + 1) % k, b + 1 + i) for i in range(k)]
     return mesh_object(f"{coll.name}_floor", coll, verts, faces, [mats["PaperInner"]])
-
-
-def build_stems(layout, size, o, coll, mats, sheet):
-    """A loose bundle of stem ends in the open bottom: `stems` six-sided stems, a little splayed
-    (closer together toward the neck), each ending at its own height in a slanted cut. They run
-    up to the neck, out of sight; only their ends show in the bottom opening."""
-    L = layout[size]
-    rng = random.Random(o["seed"] + 2)
-    n_y, n_r = L["neck"]["y"], L["neck"]["radius"]
-    sr = o["stem_radius"] * n_r
-    room = sheet["r_waist"] - 1.6 * sr  # the bundle passes the tail's waist
-    n = o["stems"]
-    spots = [(0.0, 0.0)] if n % 2 else []
-    k = n - len(spots)
-    spots += [(TAU * i / k + 0.4, 0.62) for i in range(k)]
-    cut = math.tan(math.radians(o["stem_cut"])) * sr
-    verts, faces = [], []
-    for angle, frac in spots:
-        jitter = rng.uniform(-0.25, 0.25)
-        top = polar(angle + jitter, room * frac * 0.5, n_y)
-        low = polar(angle + jitter, room * frac * (1 + o["stem_splay"]) * 0.75, 0.0)
-        low.y = L["bottom"]["y"] + o["stem_peek"] * sheet["tail_h"] * rng.uniform(0.65, 1.35)
-        axis = (top - low).normalized()
-        side = axis.cross(Vector((0, 0, 1)) if abs(axis.z) < 0.9 else Vector((1, 0, 0))).normalized()
-        fwd = axis.cross(side)
-        spin = rng.uniform(0, TAU)
-        base = len(verts)
-        for ring_point, slant in ((low, 1.0), (top, 0.0)):
-            for m in range(6):
-                t = spin + TAU * m / 6
-                off = side * math.cos(t) * sr + fwd * math.sin(t) * sr
-                # The cut end is a plane slanting along `side`.
-                verts.append(ring_point + off + axis * cut * math.cos(t) * slant)
-        for m in range(6):
-            q0, q1 = base + m, base + (m + 1) % 6
-            faces.append((q0, q1, q1 + 6, q0 + 6))
-        faces.append(tuple(base + m for m in reversed(range(6))))  # the cut end
-    obj = mesh_object(f"{coll.name}_stems", coll, verts, faces, [mats["Stems"]])
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(obj.data)
-    bm.free()
-    return obj
 
 
 # ---------------------------------------------------------------- ribbon
@@ -725,10 +911,10 @@ def ribbon_strip(verts, faces, path, width, twist=0.0, side=None, closed=False):
 
 
 def build_bow(layout, size, o, coll, mats, tree):
-    """The bow of bouquet4.png, all one thin ribbon (ribbon_strip): a flat band sunk in the
-    squeezed neck; at `knot_angle` two loops spread left and right with their broad face to the
-    front, a short knot wrapped round the middle, and two tails from under the knot hanging out
-    to the sides, down to about the bottom of the bouquet, ends cut diagonally."""
+    """The bow of bouquet4.png, all one thin ribbon (ribbon_strip): one closed flat band round
+    the squeezed neck; at `knot_angle` two loops spread left and right with their broad face to
+    the front, a short flat knot wrapped round the middle, and two short tails from under the
+    knot hanging free of the paper cone, bending out to the sides, ends cut diagonally."""
     L = layout[size]
     n_y, n_r = L["neck"]["y"], L["neck"]["radius"]
     w = ribbon_width(L, o)
@@ -789,29 +975,74 @@ def build_bow(layout, size, o, coll, mats, tree):
             path.append(off_paper(p, gap + 0.5 * thick))
         ribbon_strip(verts, faces, path, loop_w, side=up)
 
-    # Knot: a short piece wrapped round the middle of the bow (front, over, behind, under).
+    # Knot: a short piece over the middle of the bow, from the top of the band, round the front of
+    # the loops, to the bottom of the band — its ends lie flat on the band, so from the side it is
+    # a low bump on the band, never a ring standing off it.
     nk = o.get("knot_segments", 8)
-    path = [
-        centre + up * ky * math.cos(TAU * k / nk) + n0 * kz * math.sin(TAU * k / nk) for k in range(nk)
-    ]
-    ribbon_strip(verts, faces, path, o["knot_width"] * w, side=t0, closed=True)
+    on_band = band_out + thick / 2
+    path = []
+    for k in range(nk + 1):
+        phi = math.pi * k / nk  # 0 = top, pi/2 = front, pi = bottom
+        out = on_band + (centre.dot(n0) - on_band + kz + thick) * math.sin(phi)
+        path.append(polar(ka, out, n_y + (ky + 0.5 * thick) * math.cos(phi)))
+    ribbon_strip(verts, faces, path, o["knot_width"] * w, side=t0)
+    # Inside the knot the loops are gathered tight: a closed block between the band and the
+    # knot, so from the side the knot is solid (no hole under it).
+    hw, hy = 0.5 * o["knot_width"] * w - thick, ky
+    r0, r1 = on_band, centre.dot(n0) + kz
+    base = len(verts)
+    for r, dy, dt in [(r, dy, dt) for r in (r0, r1) for dy in (-hy, hy) for dt in (-hw, hw)]:
+        verts.append(n0 * r + up * (n_y + dy) + t0 * dt)
+    # corners: index = 4·(front) + 2·(top) + (right)
+    for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        faces.append(tuple(base + k for k in reversed(q)))  # wound outward
 
-    # Tails: from under the knot, out to the sides, down to about the bottom, a little twist.
+    # Tails: from under the knot, short, hanging free of the cone — `tail_gap` off its surface —
+    # and curving out to the sides; a little twist, ends cut diagonally.
     start = centre - up * ky
+    y_lo, bottom_y = n_y - w / 2, L["bottom"]["y"]
+    g_min, g_max = (g * n_r for g in o["tail_gap"])
+    tail_rows = []
+
+    def ramp_at(y):
+        """0 at the knot, 1 from just under the band down: how free a tail hangs at height y."""
+        return min(1.0, max(0.0, (start.y - y) / (start.y - y_lo + 0.3 * w)))
+
     for k_side, side in enumerate((-1, 1)):
-        direction = (-up + t0 * side * o["tail_lean"][k_side] + n0 * 0.1).normalized()
-        end_y = L["bottom"]["y"] + o["tail_end"][k_side] * n_y
-        length = (start.y - end_y) / -direction.y
+        lean, curve = o["tail_lean"][k_side], o["tail_curve"]
+        end_y = bottom_y + o["tail_end"][k_side] * (y_lo - bottom_y) + 0.3 * w
+        drop = start.y - end_y
         segs = o.get("tail_segments", 7)
         path = []
         for k in range(segs + 1):
-            p = start + direction * length * k / segs
-            path.append(off_paper(p, gap + o["tail_off"] * w * min(1.0, k / 2)))
+            u = k / segs
+            # Sideways lean grows from `lean` to lean × curve: the tail bends outward.
+            out = drop * lean * (u + (curve - 1) * u * u / 2)
+            p = start - up * drop * u + t0 * side * out
+            a, rxz = math.atan2(p.x, p.z), math.hypot(p.x, p.z)
+            surface = outer_max(tree, a, p.y, spread=0.12)
+            ramp = ramp_at(p.y)
+            # The centre line hangs in the middle of the range (the edge the twist turns in is
+            # pushed clear below).
+            r = min(max(rxz, surface + gap + g_min * ramp), surface + gap + g_min)
+            path.append(Vector((math.sin(a) * r, p.y, math.cos(a) * r)))
         twist = math.radians(o["tail_twist"]) * side
-        rows = ribbon_strip(verts, faces, path, w, twist=twist, side=t0)
+        # Across each row lies the cone's tangent where that row hangs, so the ribbon faces the
+        # paper square on as it swings round, then the twist turns it a little.
+        across = [tangent(math.atan2(q.x, q.z)) for q in path]
+        rows = ribbon_strip(verts, faces, path, w, twist=twist, side=across)
         # Diagonal cut: one corner of the last row up the tail, the other down.
-        (left, right), d = rows[-1], (path[-1] - path[-2]).normalized() * 0.45 * w * side
+        (left, right), d = rows[-1], (path[-1] - path[-2]).normalized() * 0.3 * w * side
         verts[left], verts[right] = verts[left] - d, verts[right] + d
+        tail_rows += [(rows[k], ramp_at(path[k].y)) for k in range(len(rows))]
+    # The twist turns one edge of each tail toward the paper: keep that edge clear too.
+    for (left, right), _ in tail_rows:
+        for k in (left, right):
+            v = verts[k]
+            a, rxz = math.atan2(v.x, v.z), math.hypot(v.x, v.z)
+            need = outer_max(tree, a, v.y, spread=0.12) + thick / 2 + g_min * ramp_at(v.y)
+            if v.y < y_lo and rxz < need:
+                verts[k] = Vector((v.x * need / rxz, v.y, v.z * need / rxz))
 
     # Nothing of the ribbon under the paper: every vertex at least half the ribbon's thickness
     # and a hair outside the outermost paper round it (a little either side, so a fold between
@@ -847,9 +1078,11 @@ def build_bow(layout, size, o, coll, mats, tree):
                 moved = True
         if not moved:
             break
+    # The tails' centre lines, where they hang free (validate measures their gap).
+    centres = [(verts[a] + verts[b]) / 2 for (a, b), ramp in tail_rows if ramp >= 1]
     ribbon = mesh_object(f"{coll.name}_ribbon", coll, verts, faces, [mats["Ribbon"]])
     solidify_and_apply(ribbon, thick, 0.0)  # very thin, so the backs of loops/tails are solid
-    return ribbon, {"band": band, "thick": thick, "w": w, "obj": ribbon}
+    return ribbon, {"band": band, "thick": thick, "w": w, "obj": ribbon, "tail_centres": centres}
 
 
 # ---------------------------------------------------------------- guides
@@ -964,7 +1197,7 @@ def top_profile(paper, bins=360, samples=12):
     return prof
 
 
-def validate(layout, size, objs, paper, stems, bow):
+def validate(layout, size, objs, paper, bow, sheet, stems):
     S, F, o = layout[size], layout["flower"], OPTS[size]
     hh, R = F["headHeight"], F["headRadius"]
     ok = True
@@ -1072,17 +1305,45 @@ def validate(layout, size, objs, paper, stems, bow):
         f"(range {margins[0]:.2f}–{margins[-1]:.2f}, {len(margins)} directions)",
     )
 
-    # Stems sit inside the open tail.
-    out = 0
-    for v in stems.data.vertices:
-        p = stems.matrix_world @ v.co
-        wall = ray_inner(tree, math.atan2(p.x, -p.y), p.z)
-        out += wall is not None and math.hypot(p.x, p.y) > wall
-    check(out == 0, f"stem bundle inside the paper ({out} vertices outside)")
-
-    # The band squeezes the gather: it rests on the paper, which bulges past it above and below.
+    # The tube under the band: slim (long for its width), narrow at the end; its open end shows
+    # only from below — from level or above, no ray reaches the hollow, the inner turns or the
+    # stems.
     n_y, w, thick = S["neck"]["y"], bow["w"], bow["thick"]
     n_r = S["neck"]["radius"]
+    bottom_y = S["bottom"]["y"]
+    y_lo = n_y - w / 2
+    tail_h = y_lo - bottom_y
+    band_r = sum(r for _, r in bow["band"]) / len(bow["band"])
+    end = sheet["hole"]["bottom"]
+    tip = sum(math.hypot(p.x, p.z) for p in end) / len(end) / band_r
+    check(0.38 <= tip <= 0.52, f"tube narrows to {tip:.2f} × the band's radius at the end (0.38–0.52)")
+    y_mid = bottom_y + tail_h / 2
+    width = 2 * sum(outer_max(tree, a * TAU / 16, y_mid) for a in range(16)) / 16
+    slim = (n_y - bottom_y) / width
+    check(
+        1.8 <= slim <= 3.2,
+        f"tube under the bow {slim:.2f} × as long as it is wide at mid height (1.8–3.2)",
+    )
+    stree = bvh_of(stems)
+    seen, rays = 0, 0
+    for az in range(16):
+        a = az * TAU / 16
+        for el in (0.0, math.radians(10)):
+            v = Vector((math.sin(a) * math.cos(el), -math.cos(a) * math.cos(el), math.sin(el)))
+            right = Vector((math.cos(a), math.sin(a), 0))
+            for gx in range(-8, 9):
+                for gz in range(13):
+                    q = right * (gx / 8 * 1.2 * band_r) + Vector((0, 0, bottom_y + gz / 12 * tail_h))
+                    hp = tree.ray_cast(q + v, -v, 2.0)
+                    hs = stree.ray_cast(q + v, -v, 2.0)
+                    rays += 1
+                    if hs[0] is not None and (hp[0] is None or hs[3] < hp[3]):
+                        seen += 1
+                    elif hp[0] is not None and hp[2] in sheet["interior"]:
+                        seen += 1
+    check(seen == 0, f"open end hidden from level and above ({seen} of {rays} rays reach inside)")
+
+    # The band squeezes the gather: it rests on the paper, which bulges past it above.
     gaps, above, below, band_outer = [], [], [], []
     for a, r in bow["band"]:
         gaps.append(r - thick / 2 - max(outer_max(tree, a, n_y + dy) for dy in (-w / 2, 0, w / 2)))
@@ -1095,10 +1356,12 @@ def validate(layout, size, objs, paper, stems, bow):
         f"band rests on the paper (gap {min(gaps) * 1000:.1f}–{max(gaps) * 1000:.1f} mm)",
     )
     up_share = sum(1 for x, b in zip(above, band_outer) if x > b) / len(above)
-    dn_share = sum(1 for x, b in zip(below, band_outer) if x > b) / len(below)
+    dn = sum(x / b for x, b in zip(below, band_outer)) / len(below)
+    # Under the band the tube is a little narrower than it (tail-simple-2..4).
     check(
-        up_share >= 0.75 and dn_share >= 0.75,
-        f"paper bulges past the band (above {up_share:.0%}, below {dn_share:.0%} of the way round)",
+        up_share >= 0.75 and 0.7 <= dn < 1,
+        f"paper bulges past the band above ({up_share:.0%} of the way round); the tube under it "
+        f"is {dn:.2f} × as wide",
     )
     # No part of the ribbon under the paper: its vertices, edge midpoints and face centres all
     # lie outside the outermost paper surface at their angle and height.
@@ -1119,13 +1382,28 @@ def validate(layout, size, objs, paper, stems, bow):
         under == 0,
         f"ribbon nowhere under the paper ({under} of {len(pts)} points, deepest {deepest * 1000:.1f} mm)",
     )
-    # Bow: the loops span 1.6–2 × the neck diameter; the tails reach about the bottom.
+    # Bow: the loops span 1.6–2 × the neck diameter; the tails are short (end in the lower half
+    # of the cone at most half way down) and hang free of the paper.
     rib = [bow["obj"].matrix_world @ v.co for v in bow["obj"].data.vertices]
     xs = [p.x for p in rib if abs(p.z - n_y) < w]
     span = (max(xs) - min(xs)) / (2 * n_r)
     check(1.6 <= span <= 2.0, f"bow spans {span:.2f} × neck diameter (1.6–2)")
-    low = min(p.z for p in rib) - S["bottom"]["y"]
-    check(low <= 0.25 * n_y, f"tails reach {low:.3f} above the bottom (<= {0.25 * n_y:.3f})")
+    low = (min(p.z for p in rib) - bottom_y) / tail_h
+    check(0.38 <= low <= 0.62, f"tails end {low:.2f} × the tube's height above the bottom (0.38–0.62)")
+    def gap_mm(p):  # p in Blender space
+        return (math.hypot(p.x, p.y) - outer_max(tree, math.atan2(p.x, -p.y), p.z, spread=0.12)) * 1000
+
+    edges = sorted(gap_mm(p) for p in rib if p.z < y_lo - 0.3 * w)
+    centre = sorted(gap_mm(to_bl(q)) for q in bow["tail_centres"])
+    g_min, g_max = (g * n_r * 1000 for g in OPTS[size]["tail_gap"])
+    # A flat ribbon across a narrow cone: its outer edges stand off more than its centre line,
+    # so the range is checked on the centre line (median) and the nearest edge.
+    mid = centre[len(centre) // 2]
+    check(
+        edges[0] >= 0.9 * g_min and g_min <= mid <= g_max,
+        f"tails hang free: centre line {centre[0]:.1f}–{centre[-1]:.1f} mm off the paper, median "
+        f"{mid:.1f} (want {g_min:.1f}–{g_max:.1f}); nearest edge {edges[0]:.1f} mm",
+    )
     print(("ALL PASS" if ok else "SOME FAILED") + f" — {size}")
     return ok
 
@@ -1135,8 +1413,9 @@ def validate(layout, size, objs, paper, stems, bow):
 
 def screenshots(layout, size, objs, out_dir, refs=None):
     """Workbench renders: Solid + Studio light + Cavity, theme preview colours, guides on; plus a
-    front-from-slightly-above perspective view and a close-up of the open bottom (guides off),
-    each placed beside its reference (`refs` = {"ref_angle": path, "tail": path})."""
+    front-from-slightly-above perspective view and close-ups of the cone under the bow (guides
+    off), each placed beside its reference (`refs` = {"ref_angle": path, "tail": [paths]}).
+    BB_VIEWS (a list of view names) renders only those."""
     scene = bpy.context.scene
     prev = (scene.render.engine, scene.camera, scene.render.resolution_x, scene.render.resolution_y)
     try:
@@ -1145,7 +1424,7 @@ def screenshots(layout, size, objs, out_dir, refs=None):
         pass
     sh = scene.display.shading
     sh.light = "STUDIO"
-    # Preview colours so paper, ribbon and stems read apart; viewport-only — the export and the
+    # Preview colours so paper and ribbon read apart; viewport-only — the export and the
     # web ignore them.
     sh.color_type = "MATERIAL"
     for name, srgb, tone in PREVIEW_COLOURS:
@@ -1171,8 +1450,15 @@ def screenshots(layout, size, objs, out_dir, refs=None):
         "neck": Vector((0, -1, 0.12)),
         "tail_front": Vector((0, -1, -0.2)),
         "tail_side": Vector((1, 0, -0.2)),
-        "tail_under": Vector((0.45, -0.7, -0.85)),
+        "tail_under": Vector((0.2, -0.6, -1)),
     }
+    # From below on the side the slanted cut faces (away from its lowest corner), the way you
+    # look up into the open end (tail-open.png).
+    a = OPTS[size]["tail_tip_angle"] + math.pi
+    views["tail_under"] = Vector((0.6 * math.sin(a), -0.6 * math.cos(a), -1))
+    only = globals().get("BB_VIEWS")
+    if only:
+        views = {k: v for k, v in views.items() if k in only}
     guides = bpy.data.collections.get(f"_guides_{size}")
     # Only this size: the other wrap and its guides stand at the same origin.
     others = [
@@ -1197,7 +1483,7 @@ def screenshots(layout, size, objs, out_dir, refs=None):
                 cam_data.type, cam_data.lens = "PERSP", 85
                 fov = 2 * math.atan(cam_data.sensor_width / 2 / cam_data.lens)
                 cam.location = mid + d * (height * 0.95 / math.tan(fov / 2))
-            elif name.startswith("tail"):  # close-up of the bow and the open bottom
+            elif name.startswith("tail"):  # close-up of the bow and the cone under it
                 target = Vector((0, 0, S["neck"]["y"] * 0.55))
                 span = OPTS[size]["bow_span"] * 2 * S["neck"]["radius"]  # bow, tip to tip
                 cam_data.type = "ORTHO"
@@ -1236,13 +1522,16 @@ def screenshots(layout, size, objs, out_dir, refs=None):
         scene.render.engine, scene.camera = prev[0], prev[1]
         scene.render.resolution_x, scene.render.resolution_y = prev[2], prev[3]
     refs = dict(refs or {})
-    tail_ref = refs.pop("tail", None)
-    if tail_ref and os.path.exists(tail_ref):
+    tail_refs = refs.pop("tail", None) or []
+    tail_refs = [q for q in ([tail_refs] if isinstance(tail_refs, str) else tail_refs) if os.path.exists(q)]
+    tail_views = [paths[k] for k in ("tail_front", "tail_side", "tail_under") if k in paths]
+    if tail_refs and tail_views:
         paths["tail_vs_ref"] = montage(
-            [paths["tail_front"], paths["tail_side"], paths["tail_under"], tail_ref],
-            os.path.join(out_dir, f"wrap_{size}_tail_vs_ref.png"),
+            tail_views + tail_refs, os.path.join(out_dir, f"wrap_{size}_tail_vs_ref.png")
         )
     for name, ref in refs.items():
+        if name not in paths:
+            continue
         ref, crop = ref if isinstance(ref, (tuple, list)) else (ref, None)
         if ref and os.path.exists(ref):
             paths[f"{name}_vs_ref"] = side_by_side(
@@ -1302,12 +1591,12 @@ def build(size):
     paper, sheet = build_sheet(layout, size, o, coll, mats)
     tree = bvh_of(paper)
     floor = build_floor(L, coll, mats, tree)
-    stems = build_stems(layout, size, o, coll, mats, sheet)
     ribbon, bow = build_bow(layout, size, o, coll, mats, tree)
+    stems = build_stems(L, o, coll, mats, sheet["hole"])
     build_guides(layout, size, guides)
-    objs = [paper, floor, stems, ribbon]
+    objs = [paper, floor, ribbon, stems]
     bake_ao(objs, L)
-    ok = validate(layout, size, objs, paper, stems, bow)
+    ok = validate(layout, size, objs, paper, bow, sheet, stems)
     return objs, ok
 
 

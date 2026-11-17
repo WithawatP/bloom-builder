@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { BouquetSize } from '@/lib/builder/slots';
 import { proceduralVariant, resolveFlowerModel, resolveWrapModel } from './registry';
 
 describe('flower model registry', () => {
@@ -29,8 +30,9 @@ describe('flower model registry', () => {
 
 describe('wrap model registry', () => {
   it('uses the procedural wrap while no .glb exists', () => {
-    expect(resolveWrapModel('large')).toEqual({ kind: 'procedural' });
-    expect(resolveWrapModel('small')).toEqual({ kind: 'procedural' });
+    const none = new Set<BouquetSize>();
+    expect(resolveWrapModel('large', none)).toEqual({ kind: 'procedural' });
+    expect(resolveWrapModel('small', none)).toEqual({ kind: 'procedural' });
   });
 
   it('loads /models/wrap_<size>.glb for the sizes that have one', () => {

@@ -92,12 +92,13 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
     backdropY: 0.44,
   },
   // Small (1–3 stems): one sheet rolled into a narrow cone, steeply slanted mouth (the end of the
-  // sheet folds up at the back into one point), bow near the bottom.
+  // sheet folds up at the back into one point), bow about a third of the way up to the front of
+  // the mouth, over a slim wrapped tail (tail-simple-*.png).
   small: {
     bottomY: 0,
     bottomRadius: 0.012,
-    neckY: 0.055,
-    neckRadius: 0.03,
+    neckY: 0.08,
+    neckRadius: 0.022,
     mouthY: 0.22,
     mouthRadiusX: 0.085,
     mouthRadiusZ: 0.07,
