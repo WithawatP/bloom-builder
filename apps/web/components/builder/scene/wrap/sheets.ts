@@ -24,7 +24,7 @@ export interface WrapSpec {
 
 const PI = Math.PI;
 /** Shade of the inside of the paper relative to its colour (procedural wrap and `PaperInner`). */
-export const PAPER_INNER_TONE = 0.8;
+export const PAPER_INNER_TONE = 0.88;
 export const WRAPS: Readonly<Record<'large' | 'small', WrapSpec>> = {
   // Three overlapping sheets: the one behind (the M), then the left and right sheets crossing in
   // the front V (the right one on top).

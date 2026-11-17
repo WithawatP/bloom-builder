@@ -58,12 +58,12 @@ MATERIALS = ("Paper", "PaperInner", "Ribbon", "Stems")
 # Screenshot colours only: papers.kraft, × PAPER_INNER_TONE, ribbons.salmon, foliage.
 PREVIEW_COLOURS = (
     ("Paper", hex_srgb("#d8bf9f"), 1.0),
-    ("PaperInner", hex_srgb("#d8bf9f"), 0.8),
+    ("PaperInner", hex_srgb("#d8bf9f"), 0.88),
     ("Ribbon", hex_srgb("#e9a593"), 1.0),
     ("Stems", hex_srgb("#7d8f6e"), 1.0),
 )
 # AO is remapped to lo..1 with a gentle curve (folds a little darker, never dirty).
-AO_LO, AO_CURVE = 0.52, 1.2
+AO_LO, AO_CURVE = 0.65, 1.2
 
 # Shape of each size. Lengths are fractions of layout values, never absolute numbers.
 OPTS = {

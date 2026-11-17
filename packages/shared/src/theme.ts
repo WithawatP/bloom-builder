@@ -64,8 +64,8 @@ export const sceneColors = {
  * a low hemisphere so shaded faces stay readable. Positions are directions (scene units).
  */
 export const sceneLighting = {
-  hemisphereIntensity: 0.8,
-  keyIntensity: 1.9,
+  hemisphereIntensity: 0.95,
+  keyIntensity: 1.75,
   keyPosition: [-1.4, 1.5, 1.5],
   fillIntensity: 0.5,
   fillPosition: [1.6, 0.6, -1.2],
