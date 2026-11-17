@@ -138,11 +138,16 @@ export interface SeedOption {
 
 const { papers, ribbons } = seedPalette;
 
-/** Three papers and three ribbons from the DESIGN.md §7 palette (blush + olive is the Figma bouquet). */
+/** Papers and ribbons from the DESIGN.md §7 palette (blush + olive is the Figma bouquet). */
 export const SEED_OPTIONS: SeedOption[] = [
   { type: 'paper', name: { th: 'บลัช', en: 'Blush' }, colorHex: papers.blush, priceSatang: 3_500 },
   { type: 'paper', name: { th: 'คราฟต์', en: 'Kraft' }, colorHex: papers.kraft, priceSatang: 3_000 },
   { type: 'paper', name: { th: 'ครีม', en: 'Cream' }, colorHex: papers.cream, priceSatang: 3_500 },
+  { type: 'paper', name: { th: 'ขาว', en: 'White' }, colorHex: papers.white, priceSatang: 3_500 },
+  { type: 'paper', name: { th: 'ดำ', en: 'Black' }, colorHex: papers.black, priceSatang: 3_500 },
+  { type: 'paper', name: { th: 'แดง', en: 'Red' }, colorHex: papers.red, priceSatang: 3_500 },
+  { type: 'paper', name: { th: 'ชมพู', en: 'Pink' }, colorHex: papers.pink, priceSatang: 3_500 },
+  { type: 'paper', name: { th: 'ฟ้า', en: 'Sky' }, colorHex: papers.sky, priceSatang: 3_500 },
   {
     type: 'ribbon',
     name: { th: 'โอลีฟ', en: 'Olive' },
@@ -156,6 +161,10 @@ export const SEED_OPTIONS: SeedOption[] = [
     priceSatang: 2_500,
   },
   { type: 'ribbon', name: { th: 'ฟ้า', en: 'Sky' }, colorHex: ribbons.sky, priceSatang: 2_500 },
+  { type: 'ribbon', name: { th: 'ขาว', en: 'White' }, colorHex: ribbons.white, priceSatang: 2_500 },
+  { type: 'ribbon', name: { th: 'ดำ', en: 'Black' }, colorHex: ribbons.black, priceSatang: 2_500 },
+  { type: 'ribbon', name: { th: 'แดง', en: 'Red' }, colorHex: ribbons.red, priceSatang: 2_500 },
+  { type: 'ribbon', name: { th: 'ชมพู', en: 'Pink' }, colorHex: ribbons.pink, priceSatang: 2_500 },
 ];
 
 /** Options (type + English name) an earlier version of this seed created; see `--reset-catalog`. */

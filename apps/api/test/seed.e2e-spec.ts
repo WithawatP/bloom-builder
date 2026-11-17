@@ -31,10 +31,20 @@ describe('seed (e2e)', () => {
 
   it('seeds the demo catalog and accounts, and re-running creates no duplicates', async () => {
     const first = await runSeed(ctx.app, env);
-    expect(first).toMatchObject({ flowers: 8, options: 6, deliveryZones: 2, users: 2 });
+    expect(first).toMatchObject({
+      flowers: 8,
+      options: SEED_OPTIONS.length,
+      deliveryZones: 2,
+      users: 2,
+    });
     expect(first.inserted).toBeGreaterThan(0);
     const before = await counts();
-    expect(before).toMatchObject({ flowers: 8, options: 6, deliveryZones: 2, users: 2 });
+    expect(before).toMatchObject({
+      flowers: 8,
+      options: SEED_OPTIONS.length,
+      deliveryZones: 2,
+      users: 2,
+    });
     expect(before.stockLots).toBeGreaterThanOrEqual(16);
 
     const second = await runSeed(ctx.app, env);
@@ -56,8 +66,8 @@ describe('seed (e2e)', () => {
     expect(catalog.flowers).toHaveLength(8);
     expect(catalog.flowers.map((f) => f.slug)).toEqual(SEED_FLOWERS.map((f) => f.slug));
     expect(catalog.flowers.filter((f) => f.soldOut).map((f) => f.slug)).toEqual(['lily']);
-    expect(catalog.papers).toHaveLength(3);
-    expect(catalog.ribbons).toHaveLength(3);
+    expect(catalog.papers).toHaveLength(SEED_OPTIONS.filter((o) => o.type === 'paper').length);
+    expect(catalog.ribbons).toHaveLength(SEED_OPTIONS.filter((o) => o.type === 'ribbon').length);
     expect(catalog.deliveryZones.map((z) => z.province)).toEqual(['bangkok', 'pathum_thani']);
 
     const now = new Date();

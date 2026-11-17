@@ -100,6 +100,15 @@ export const seedPalette = {
     cream: '#f1e8d8',
     sage: '#a9b5a2',
     mist: '#cfcfcb',
+    /** Soft white, never pure white (the folds and AO must still read). */
+    white: '#f7f3ec',
+    /** Warm brown charcoal, light enough that the folds and AO still show. */
+    black: '#4a403a',
+    /** Muted rose red, deeper than the red rose so red heads stand out. */
+    red: '#a9534f',
+    /** Cool pink, clearly apart from the peachy blush. */
+    pink: '#e2a5b7',
+    sky: '#bccfe4',
   },
   ribbons: {
     olive: '#8b8f3c',
@@ -107,5 +116,9 @@ export const seedPalette = {
     sky: '#8eaedb',
     cream: '#efe4cf',
     cocoa: '#7d6455',
+    white: '#f6f2ea',
+    black: '#3f3631',
+    red: '#a3484a',
+    pink: '#dc98ad',
   },
 } as const;
