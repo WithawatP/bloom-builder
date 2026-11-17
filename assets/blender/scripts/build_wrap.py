@@ -87,6 +87,9 @@ OPTS = {
         "crease": 0.1,  # ridge × local radius, depth varies 0.4–1
         "noise": 0.05,  # low-frequency bulges × local radius
         "jitter": 0.03,  # per-vertex × local radius: many small planes
+        "bulge_max": 0.005,  # inside of the paper at most this far off the wall; the rest are grooves
+        "groove_clear": 0.012,  # the inside of the paper stays this far off every head
+        "outer_crumple": 0.3,  # the overlapping outer turn's crumple, × noise (it adds to the spiral)
         "row_jitter": 0.35,  # rows wander up/down by this share of their gap
         "edge_calm": 0.85,  # crumple eases off this much at the front edge (a straight V)
         "above_rows": (0.1, 0.25, 0.42, 0.6, 0.8, 1.0),
@@ -159,6 +162,7 @@ OPTS["small"] = {
     "rng_pad_rows": 5,
     "neck_puff": 0.3,  # the cone barely widens above this low neck: puff it out over the band
     "fit": 0.03,
+    "groove_clear": 0.015,  # fewer columns: wider facets cut deeper between vertices
     "tail_ridges": 2,
     "stems": 2,
     "tail_gap": (0.24, 0.34),  # the same 5–8 mm off the paper round this slimmer neck
@@ -516,22 +520,40 @@ def build_sheet(layout, size, o, coll, mats):
                 # The squeeze pushes the paper out right above the band too (neck_puff).
                 local = wall(y, a) + o.get("neck_puff", 0.0) * n_r * math.exp(-(y - y_hi) / (0.12 * n_y))
             r = local + thick + clear + spiral * i / C
-            d, dec = from_band(y)
-            far = math.exp(-d / dec)  # the broad folds relax into planes away from the band
-            near = math.exp(-d / (0.35 * dec))  # the tight wrinkles only right at it
+            up, dec = from_band(y)
+            far = math.exp(-up / dec)  # the broad folds relax into planes away from the band
+            near = math.exp(-up / (0.35 * dec))  # the tight wrinkles only right at it
+            # Relief off the smooth wall (folds + crumple); placed in the pass below.
+            d = 0.0
             # Under the band the paper is pressed smooth (the folds start at its edges), so the
             # ribbon lies on it all the way round and never sinks into a fold.
             if kind != "collar":
-                r += af * (broad_tab[c] * far + 0.5 * fine_tab[c] * near)
+                d += af * (broad_tab[c] * far + 0.5 * fine_tab[c] * near)
             if kind == "s":
                 fade = min(1.0, s / 0.15) * (1 - 0.5 * max(0.0, (s - 0.85) / 0.15))
                 cw = free * calm(a, s)
                 # Centre the crumple on the wall (not at the front: the front head leans out).
-                r -= o["fit"] * local * fade * (1 - max(0.0, math.cos(a)) ** 2)
-                r += o["crease"] * local * crease_tab[c] * fade * cw
-                r += o["noise"] * local * bumps(a, s) * cw
-                r += o["jitter"] * local * jit[c][j] * cw
-            inner[i][j] = (a, y, r)
+                d -= o["fit"] * local * fade * (1 - max(0.0, math.cos(a)) ** 2)
+                d += o["crease"] * local * crease_tab[c] * fade * cw
+                d += o["noise"] * local * bumps(a, s) * cw
+                d += o["jitter"] * local * jit[c][j] * cw
+            inner[i][j] = (a, y, r, d, r - thick - local)  # last: the inside's offset, no relief
+
+    # The inside of the paper stands at most `bulge_max` off the layout wall (its gap, the roll's
+    # spiral and the relief together): each row drops by its highest point less bulge_max, so the
+    # rest of the folds and crumple become grooves into the wall. The inside
+    # of the paper keeps `groove_clear` off every head: a groove stops short of it, and where a head
+    # leans past the wall (the front row) the paper stands out round it instead (a radial step of
+    # δ moves a point at most δ closer to a head, so the clearance holds).
+    heads = [(c, rad) for _, c, rad in head_spheres(layout, size)]
+    for j, (kind, _) in enumerate(rows):
+        top = max(q[3] + q[4] for q in (inner[i][j] for i in range(C + 1)))
+        drop = max(0.0, top - o["bulge_max"]) if kind == "s" else 0.0  # the band sets the collar
+        for i in range(C + 1):
+            a, y, r, d, _ = inner[i][j]
+            face = polar(a, r - thick, y)  # the inside of the paper, before the relief
+            room = min((face - c).length - rad for c, rad in heads) - o["groove_clear"]
+            inner[i][j] = (a, y, r + max(d - drop, -room))
 
     def inner_at(a, j):
         """(y, r) of the inner turn's surface at angle a (unwrapped into the inner turn), row j."""
@@ -552,7 +574,7 @@ def build_sheet(layout, size, o, coll, mats):
             y, r = inner_at(a - TAU, j)
             r += spiral  # just off the inner turn: no z-fighting, no step at the edge
             if kind == "s":  # the outer turn's own gentle crumple (a smooth function: no jaggies)
-                r += o["noise"] * wall(y, a) * bumps(a, s) * calm(a, s)
+                r += o["outer_crumple"] * o["noise"] * wall(y, a) * bumps(a, s) * calm(a, s)
             col.append((a, y, r))
         outer.append(col)
 

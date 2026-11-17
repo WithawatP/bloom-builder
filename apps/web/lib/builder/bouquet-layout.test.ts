@@ -179,7 +179,7 @@ describe('bouquet layout', () => {
     }
   });
 
-  it('heads that share a bouquet overlap by at most 20% of their radius', () => {
+  it('heads that share a bouquet overlap by at most 40% of their radius', () => {
     // Pairs that can be in the bouquet together: any two large slots; small positions that share
     // a layout.
     const pairs: [Spot, Spot][] = [];
@@ -201,7 +201,7 @@ describe('bouquet layout', () => {
       const p = headCentre(a);
       const q = headCentre(b);
       const gap = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
-      expect(gap, `${name(a)} – ${name(b)}`).toBeGreaterThanOrEqual(1.8 * HEAD_RADIUS);
+      expect(gap, `${name(a)} – ${name(b)}`).toBeGreaterThanOrEqual(1.6 * HEAD_RADIUS);
     }
   });
 

@@ -76,20 +76,20 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
     neckY: 0.1,
     neckRadius: 0.028,
     mouthY: 0.24,
-    mouthRadiusX: 0.13,
+    mouthRadiusX: 0.116,
     mouthRadiusZ: 0.105,
-    // Upright at the sides (the paper just clears the outer heads), still deep front-to-back.
-    flareAbove: { x: 0.05, z: 0.4 },
+    // Upright at the sides (the paper just clears the outer heads), a little deeper front-to-back.
+    flareAbove: { x: 0.03, z: 0.3 },
     edge: {
       front: { angle: 0.1, y: 0.2 },
       sides: { left: 0.285, right: 0.26 },
       back: [
-        { angle: 1.95, y: 0.447 }, // right point, lower
-        { angle: 2.85, y: 0.4 }, // the valley between
-        { angle: -2.75, y: 0.466 }, // left point, higher
+        { angle: 1.95, y: 0.435 }, // right point, lower
+        { angle: 2.85, y: 0.395 }, // the valley between
+        { angle: -2.75, y: 0.45 }, // left point, higher
       ],
     },
-    backdropY: 0.44,
+    backdropY: 0.425,
   },
   // Small (1–3 stems): one sheet rolled into a narrow cone, steeply slanted mouth (the end of the
   // sheet folds up at the back into one point), bow about a third of the way up to the front of
@@ -118,11 +118,11 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
  * at the paper edge, so every head shows above the paper by at most HEAD_HEIGHT.
  */
 export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
-  0: { x: -0.057, y: 0.258, z: -0.032 },
+  0: { x: -0.047, y: 0.258, z: -0.03 },
   1: { x: 0, y: 0.283, z: -0.05 },
-  2: { x: 0.057, y: 0.258, z: -0.032 },
-  3: { x: -0.044, y: 0.232, z: 0.025 },
-  4: { x: 0.044, y: 0.232, z: 0.025 },
+  2: { x: 0.047, y: 0.258, z: -0.03 },
+  3: { x: -0.036, y: 0.232, z: 0.025 },
+  4: { x: 0.036, y: 0.232, z: 0.025 },
   5: { x: 0, y: 0.207, z: 0.055 },
 };
 
