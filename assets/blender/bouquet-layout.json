@@ -10,7 +10,9 @@
     "stemLength": 0.11,
     "headHeight": 0.1,
     "headRadius": 0.042,
-    "leafZone": 0.03
+    "leafZone": 0.03,
+    "modelLeafBase": [0.4, 0.5],
+    "stemRadius": 0.006
   },
   "large": {
     "heads": {

@@ -16,6 +16,11 @@ export const HEAD_RADIUS = 0.042;
 export const HEAD_HEIGHT = 0.1;
 /** A flower's leaves stay within this distance under its head (lower ones would pierce the paper). */
 export const LEAF_ZONE = 0.03;
+/**
+ * Where the leaves of a Blender flower model grow from, as shares of STEM_LENGTH (about the middle
+ * of the stem, tulip-1/3). The procedural placeholders keep theirs within LEAF_ZONE.
+ */
+export const MODEL_LEAF_BASE = [0.4, 0.5] as const;
 /** Every stem ends at least this far (along the stem) above the neck of the cone. */
 const STEM_MARGIN = 0.01;
 
@@ -372,6 +377,8 @@ export function layoutReference() {
       headHeight: HEAD_HEIGHT,
       headRadius: HEAD_RADIUS,
       leafZone: LEAF_ZONE,
+      modelLeafBase: [...MODEL_LEAF_BASE],
+      stemRadius: STEM_RADIUS,
     },
     large: sizeReference('large'),
     small: sizeReference('small'),
