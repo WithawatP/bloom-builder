@@ -57,6 +57,28 @@ export const ErrorCode = {
    * ValidationIssue[] naming the fields (`stems.0.flowerId`, `paperId`, `ribbonId`).
    */
   PRESET_UNKNOWN_ITEM: 'PRESET_UNKNOWN_ITEM',
+
+  // Checkout & orders (M4)
+  /**
+   * A flower, paper or ribbon of the bouquet does not exist or is not sold (400). `details` is a
+   * ValidationIssue[] naming the fields (`stems.0.flowerId`, `paperId`, `ribbonId`).
+   */
+  CHECKOUT_UNKNOWN_ITEM: 'CHECKOUT_UNKNOWN_ITEM',
+  /** `addressId` is not one of the user's addresses, or its province has no active zone (400). */
+  CHECKOUT_ADDRESS_INVALID: 'CHECKOUT_ADDRESS_INVALID',
+  /** The delivery date is outside tomorrow … +DELIVERY_MAX_DAYS_AHEAD days (400). */
+  CHECKOUT_DELIVERY_DATE_INVALID: 'CHECKOUT_DELIVERY_DATE_INVALID',
+  /**
+   * Not enough fresh stems for the delivery date (409). `details` is a StockShortage[]: which
+   * flowers, how many the bouquet needs and how many are left. Nothing was reserved.
+   */
+  CHECKOUT_OUT_OF_STOCK: 'CHECKOUT_OUT_OF_STOCK',
+  /** The snapshot is not a PNG data URL of at most SNAPSHOT_SIZE_PX² / SNAPSHOT_MAX_BYTES (400). */
+  SNAPSHOT_INVALID: 'SNAPSHOT_INVALID',
+  /** The payment provider (Stripe) failed; nothing was reserved (502). */
+  PAYMENT_PROVIDER_ERROR: 'PAYMENT_PROVIDER_ERROR',
+  /** Stripe webhook without a valid signature (400). */
+  WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

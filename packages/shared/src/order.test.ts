@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { CARD_MESSAGE_MAX, DELIVERY_MAX_DAYS_AHEAD } from './constants';
+import {
+  checkoutRequestSchema,
+  CUSTOMER_ORDER_STATUSES,
+  deliveryDates,
+  deliveryDateWindow,
+  formatOrderNo,
+  isCustomerVisibleStatus,
+  isDeliveryDateAllowed,
+  ORDER_NO_PATTERN,
+  SNAPSHOT_MAX_DATA_URL_LENGTH,
+  snapshotImageSchema,
+} from './order';
+
+// 21 Nov 2026 23:30 in Bangkok is still the 21st there (16:30 UTC).
+const lateEvening = new Date('2026-11-21T16:30:00Z');
+// 22 Nov 2026 00:10 in Bangkok (17:10 UTC on the 21st).
+const justAfterMidnight = new Date('2026-11-21T17:10:00Z');
+
+describe('delivery window', () => {
+  it('runs from tomorrow to 14 days ahead, in Asia/Bangkok', () => {
+    expect(deliveryDateWindow(lateEvening)).toEqual({ min: '2026-11-22', max: '2026-12-05' });
+    expect(deliveryDateWindow(justAfterMidnight)).toEqual({ min: '2026-11-23', max: '2026-12-06' });
+  });
+
+  it('allows only dates inside the window', () => {
+    expect(isDeliveryDateAllowed('2026-11-21', lateEvening)).toBe(false); // today
+    expect(isDeliveryDateAllowed('2026-11-22', lateEvening)).toBe(true);
+    expect(isDeliveryDateAllowed('2026-12-05', lateEvening)).toBe(true);
+    expect(isDeliveryDateAllowed('2026-12-06', lateEvening)).toBe(false);
+    expect(isDeliveryDateAllowed('2026-02-30', lateEvening)).toBe(false);
+    expect(isDeliveryDateAllowed('nope', lateEvening)).toBe(false);
+  });
+
+  it('lists every deliverable date', () => {
+    const dates = deliveryDates(lateEvening);
+    expect(dates).toHaveLength(DELIVERY_MAX_DAYS_AHEAD);
+    expect(dates[0]).toBe('2026-11-22');
+    expect(dates.at(-1)).toBe('2026-12-05');
+  });
+});
+
+describe('order number', () => {
+  it('is BB-YYYYMMDD-nnnn', () => {
+    expect(formatOrderNo('2026-11-21', 7)).toBe('BB-20261121-0007');
+    expect(formatOrderNo('2026-01-02', 9999)).toBe('BB-20260102-9999');
+    expect(ORDER_NO_PATTERN.test(formatOrderNo('2026-11-21', 42))).toBe(true);
+  });
+
+  it('rejects sequences outside 1–9999', () => {
+    expect(() => formatOrderNo('2026-11-21', 0)).toThrow(RangeError);
+    expect(() => formatOrderNo('2026-11-21', 10_000)).toThrow(RangeError);
+  });
+});
+
+describe('customer-visible statuses', () => {
+  it('hide pending_payment and expired', () => {
+    expect(isCustomerVisibleStatus('pending_payment')).toBe(false);
+    expect(isCustomerVisibleStatus('expired')).toBe(false);
+    for (const s of CUSTOMER_ORDER_STATUSES) expect(isCustomerVisibleStatus(s)).toBe(true);
+  });
+});
+
+describe('checkout request', () => {
+  const id = (n: number) => n.toString(16).padStart(24, '0');
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const body = {
+    stems: [
+      { flowerId: id(1), slot: 3 },
+      { flowerId: id(1), slot: 0 },
+    ],
+    paperId: id(2),
+    ribbonId: id(3),
+    addressId: id(4),
+    deliveryDate: '2026-11-25',
+    deliverySlot: '09-12',
+    snapshotImage: png,
+  };
+
+  it('drops a price sent by the client', () => {
+    const parsed = checkoutRequestSchema.parse({ ...body, totalSatang: 1, pricing: { x: 1 } });
+    expect(parsed).not.toHaveProperty('totalSatang');
+    expect(parsed).not.toHaveProperty('pricing');
+  });
+
+  it('checks slot, card message length and snapshot format', () => {
+    expect(checkoutRequestSchema.safeParse(body).success).toBe(true);
+    expect(checkoutRequestSchema.safeParse({ ...body, deliverySlot: '18-21' }).success).toBe(false);
+    expect(
+      checkoutRequestSchema.safeParse({ ...body, cardMessage: 'ก'.repeat(CARD_MESSAGE_MAX) })
+        .success,
+    ).toBe(true);
+    expect(
+      checkoutRequestSchema.safeParse({ ...body, cardMessage: 'ก'.repeat(CARD_MESSAGE_MAX + 1) })
+        .success,
+    ).toBe(false);
+    expect(checkoutRequestSchema.parse({ ...body, cardMessage: '  hi  ' }).cardMessage).toBe('hi');
+  });
+
+  it('accepts only PNG data URLs within the size limit', () => {
+    expect(snapshotImageSchema.safeParse(png).success).toBe(true);
+    expect(snapshotImageSchema.safeParse('data:image/jpeg;base64,AAAA').success).toBe(false);
+    expect(snapshotImageSchema.safeParse('https://example.com/a.png').success).toBe(false);
+    const huge = 'data:image/png;base64,' + 'A'.repeat(SNAPSHOT_MAX_DATA_URL_LENGTH);
+    expect(snapshotImageSchema.safeParse(huge).success).toBe(false);
+  });
+});

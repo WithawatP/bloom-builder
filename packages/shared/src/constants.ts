@@ -9,6 +9,17 @@ export const DELIVERY_PROVINCES = ['bangkok', 'pathum_thani'] as const;
 export const DELIVERY_SLOTS = ['09-12', '12-15', '15-18'] as const;
 export const CARD_MESSAGE_MAX = 150;
 
+/** Delivery dates run from tomorrow (Asia/Bangkok) to at most 14 days ahead (M4). */
+export const DELIVERY_MIN_DAYS_AHEAD = 1;
+export const DELIVERY_MAX_DAYS_AHEAD = 14;
+
+/** `BB-YYYYMMDD-nnnn` — a per-day atomic counter, the date of the order in Asia/Bangkok. */
+export const ORDER_NO_PREFIX = 'BB';
+
+/** Bouquet snapshot: PNG, at most 800×800 px and 1.5 MB (decoded). */
+export const SNAPSHOT_SIZE_PX = 800;
+export const SNAPSHOT_MAX_BYTES = 1_500_000;
+
 export type DeliveryProvince = (typeof DELIVERY_PROVINCES)[number];
 export type DeliverySlot = (typeof DELIVERY_SLOTS)[number];
 

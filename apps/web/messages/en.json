@@ -330,6 +330,13 @@
     "UNKNOWN": "An unknown error occurred",
     "PRESET_LIMIT": "You already have {max} saved bouquets. Delete or overwrite one to save this one",
     "PRESET_SLOT_TAKEN": "Two flowers are in the same spot",
-    "PRESET_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available"
+    "PRESET_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available",
+    "CHECKOUT_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available",
+    "CHECKOUT_ADDRESS_INVALID": "Please choose one of your delivery addresses",
+    "CHECKOUT_DELIVERY_DATE_INVALID": "Please choose a delivery date between tomorrow and {max} days ahead",
+    "CHECKOUT_OUT_OF_STOCK": "Some flowers don't have enough stems left for this delivery date",
+    "SNAPSHOT_INVALID": "We couldn't attach the bouquet picture. Please go back and try again",
+    "PAYMENT_PROVIDER_ERROR": "The payment service isn't responding. Nothing was charged — please try again",
+    "WEBHOOK_SIGNATURE_INVALID": "Invalid payment notification"
   }
 }
