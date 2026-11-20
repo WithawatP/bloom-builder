@@ -5,11 +5,17 @@ export const routes = {
   register: '/register',
   builder: '/builder',
   orders: '/orders',
+  checkout: '/checkout',
   account: '/account',
   profile: '/account/profile',
   addresses: '/account/addresses',
   presets: '/account/presets',
 } as const;
+
+/** /orders/:id — order detail, and the payment / result screen right after checkout. */
+export function orderPath(id: string): string {
+  return `${routes.orders}/${id}`;
+}
 
 /** True when `pathname` is `href` or a page under it. */
 export function isActivePath(pathname: string, href: string): boolean {

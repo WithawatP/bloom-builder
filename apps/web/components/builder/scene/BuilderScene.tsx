@@ -31,6 +31,7 @@ import {
   type ToneMappingName,
   toneMappingOf,
 } from './SceneDebug';
+import { SnapshotCapture } from './SnapshotCapture';
 import { useBob } from './use-bob';
 import { BouquetWrap } from './wrap/BouquetWrap';
 
@@ -239,6 +240,7 @@ export default function BuilderScene({
       />
       <CameraRig mode={mode} reducedMotion={reducedMotion} />
       <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} hidden={lightTest} />
+      <SnapshotCapture />
       {lightTest && <LightTestSpheres />}
       {DEBUG_ENABLED && <SceneDebug />}
     </Canvas>

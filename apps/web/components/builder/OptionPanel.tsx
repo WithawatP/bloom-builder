@@ -31,6 +31,8 @@ export interface OptionPanelProps {
   onSelectRibbon: (option: CatalogOption) => void;
   /** Load a saved bouquet (asks first when the bouquet is not empty). */
   onOpenPreset: (preset: Preset) => void;
+  /** Load a saved bouquet and go straight to checkout. */
+  onOrderPreset: (preset: Preset) => void;
 }
 
 /**
@@ -48,6 +50,7 @@ export function OptionPanel({
   onSelectPaper,
   onSelectRibbon,
   onOpenPreset,
+  onOrderPreset,
 }: OptionPanelProps) {
   const t = useTranslations('Builder');
   const tPresets = useTranslations('Presets');
@@ -107,6 +110,7 @@ export function OptionPanel({
             catalog={catalog}
             onOpen={onOpenPreset}
             openLabel={tPresets('open')}
+            onOrder={onOrderPreset}
             variant="builder"
           />
           {/* Phones reach the account page from the account button; the sheet stays short. */}

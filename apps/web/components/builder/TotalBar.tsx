@@ -10,6 +10,8 @@ export interface TotalBarProps {
   /** Preview total in satang (null while the bouquet is empty). */
   totalSatang: number | null;
   onOrder: () => void;
+  /** Taking the snapshot / leaving for checkout. */
+  busy?: boolean;
   className?: string;
 }
 
@@ -20,7 +22,13 @@ export interface TotalBarProps {
  * Unavailable (empty bouquet): the capsule and button stay solid, only their icons and text turn
  * `muted`; the button is `aria-disabled` (still focusable, so the reason below is reachable).
  */
-export function TotalBar({ stemCount, totalSatang, onOrder, className }: TotalBarProps) {
+export function TotalBar({
+  stemCount,
+  totalSatang,
+  onOrder,
+  busy = false,
+  className,
+}: TotalBarProps) {
   const t = useTranslations('Builder');
   const total = formatBaht(totalSatang ?? 0);
   const canOrder = stemCount > 0 && totalSatang !== null;
@@ -62,9 +70,10 @@ export function TotalBar({ stemCount, totalSatang, onOrder, className }: TotalBa
         <button
           type="button"
           onClick={() => {
-            if (canOrder) onOrder();
+            if (canOrder && !busy) onOrder();
           }}
           aria-disabled={!canOrder}
+          aria-busy={busy || undefined}
           aria-label={t('orderLabel', { total: total.slice(1) })}
           aria-describedby={reasonId}
           className={cn(

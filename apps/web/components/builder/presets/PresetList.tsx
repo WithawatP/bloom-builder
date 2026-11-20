@@ -28,6 +28,7 @@ import { useErrorText } from '@/lib/errors';
 import { formatBaht } from '@/lib/money';
 import { useDeletePreset, usePresets, useUpdatePreset } from '@/lib/queries/presets';
 import { useBuilderStore } from '@/stores/builder-store';
+import { CartIcon } from '../icons';
 import { PresetNameModal } from './PresetNameModal';
 
 /** Where each slot's head sits in the card's small 2-3-1 picture (viewBox 0 0 64 56). */
@@ -78,6 +79,11 @@ export interface PresetListProps {
   /** What "Open" does: load into the builder, or go to the builder with the preset. */
   onOpen: (preset: Preset) => void;
   openLabel: string;
+  /**
+   * "Order this bouquet" (M4): load it into the builder and go straight to checkout. Disabled
+   * when no stem of the preset can be added today.
+   */
+  onOrder?: (preset: Preset) => void;
   /** builder: compact cards, a sideways row in the mobile layout; account: a full list. */
   variant: 'builder' | 'account';
 }
@@ -86,7 +92,7 @@ export interface PresetListProps {
  * The customer's presets (SPEC §6): name, stems, today's price and state per card, Open, and a
  * menu to rename, overwrite with the bouquet in progress, or delete (each confirmed).
  */
-export function PresetList({ catalog, onOpen, openLabel, variant }: PresetListProps) {
+export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: PresetListProps) {
   const t = useTranslations('Presets');
   const tCommon = useTranslations('Common');
   const locale = useLocale() as Locale;
@@ -212,16 +218,31 @@ export function PresetList({ catalog, onOpen, openLabel, variant }: PresetListPr
                       .join(', '),
                   });
           const compact = variant === 'builder';
-          const openButton = (
-            <Button
-              variant="secondary"
-              size="sm"
-              className={compact ? 'shrink-0' : 'mt-auto'}
-              disabled={!catalog && compact}
-              onClick={() => onOpen(preset)}
-            >
-              {openLabel}
-            </Button>
+          const actions = (
+            <div className={cn('flex gap-2', !compact && 'mt-auto')}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="flex-1"
+                disabled={!catalog && compact}
+                onClick={() => onOpen(preset)}
+              >
+                {openLabel}
+              </Button>
+              {onOrder && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="flex-1"
+                  icon={<CartIcon className="size-4" />}
+                  disabled={(!catalog && compact) || availability.priceSatang === null}
+                  aria-label={t('orderThisLabel', { name: preset.name })}
+                  onClick={() => onOrder(preset)}
+                >
+                  {t('orderThis')}
+                </Button>
+              )}
+            </div>
           );
           return (
             <li
@@ -249,9 +270,7 @@ export function PresetList({ catalog, onOpen, openLabel, variant }: PresetListPr
                       <span className="truncate">{statusText}</span>
                     </Chip>
                   </div>
-                  <div
-                    className={cn('flex shrink-0 flex-col items-end gap-1', !compact && 'contents')}
-                  >
+                  <div className="flex shrink-0 flex-col items-end gap-1">
                     <Menu
                       label={t('more', { name: preset.name })}
                       className="-mt-1 -mr-1"
@@ -280,10 +299,9 @@ export function PresetList({ catalog, onOpen, openLabel, variant }: PresetListPr
                         },
                       ]}
                     />
-                    {compact && openButton}
                   </div>
                 </div>
-                {!compact && openButton}
+                {actions}
               </article>
             </li>
           );

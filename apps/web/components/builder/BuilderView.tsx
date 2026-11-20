@@ -5,6 +5,7 @@ import {
   type CatalogResponse,
   type Locale,
   MAX_STEMS_PER_BOUQUET,
+  type Preset,
 } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import { BuilderHeader } from './BuilderHeader';
 import { CategoryRail } from './CategoryRail';
 import { OptionPanel } from './OptionPanel';
 import { usePresetLoader } from './presets/usePresetLoader';
+import { useStartOrder } from './useStartOrder';
 import { SceneSkeleton, SceneSlot } from './SceneSlot';
 import { ArrangeAnnouncer, SlotPicker } from './SlotPicker';
 import { StemCounter } from './StemCounter';
@@ -102,22 +104,34 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const shake = useBuilderUiStore((s) => s.shake);
   const layout = useLayoutMode();
   const loader = usePresetLoader(catalog);
+  const order = useStartOrder(catalog);
+  const { request: requestPreset } = loader;
+  const { start: startOrder } = order;
+  /** "Order this bouquet": load the preset (skipped stems are reported as usual), then check out. */
+  const orderPreset = useCallback(
+    (preset: Preset) =>
+      requestPreset(preset, () => void startOrder({ sourcePresetId: preset.id, settleMs: 600 })),
+    [requestPreset, startOrder],
+  );
 
   // /builder?preset=:id (from /account/presets): load it once the presets are here, then drop
-  // the parameter so a reload does not load it again.
+  // the parameter so a reload does not load it again. `&order=1` ("order this bouquet") then goes
+  // on to checkout.
   const presets = usePresets();
   const router = useRouter();
   const pathname = usePathname();
   const handledParam = useRef<string | null>(null);
   useEffect(() => {
-    const presetParam = new URLSearchParams(window.location.search).get('preset');
+    const params = new URLSearchParams(window.location.search);
+    const presetParam = params.get('preset');
     if (!presetParam || handledParam.current === presetParam || !presets.data) return;
     handledParam.current = presetParam;
     const preset = presets.data.find((p) => p.id === presetParam);
-    if (preset) loader.request(preset);
-    else toast(tPresets('notFound'), { tone: 'error' });
     router.replace(pathname);
-  }, [presets.data, loader, toast, router, pathname, tPresets]);
+    if (!preset) toast(tPresets('notFound'), { tone: 'error' });
+    else if (params.get('order') === '1') orderPreset(preset);
+    else requestPreset(preset);
+  }, [presets.data, requestPreset, orderPreset, toast, router, pathname, tPresets]);
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
@@ -259,6 +273,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           onSelectPaper={(option) => setPaper(option.id)}
           onSelectRibbon={(option) => setRibbon(option.id)}
           onOpenPreset={loader.request}
+          onOrderPreset={orderPreset}
         />
         {loader.dialog}
       </div>
@@ -267,7 +282,8 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         <TotalBar
           stemCount={stems.length}
           totalSatang={price?.totalSatang ?? null}
-          onOrder={() => toast(t('orderSoon'))}
+          onOrder={() => void startOrder()}
+          busy={order.starting}
         />
       </div>
     </div>

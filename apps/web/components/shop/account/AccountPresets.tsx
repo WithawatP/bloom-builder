@@ -48,6 +48,9 @@ export function AccountPresets() {
         variant="account"
         openLabel={t('openInBuilder')}
         onOpen={(preset) => router.push({ pathname: routes.builder, query: { preset: preset.id } })}
+        onOrder={(preset) =>
+          router.push({ pathname: routes.builder, query: { preset: preset.id, order: '1' } })
+        }
       />
     </section>
   );
