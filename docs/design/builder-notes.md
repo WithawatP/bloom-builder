@@ -74,8 +74,12 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 
 ## Other differences (product decisions for M3)
 
-- **Preset chip** ("Preset 2 / 5") is not shown — presets are not built yet; the Preset tab shows
-  "coming soon".
+- **Preset chip** ("Preset 2 / 5", M3.4) sits in the builder header next to a Save button (phones:
+  "บันทึก 2/5" on the button, no separate chip). The Presets tab lists the saved bouquets
+  (`components/builder/presets/PresetList.tsx`, also used by /account/presets): a sideways row of
+  compact cards on phones, a column on desktop; each card has a 2-3-1 preview, name, stems,
+  today's price, status chip, Open and a "…" menu (`components/ui/Menu.tsx`, fixed to the viewport
+  so scrolling rows never clip it) for rename / overwrite / delete.
 - **Language switch** is in the builder header from 768px up (not in Figma), so the language can
   still be changed on this page.
 - **Undo and bin on phones**: the mobile frame has only rotate + reset; the prompt asks for undo, and
@@ -178,3 +182,15 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   `docs/review/<branch>/` (gitignored) with the api stubbed and the bouquet set through the
   development-only `window.__bbDebug` (`scene/SceneDebug.tsx`); `--tag`, `--only`, `--query`
   (e.g. `toneMapping=aces`). `pnpm --filter web montage` builds side-by-side sheets.
+
+## Presets (M3.4)
+
+- Data: `lib/queries/presets.ts` (`/me/presets`), each preset with `availability` from the api.
+- Loading: `lib/builder/presets.ts` `presetToBouquet` (unit-tested) → `builder-store.loadBouquet` (one
+  undo step); `presets/usePresetLoader.tsx` confirms first when the bouquet is not empty and toasts
+  what was left out (sold-out / short flowers) or replaced (discontinued paper/ribbon).
+- The bouquet in progress is persisted in sessionStorage (`bb_bouquet`: stems, paper, ribbon) and
+  rehydrated after mount (`rehydrateBouquet`), so login round trips and reloads keep it.
+- e2e: `pnpm --filter web e2e` (Playwright, against the running dev servers; registers a fresh
+  customer per run): sign in → arrange → save → clear → load → delete, desktop and mobile.
+  `SCREENS=1` also writes review screenshots to `docs/review/<branch>/presets/`.
