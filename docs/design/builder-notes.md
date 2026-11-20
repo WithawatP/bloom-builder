@@ -88,7 +88,7 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 
 ## 3D scene (M3, reworked in M3.1 and M3.2)
 
-- `components/builder/scene/`: `BuilderScene` (Canvas, lights, contact shadows, floating bouquet),
+- `components/builder/scene/`: `BuilderScene` (Canvas, lights, the bouquet's shadow, blob shadows, floating bouquet),
   `CameraRig` + `camera-config.ts` (every camera / drift value), `use-bob.ts` (drift),
   `wrap/` (wrap model loader + procedural paper/ribbon fallback for both sizes), `Props` (cloud pedestal,
   ribbon, colour tween), `BouquetStems` (slots, flight, swap by tap/drag, leaves) and `models/`
@@ -127,8 +127,9 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 - **Lights (M6.4, studio; round 2 more contrast)**: a near-white key (`#fff8f2`, 1.12; hemisphere 0.8) from above the front-left, a faint
   neutral fill from the back-right and a strong neutral hemisphere (white sky, light warm-grey
   ground), so contrast is low and shaded faces stay light grey while the facets still step
-  through 3–4 tones; contact shadows 0.36 opacity, blur 4.5, warm grey, drawn without tone
-  mapping. Every value is a token (DESIGN.md §7 → `sceneLighting`, `sceneColors`).
+  through 3–4 tones. Shadows under the bouquet's foot and under the cloud are soft blob textures
+  (warm grey, no tone mapping); drei ContactShadows was dropped — its render target is cleared to
+  the canvas's cream, so it drew as a translucent cream sheet over the cloud. Every value is a token (DESIGN.md §7 → `sceneLighting`, `sceneColors`).
 - **Colour pipeline**: three's colour management is on (hex → linear, sRGB output). Rendering
   uses **Khronos PBR Neutral** tone mapping (exposure 1.1): compared in `pnpm shots --query=toneMapping=…`,
   no tone mapping clipped the lit side channel by channel (warm greys went yellow/orange, white
@@ -167,7 +168,9 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   `Stems` material (stem ends deep in the open bottom, seen only from below) keeps its colour.
   Since M6.4 the paper and bow are faceted (`facet_sheet()` and `ribbon_strip(facet=…)` in
   `build_wrap.py`): the same approved surfaces cut into big uneven triangles.
-- **Fillers**: `/models/filler_<kind>.glb` (eucalyptus, fern, dusty miller; `build_filler.py` →
+- **Fillers**: every sprig's stem runs on down its axis to just under the inner floor (`floorY` in
+  `bouquet-layout.ts`, shared with `build_wrap.py` via the JSON), so no stem end floats; an anchor
+  may be longer (`scale`) to carry its leaves lower. `/models/filler_<kind>.glb` (eucalyptus, fern, dusty miller; `build_filler.py` →
   `fillers.blend`), listed in `AVAILABLE_FILLER_MODELS`, preloaded, sharing geometry and materials
   between sprigs (colours fixed from `sceneColors.filler`); a kind without a file gets a simple
   procedural sprig.
