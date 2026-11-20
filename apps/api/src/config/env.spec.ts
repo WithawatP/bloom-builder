@@ -16,6 +16,70 @@ describe('validateEnv', () => {
       JWT_REFRESH_SECRET: DEV_JWT_REFRESH_SECRET,
       JWT_ACCESS_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
+      PAYMENT_PROVIDER: 'mock',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+      CLOUDINARY_URL: '',
+      API_PUBLIC_URL: 'http://localhost:4000',
+      SNAPSHOT_DIR: expect.stringMatching(/storage[\\/]snapshots$/),
+    });
+  });
+
+  describe('payments and snapshots', () => {
+    const prod = {
+      MONGODB_URI: uri,
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: accessSecret,
+      JWT_REFRESH_SECRET: refreshSecret,
+    };
+    const stripe = {
+      PAYMENT_PROVIDER: 'stripe',
+      STRIPE_SECRET_KEY: 'sk_test_abc123',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+    };
+
+    it('treats the .env.example placeholders as unset', () => {
+      expect(
+        validateEnv({
+          MONGODB_URI: uri,
+          STRIPE_SECRET_KEY: 'sk_test_',
+          STRIPE_WEBHOOK_SECRET: 'whsec_',
+        }),
+      ).toMatchObject({
+        PAYMENT_PROVIDER: 'mock',
+        STRIPE_SECRET_KEY: '',
+        STRIPE_WEBHOOK_SECRET: '',
+      });
+    });
+
+    it('needs both Stripe keys for PAYMENT_PROVIDER=stripe', () => {
+      expect(validateEnv({ MONGODB_URI: uri, ...stripe })).toMatchObject(stripe);
+      expect(() =>
+        validateEnv({ MONGODB_URI: uri, ...stripe, STRIPE_WEBHOOK_SECRET: 'whsec_' }),
+      ).toThrow(/STRIPE_WEBHOOK_SECRET/);
+      expect(() => validateEnv({ MONGODB_URI: uri, ...stripe, STRIPE_SECRET_KEY: '' })).toThrow(
+        /STRIPE_SECRET_KEY/,
+      );
+      expect(() => validateEnv({ MONGODB_URI: uri, PAYMENT_PROVIDER: 'paypal' })).toThrow(
+        /PAYMENT_PROVIDER/,
+      );
+    });
+
+    it('allows neither the mock provider nor local snapshots in production', () => {
+      const cloudinary = { CLOUDINARY_URL: 'cloudinary://123:abc@demo-cloud' };
+      expect(() => validateEnv({ ...prod, ...cloudinary })).toThrow(/PAYMENT_PROVIDER=mock/);
+      expect(() => validateEnv({ ...prod, ...stripe })).toThrow(/CLOUDINARY_URL is required/);
+      expect(validateEnv({ ...prod, ...stripe, ...cloudinary })).toMatchObject(cloudinary);
+    });
+
+    it('checks the CLOUDINARY_URL format and trims API_PUBLIC_URL', () => {
+      expect(() => validateEnv({ MONGODB_URI: uri, CLOUDINARY_URL: 'https://x' })).toThrow(
+        /CLOUDINARY_URL/,
+      );
+      expect(
+        validateEnv({ MONGODB_URI: uri, API_PUBLIC_URL: 'https://api.example.com/' })
+          .API_PUBLIC_URL,
+      ).toBe('https://api.example.com');
     });
   });
 
@@ -52,6 +116,10 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         JWT_ACCESS_SECRET: accessSecret,
         JWT_REFRESH_SECRET: refreshSecret,
+        PAYMENT_PROVIDER: 'stripe',
+        STRIPE_SECRET_KEY: 'sk_test_abc123',
+        STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+        CLOUDINARY_URL: 'cloudinary://123:abc@demo-cloud',
       }).JWT_ACCESS_SECRET,
     ).toBe(accessSecret);
   });

@@ -1,0 +1,80 @@
+import type { Order as OrderDto, OrderSummary } from '@bloom-builder/shared';
+import type { LeanOrder } from './order.schema';
+
+const text = (t: { th: string; en: string }) => ({ th: t.th, en: t.en });
+
+export function toOrderDto(o: LeanOrder): OrderDto {
+  const a = o.delivery.address;
+  return {
+    id: o._id.toHexString(),
+    orderNo: o.orderNo,
+    status: o.status,
+    stems: o.stems.map((s) => ({
+      flowerId: s.flowerId.toHexString(),
+      name: text(s.name),
+      colorHex: s.colorHex,
+      unitPriceSatang: s.unitPriceSatang,
+      slot: s.slot,
+    })),
+    paper: {
+      optionId: o.paper.optionId.toHexString(),
+      name: text(o.paper.name),
+      colorHex: o.paper.colorHex,
+      priceSatang: o.paper.priceSatang,
+    },
+    ribbon: {
+      optionId: o.ribbon.optionId.toHexString(),
+      name: text(o.ribbon.name),
+      colorHex: o.ribbon.colorHex,
+      priceSatang: o.ribbon.priceSatang,
+    },
+    pricing: {
+      stemsSatang: o.pricing.stemsSatang,
+      paperSatang: o.pricing.paperSatang,
+      ribbonSatang: o.pricing.ribbonSatang,
+      arrangementSatang: o.pricing.arrangementSatang,
+      deliverySatang: o.pricing.deliverySatang,
+      totalSatang: o.pricing.totalSatang,
+    },
+    delivery: {
+      address: {
+        label: a.label,
+        recipientName: a.recipientName,
+        recipientPhone: a.recipientPhone,
+        line1: a.line1,
+        subdistrict: a.subdistrict,
+        district: a.district,
+        province: a.province,
+        postcode: a.postcode,
+        note: a.note ?? null,
+      },
+      date: o.delivery.date,
+      slot: o.delivery.slot,
+      cardMessage: o.delivery.cardMessage ?? null,
+    },
+    snapshotImageUrl: o.snapshotImageUrl ?? null,
+    sourcePresetId: o.sourcePresetId ? o.sourcePresetId.toHexString() : null,
+    payment: {
+      provider: o.payment.provider,
+      status: o.payment.status,
+      paidAt: o.payment.paidAt ? o.payment.paidAt.toISOString() : null,
+    },
+    reservationExpiresAt: o.reservationExpiresAt.toISOString(),
+    statusHistory: o.statusHistory.map((h) => ({ status: h.status, at: h.at.toISOString() })),
+    createdAt: o.createdAt.toISOString(),
+  };
+}
+
+export function toOrderSummary(o: LeanOrder): OrderSummary {
+  return {
+    id: o._id.toHexString(),
+    orderNo: o.orderNo,
+    status: o.status,
+    deliveryDate: o.delivery.date,
+    deliverySlot: o.delivery.slot,
+    totalSatang: o.pricing.totalSatang,
+    stemCount: o.stems.length,
+    snapshotImageUrl: o.snapshotImageUrl ?? null,
+    createdAt: o.createdAt.toISOString(),
+  };
+}

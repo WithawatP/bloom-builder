@@ -1,14 +1,20 @@
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import type { Env } from './config/env';
 import { setupSwagger } from './swagger';
 
-/** App-wide wiring shared by main.ts and the e2e tests. */
+/**
+ * App-wide wiring shared by main.ts and the e2e tests. Create the app with `{ rawBody: true }`
+ * (Stripe webhook signatures).
+ */
 export function setupApp(app: INestApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   app.enableCors({ origin: config.get('WEB_ORIGIN', { infer: true }), credentials: true });
+  // Checkout carries an 800×800 PNG snapshot (≤ SNAPSHOT_MAX_BYTES, base64): above the 100 kB default.
+  (app as NestExpressApplication).useBodyParser('json', { limit: '3mb' });
   app.use(cookieParser());
   app.useGlobalFilters(new ApiExceptionFilter());
   if (config.get('NODE_ENV', { infer: true }) !== 'production') setupSwagger(app);

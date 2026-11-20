@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { FlowersModule } from '../flowers/flowers.module';
 import { AdminStockLotsController } from './admin-stock-lots.controller';
 import { SellableStockService } from './sellable-stock.service';
+import { StockAllocator } from './stock-allocator';
 import { StockLot, StockLotSchema } from './stock-lot.schema';
 import { StockLotsService } from './stock-lots.service';
 
@@ -12,7 +13,7 @@ import { StockLotsService } from './stock-lots.service';
     FlowersModule,
   ],
   controllers: [AdminStockLotsController],
-  providers: [StockLotsService, SellableStockService],
-  exports: [SellableStockService, MongooseModule],
+  providers: [StockLotsService, SellableStockService, StockAllocator],
+  exports: [SellableStockService, StockAllocator, MongooseModule],
 })
 export class StockModule {}

@@ -35,3 +35,6 @@ Thumbs.db
 
 # review pack screenshots (pnpm shots)
 docs/review/
+
+# Local bouquet snapshots (api, non-production)
+apps/api/storage/
