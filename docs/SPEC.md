@@ -36,6 +36,7 @@
 - **A5** ~~ตำแหน่งสุ่มในโซนช่อ~~ → **ช่องวางตายตัว 6 ช่อง** (M3.1): ดอกลงช่องว่างตามลำดับเติม จัดใหม่ด้วยการสลับช่อง — รายละเอียดใน §6
 - **A6** เริ่ม MVP ด้วยดอกไม้ **6–8 ชนิด** (จำนวนจริงไม่กระทบ schema)
 - **A7** ค่าส่งตั้งรายจังหวัด admin แก้ได้ (ค่าเริ่มต้น placeholder)
+- **A8** (M4, ล็อกแล้ว — ค่าอยู่ใน `packages/shared/src/constants.ts`) ช่วงเวลาส่ง `DELIVERY_SLOTS` = 09-12 · 12-15 · 15-18 · ส่งได้ตั้งแต่ **พรุ่งนี้** (เวลา Asia/Bangkok) ถึงล่วงหน้าไม่เกิน **14 วัน** (`DELIVERY_MIN/MAX_DAYS_AHEAD`) · จองดอก `RESERVATION_TTL_MINUTES` = **15 นาที** · ข้อความการ์ด `CARD_MESSAGE_MAX` = **150 ตัวอักษร** (นับแบบ `.length`) · เลข order `BB-YYYYMMDD-nnnn` (วันที่สร้างตามเวลาไทย, counter รายวันแบบ atomic ใน collection `counters`) · snapshot PNG ≤ 800×800 และ ≤ 1.5 MB
 
 ### ยังเปิดอยู่
 - [ ] รายชื่อดอกไม้ชนิดแรก + สีหลักของแต่ละดอก
@@ -144,22 +145,26 @@ export const CARD_MESSAGE_MAX = 150;
   _id, orderNo (เช่น BB-20261114-0007), userId,
   status: 'pending_payment'|'paid'|'preparing'|'out_for_delivery'|'delivered'|'cancelled'|'expired',
   // ---- snapshot (ไม่อ้างอิงข้อมูลที่แก้ได้) ----
-  stems: [{ flowerId, name: {th,en}, unitPriceSatang, slot }], // slot รูปแบบเดียวกับ presets
+  stems: [{ flowerId, name: {th,en}, colorHex, unitPriceSatang, slot }], // slot รูปแบบเดียวกับ presets
   lotAllocations: [{ lotId, flowerId, qty }],
   paper:  { optionId, name: {th,en}, colorHex, priceSatang },
   ribbon: { optionId, name: {th,en}, colorHex, priceSatang },
   pricing: { stemsSatang, paperSatang, ribbonSatang, arrangementSatang, deliverySatang, totalSatang },
   delivery: { address: {...snapshot}, date, slot, cardMessage? },
-  snapshotImageUrl,
-  sourcePresetId?,
-  payment: { provider: 'stripe'|'mock', paymentIntentId, status, paidAt? },
+  snapshotImageUrl, snapshotKey,           // key ของ storage (pending → orders เมื่อจ่าย, ลบเมื่อ expired)
+  sourcePresetId?,                          // สั่งตรงจาก Preset (เก็บไว้เป็นข้อมูล)
+  payment: { provider: 'stripe'|'mock', paymentIntentId, status: 'pending'|'succeeded'|'failed'|'canceled', paidAt? },
   reservationExpiresAt,
-  statusHistory: [{ status, at, by }],
+  statusHistory: [{ status, at, by }],      // by: customer | payment | system | admin:<id>
   createdAt, updatedAt
 }
+// index: { userId: 1, createdAt: -1 }, { status: 1, reservationExpiresAt: 1 }, { 'payment.paymentIntentId': 1 }
 ```
+- `counters` `{ _id: 'orderNo:YYYYMMDD', seq }` — เลข order รายวัน ($inc + upsert นอก transaction; checkout ที่ล้มทำให้เลขข้ามได้)
+- `processedEvents` `{ _id: <event id>, type, processedAt }` — webhook/mock ที่ประมวลผลแล้ว (บันทึกใน transaction เดียวกับการเปลี่ยนสถานะ)
 - order `pending_payment` = สถานะชั่วคราว **ไม่แสดงในประวัติลูกค้า** → จ่ายสำเร็จเปลี่ยนเป็น `paid` จึงถือว่าเป็น snapshot ถาวร
 - หมดเวลา/จ่ายล้มเหลว → `expired` และคืนสต็อก
+- ลูกค้าเห็นใน `/me/orders` เฉพาะ `paid` ขึ้นไป (`CUSTOMER_ORDER_STATUSES`) · `GET /me/orders/:id` เจ้าของดูได้ทุกสถานะ (ใช้ poll ตอนจ่ายเงิน) ของคนอื่น = 404
 
 ### `deliveryZones`
 ```ts
@@ -205,20 +210,26 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 ```
 [web] กด "ชำระเงิน"
-  → POST /checkout { presetId | stems, paperId, ribbonId, addressId, date, slot, cardMessage, snapshotImage }
-[api] validate → transaction ตัดสต็อก → สร้าง order(pending_payment)
-      → stripe.paymentIntents.create({ amount, currency:'thb', payment_method_types:['promptpay'], metadata:{orderId} })
-      → ตอบ { orderId, clientSecret }
+  → POST /checkout { stems, paperId, ribbonId, addressId, deliveryDate, deliverySlot, cardMessage?, snapshotImage, sourcePresetId? }
+[api] validate (ที่อยู่ของตัวเอง + เขตส่งเปิดอยู่, วันส่ง, ดอก/กระดาษ/โบว์เปิดขาย, PNG) → คำนวณราคาใหม่ (shared)
+      → transaction: ตัดสต็อก FIFO + สร้าง order(pending_payment) → บันทึก snapshot (pending)
+      → stripe.paymentIntents.create({ amount, currency:'thb', allowed_payment_method_types:['promptpay'], metadata:{orderId, orderNo} })
+      → ตอบ { orderId, orderNo, provider, clientSecret | mockPaymentId, totalSatang, reservationExpiresAt }
+      (สต็อกไม่พอ → 409 CHECKOUT_OUT_OF_STOCK + รายชื่อดอก/ต้องการ/เหลือ · Stripe ล่ม → order expired ทันที + 502)
 [web] stripe.confirmPromptPayPayment(clientSecret, { payment_method: { billing_details: { email } } })
       → Stripe.js เปิด modal QR (test mode: สแกนแล้วไปหน้าทดสอบ กด Authorize/Fail ได้)
 [api] POST /webhooks/stripe (raw body + verify signature)
       payment_intent.succeeded → order = paid, ยืนยันรูป snapshot
       payment_intent.payment_failed / canceled → expired + คืนสต็อก
-[web] poll GET /orders/:id จนสถานะเปลี่ยน → หน้า "สั่งซื้อสำเร็จ"
+[web] /orders/:id poll GET /me/orders/:id ทุก 2 วิ จนสถานะเปลี่ยน → "สั่งซื้อสำเร็จ" / "หมดเวลา"
 ```
+- field ที่ api ไม่ได้อ่าน (เช่นราคาที่ web คำนวณ) ถูกตัดทิ้ง ไม่ถูกใช้
+- Cron ทุก 1 นาที: `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
+- จ่ายสำเร็จหลัง order หมดเวลาแล้ว (กรณีแข่งกันพอดี) → order ยังเป็น `expired` แต่ `payment.status = succeeded` + log ให้คืนเงินเอง
 - webhook ต้อง **idempotent** (เก็บ event id ที่ประมวลผลแล้ว)
 - dev: `stripe listen --forward-to localhost:4000/webhooks/stripe`
-- PromptPay ต้องใช้บัญชี Stripe ที่ประเทศไทย + สกุล THB → ถ้าสมัครไม่ได้ ใช้ `PAYMENT_PROVIDER=mock` (แสดง QR ปลอม + ปุ่ม "จำลองจ่ายสำเร็จ / ล้มเหลว" ที่เรียก endpoint ภายในแทน webhook)
+- PromptPay ต้องใช้บัญชี Stripe ที่ประเทศไทย + สกุล THB → ถ้าสมัครไม่ได้ ใช้ `PAYMENT_PROVIDER=mock` (แสดง QR ปลอม + ปุ่ม "จำลองจ่ายสำเร็จ / ล้มเหลว" ที่เรียก `POST /payments/mock/:id/succeed|fail` → handler เดียวกับ webhook) · mock ใช้ได้เฉพาะ non-production (api ไม่ยอมบูตถ้า production + mock)
+- Snapshot storage: Cloudinary (REST, `CLOUDINARY_URL`) หรือดิสก์ local (`SNAPSHOT_DIR`, serve ที่ `/snapshots/...` เฉพาะ dev) · production ต้องมี `CLOUDINARY_URL`
 
 ---
 
@@ -316,7 +327,8 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 ### Snapshot
 - ตอนกด checkout: ตั้งกล้องกลับมุมมาตรฐาน → render หนึ่งเฟรม → `canvas.toDataURL('image/png')` ขนาด 800×800 → แนบไปกับ checkout
-- api อัปโหลดขึ้น Cloudinary แบบ temp → เมื่อ `paid` ย้ายเป็นถาวร / เมื่อ `expired` ลบทิ้ง
+- (M4) ถ่ายจากกล้องมาตรฐานแยกต่างหาก (`SnapshotCapture`) จึงไม่ขยับมุมที่ลูกค้าหมุนไว้ · ไม่มี WebGL → ใช้ภาพ 2D แบนแทน (ครีม + กรวย + จุดสีตาม slot) · เก็บไว้ใน sessionStorage (`bb_checkout`) คู่กับช่อ (`bb_bouquet`)
+- api บันทึกแบบ pending (Cloudinary หรือดิสก์ local ตอน dev) → เมื่อ `paid` ย้ายเป็นถาวร / เมื่อ `expired` ลบทิ้ง
 - เก็บ `slot` ของแต่ละก้านไว้ใน order ด้วย → admin กดดูแบบ 3D read-only ได้ภายหลัง (ตำแหน่งจริงคำนวณจาก `bouquet-layout.ts`)
 
 ### Performance
@@ -391,11 +403,11 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | `/` | Landing + ปุ่มเริ่มจัดช่อ |
 | `/login`, `/register` | |
 | `/builder` · `/builder?preset=:id` | ฉาก 3D |
-| `/checkout` | เลือกที่อยู่ วัน ช่วงเวลา ข้อความการ์ด → จ่ายเงิน |
-| `/orders` · `/orders/:id` | ประวัติ + รายละเอียด (รูป snapshot, สถานะ timeline) |
+| `/checkout` | สรุปช่อ + รูป snapshot · เลือกที่อยู่ (ที่อยู่หลักเป็นค่าเริ่มต้น, เพิ่มที่อยู่ได้ในหน้า) · วัน (14 วัน) + ช่วงเวลา · ข้อความการ์ด (นับตัวอักษร) · รายละเอียดราคา → จ่ายเงิน · 409 แจ้งดอกที่ไม่พอ + ปุ่มกลับไปแก้ช่อ |
+| `/orders` · `/orders/:id` | ประวัติ (รูปย่อ เลข order วันส่ง สถานะ ยอด) + รายละเอียด (รูป snapshot, ดอก, ราคา, ที่อยู่, ข้อความการ์ด, timeline) · `/orders/:id` หลัง checkout = หน้าจ่ายเงิน (QR mock / Stripe + นับถอยหลัง) → สำเร็จ (ล้างช่อใน builder) / หมดเวลา (ลองใหม่ได้ ช่อเดิมยังอยู่) |
 | `/account/profile` | แก้ชื่อ เบอร์ ภาษา เปลี่ยนรหัสผ่าน |
 | `/account/addresses` | CRUD ที่อยู่ + ตั้งที่อยู่หลัก |
-| `/account/presets` | รายการ Preset (รูปย่อ สถานะ ราคาวันนี้) → เปิดใน builder / เปลี่ยนชื่อ / บันทึกทับ / ลบ (สั่งซื้อตรงจาก Preset มาใน M4) |
+| `/account/presets` | รายการ Preset (รูปย่อ สถานะ ราคาวันนี้) → เปิดใน builder / **สั่งช่อนี้** (เปิดใน builder แล้วเข้า checkout ทันที, แจ้งดอกที่ข้าม, ส่ง `sourcePresetId`) / เปลี่ยนชื่อ / บันทึกทับ / ลบ |
 
 **แอดมิน** (`/admin/*`, ต้องเป็น role admin)
 | Route | หน้าที่ |
@@ -420,8 +432,10 @@ GET    /me                      PATCH /me            PATCH /me/password
 GET/POST/PATCH/DELETE /me/addresses[/:id]            POST /me/addresses/:id/default
 GET    /catalog                 # ดอกไม้ + สต็อกที่ขายได้ + options + ค่าส่ง (public)
 GET/POST/PATCH/DELETE /me/presets[/:id]              # POST ตอบ 409 PRESET_LIMIT ถ้าครบ 5 · คืน availability ต่อ preset · DELETE 204 · ของคนอื่น = 404
-POST   /checkout                GET /me/orders       GET /me/orders/:id
-POST   /webhooks/stripe
+POST   /checkout                GET /me/orders       GET /me/orders/:id   # list = paid ขึ้นไป · :id = ของตัวเองทุกสถานะ
+POST   /webhooks/stripe         # raw body + signature, idempotent (processedEvents)
+POST   /payments/mock/:id/succeed | /fail               # PAYMENT_PROVIDER=mock + non-production เท่านั้น (เจ้าของ order)
+GET    /snapshots/:folder/:file # รูป snapshot บนดิสก์ local (dev, ไม่มี CLOUDINARY_URL)
 # admin
 GET    /admin/dashboard
 CRUD   /admin/flowers           CRUD /admin/flowers/:id/lots
@@ -446,7 +460,7 @@ CRUD   /admin/delivery-zones
 | M3.2 | แก้จากการทดสอบ M3.1: หัวดอกในปากกระดาษ + ก้านยาวจาก layout, wrap registry (.glb + procedural fallback), `bouquet-layout.json` ให้ Blender, แสงนุ่ม, ตัวนับก้านแบบแคปซูล, layout ตามแนวจอ | ทีม 3D | ✅ เสร็จ |
 | M3.3 | ตัวนับก้านแถวเดียวกับปุ่มเครื่องมือ, ตัด layout แท็บเล็ต (iPad แนวตั้งใช้ layout มือถือ), แสงหลัก + แสงรองให้เห็นมิติ | ทีม 3D | ✅ เสร็จ |
 | M3.4 | Presets: `/me/presets` (CRUD, ครบ 5 = 409, สถานะดอกหมด/เลิกขาย + ราคาวันนี้), บันทึก + chip ใน builder, แท็บ Preset, /account/presets, ช่อค้างใน sessionStorage, Playwright flow | API + Web | ✅ เสร็จ (merge แล้ว) |
-| M4 | Checkout + Stripe + FIFO allocation + orders + snapshot | ทีม API + Web | ⬜ ยังไม่เริ่ม |
+| M4 | Checkout + Stripe/mock + FIFO allocation + orders + snapshot + cron หมดเวลา + สั่งจาก Preset · `pnpm --filter api cleanup:e2e` | ทีม API + Web | ✅ เสร็จ (branch `feat/m4-checkout` รอรีวิว) |
 | M5 | Admin ทั้งหมด + dashboard | ทีม Admin | ⬜ ยังไม่เริ่ม |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
@@ -470,8 +484,9 @@ CRUD   /admin/delivery-zones
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/bloom-builder-dev?retryWrites=true&w=majority
 JWT_ACCESS_SECRET=          JWT_REFRESH_SECRET=
 STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
-PAYMENT_PROVIDER=stripe|mock
-CLOUDINARY_URL=
+PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
+CLOUDINARY_URL=                  # บังคับใน production
+API_PUBLIC_URL=                  # ลิงก์รูป snapshot local (dev)
 WEB_ORIGIN=https://...
 # web
 NEXT_PUBLIC_API_URL=
