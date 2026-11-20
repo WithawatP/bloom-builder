@@ -105,11 +105,15 @@ export const sceneLighting = {
     /** Half the width/height of the shadow camera round the bouquet (scene units). */
     extent: 0.34,
   },
+  /**
+   * The cloud's soft oval shadow on the page (a blob texture, the cloud floating `gap` above):
+   * `shrink` = how much smaller and fainter it gets at the top of the drift.
+   */
+  groundShadow: { width: 0.44, depth: 0.3, opacity: 0.34, gap: 0.025, shrink: 0.06 },
   contactShadowOpacity: 0.36,
   contactShadowBlur: 4.5,
-  /** Width of the shadow under the bouquet (on the cloud) and under the cloud. */
-  contactShadowScale: 0.44,
-  pedestalShadowScale: 0.6,
+  /** Width of the contact shadow where the bouquet stands on the cloud. */
+  contactShadowScale: 0.22,
   soldOutOpacity: 0.45,
   dragLift: 0.03,
 } as const;

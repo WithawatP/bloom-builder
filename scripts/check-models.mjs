@@ -9,7 +9,9 @@
 //   Stems (fixed colour), nothing else;
 // - flower_*: materials Petal (recoloured from flower.colorHex) and Stem, optionally Leaf and
 //   Center (fixed colours), nothing else;
-// - filler_*: materials Leaf and Stem (fixed colours, set from sceneColors.filler), nothing else.
+// - filler_*: materials Leaf and Stem (fixed colours, set from sceneColors.filler), nothing else;
+// - cloud: material Cloud (recoloured from sceneColors.pedestalTop), at most 1,500 triangles and
+//   80 KB.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,11 +22,13 @@ import { MeshoptDecoder } from 'meshoptimizer';
 const dir = fileURLToPath(new URL('../apps/web/public/models/', import.meta.url));
 const MAX_BYTES = 150 * 1000;
 const FILLER_MAX_BYTES = 60 * 1000;
-const TRIANGLES = { wrap_large: 3000, wrap_small: 1800, flower: 2000, filler: 600 };
+const CLOUD_MAX_BYTES = 80 * 1000;
+const TRIANGLES = { wrap_large: 3000, wrap_small: 1800, flower: 2000, filler: 600, cloud: 1500 };
 const MATERIALS = {
   wrap_: { required: ['Paper', 'PaperInner', 'Ribbon'], optional: ['Stems'] },
   flower_: { required: ['Petal', 'Stem'], optional: ['Leaf', 'Center'] },
   filler_: { required: ['Leaf', 'Stem'], optional: [] },
+  cloud: { required: ['Cloud'], optional: [] },
 };
 const TRIANGLE_MODE = 4;
 
@@ -48,7 +52,11 @@ for (const name of files) {
   if (!root.listExtensionsUsed().some((e) => e.extensionName === 'EXT_meshopt_compression')) {
     problems.push('not Meshopt-compressed (run pnpm models:compress)');
   }
-  const maxBytes = key.startsWith('filler_') ? FILLER_MAX_BYTES : MAX_BYTES;
+  const maxBytes = key.startsWith('filler_')
+    ? FILLER_MAX_BYTES
+    : key === 'cloud'
+      ? CLOUD_MAX_BYTES
+      : MAX_BYTES;
   if (bytes > maxBytes) {
     problems.push(`${(bytes / 1000).toFixed(1)} KB > ${maxBytes / 1000} KB`);
   }
@@ -72,7 +80,8 @@ for (const name of files) {
       : key.startsWith('filler_')
         ? TRIANGLES.filler
         : undefined);
-  if (budget === undefined) problems.push('unknown model name (wrap_large, wrap_small, flower_*)');
+  if (budget === undefined)
+    problems.push('unknown model name (wrap_large, wrap_small, flower_*, filler_*, cloud)');
   else if (triangles > budget) problems.push(`${triangles} triangles > ${budget}`);
 
   const materials = root.listMaterials().map((m) => m.getName());

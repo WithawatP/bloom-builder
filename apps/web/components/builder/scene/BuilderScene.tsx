@@ -28,9 +28,9 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BouquetStems } from './BouquetStems';
-import { CAMERA_FOV, type CameraMode, cameraModeFor, FLOAT_HEIGHT } from './camera-config';
+import { CAMERA_FOV, type CameraMode, cameraModeFor } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
-import { CloudPedestal, PEDESTAL_TOP_Y } from './Props';
+import { Cloud, CLOUD_TOP_Y, GroundShadow } from './CloudModel';
 import {
   DEBUG_ENABLED,
   debugToneMapping,
@@ -49,7 +49,7 @@ import { BouquetWrap } from './wrap/BouquetWrap';
  */
 const LIGHT_UNIT_SCALE = 2.4;
 /** Height of the bottom of the bouquet: floating a little above the cloud. */
-const BOUQUET_Y = PEDESTAL_TOP_Y + FLOAT_HEIGHT;
+const BOUQUET_Y = CLOUD_TOP_Y;
 
 /**
  * drei ContactShadows drawn as authored: the shadow is a 2D overlay, so it skips tone mapping
@@ -135,8 +135,10 @@ function Bouquet({
 
   return (
     <>
-      <group position={[0, BOUQUET_Y, 0]} visible={!hidden}>
-        <group ref={drift}>
+      {/* The cloud and the bouquet standing on it drift together (desktop only, use-bob.ts). */}
+      <group ref={drift}>
+        <Cloud ref={pedestal} />
+        <group position={[0, BOUQUET_Y, 0]} visible={!hidden}>
           <group ref={bouquet}>
             <BouquetWrap
               size={size}
@@ -152,29 +154,19 @@ function Bouquet({
             />
           </group>
         </group>
+        {/* Soft contact shadow where the bouquet stands on the cloud. */}
+        <SoftShadow
+          position={[0, CLOUD_TOP_Y + 0.001, 0]}
+          scale={sceneLighting.contactShadowScale}
+          far={0.6}
+          resolution={256}
+          blur={sceneLighting.contactShadowBlur}
+          opacity={sceneLighting.contactShadowOpacity + (dragging ? 0.08 : 0)}
+          color={sceneColors.contactShadow}
+        />
       </group>
-      <CloudPedestal ref={pedestal} />
-      {/* Soft shadow of the floating bouquet on the cloud top. */}
-      <SoftShadow
-        position={[0, PEDESTAL_TOP_Y + 0.002, 0]}
-        scale={sceneLighting.contactShadowScale}
-        far={0.6}
-        resolution={256}
-        blur={sceneLighting.contactShadowBlur}
-        opacity={sceneLighting.contactShadowOpacity + (dragging ? 0.08 : 0)}
-        color={sceneColors.contactShadow}
-      />
-      {/* The cloud's own shadow (static: drawn once). */}
-      <SoftShadow
-        position={[0, -0.062, 0]}
-        scale={sceneLighting.pedestalShadowScale}
-        far={0.1}
-        frames={1}
-        resolution={256}
-        blur={sceneLighting.contactShadowBlur}
-        opacity={sceneLighting.contactShadowOpacity}
-        color={sceneColors.contactShadow}
-      />
+      {/* The cloud's oval shadow on the page: it shrinks and fades as the set drifts up. */}
+      <GroundShadow drift={drift} />
     </>
   );
 }
