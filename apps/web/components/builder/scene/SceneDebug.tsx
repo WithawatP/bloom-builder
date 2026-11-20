@@ -70,6 +70,8 @@ export interface BuilderDebugApi {
   project: (point: [number, number, number]) => { x: number; y: number };
   invalidate: () => void;
   lightTestSpheres: typeof LIGHT_TEST_SPHERES;
+  /** Triangles of every visible mesh in the scene, and of the last frame drawn. */
+  triangles: () => { scene: number; lastFrame: number };
 }
 
 declare global {
@@ -82,6 +84,7 @@ export function SceneDebug() {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
+  const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const frames = useRef(0);
   useFrame(() => {
@@ -113,11 +116,21 @@ export function SceneDebug() {
       },
       invalidate,
       lightTestSpheres: LIGHT_TEST_SPHERES,
+      triangles() {
+        let count = 0;
+        scene.traverseVisible((node) => {
+          const mesh = node as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const g = mesh.geometry;
+          count += (g.index ? g.index.count : g.attributes.position!.count) / 3;
+        });
+        return { scene: Math.round(count), lastFrame: gl.info.render.triangles };
+      },
     };
     return () => {
       delete window.__bbDebug;
     };
-  }, [camera, gl, get, invalidate]);
+  }, [camera, gl, get, invalidate, scene]);
 
   return null;
 }

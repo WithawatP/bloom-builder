@@ -1,11 +1,16 @@
 """Export the models in this .blend to apps/web/public/models/<collection>.glb (docs/SPEC.md §7).
 
-Every top-level collection named `wrap_*` or `flower_*` becomes one glTF binary of the same name;
-`_guides*` and anything else is left out. Then run `pnpm models:compress` and `pnpm models:check`.
+Every top-level collection named `wrap_*`, `flower_*` or `filler_*` becomes one glTF binary of the
+same name; `_guides*` and anything else is left out. Then run `pnpm models:compress` and
+`pnpm models:check`.
+
+Materials named `<Role>.<suffix>` where `<suffix>` ends the collection's name (fillers.blend:
+`Leaf.fern` in `filler_fern`) are exported as plain `<Role>`, the name the scene looks for.
 
 Run inside Blender (the MCP's execute-code tool, with BB_ROOT set), or headless:
 
     blender -b assets/blender/wrap.blend --python assets/blender/export.py
+    (likewise flowers.blend and fillers.blend)
 
 Settings: +Y up, modifiers applied, COLOR_0 from the active colour attribute (the baked AO), the
 materials by name, no normals (three.js then shades the faces flat, as built) and no UVs.
@@ -15,7 +20,7 @@ import os
 
 import bpy
 
-PREFIXES = ("wrap_", "flower_")
+PREFIXES = ("wrap_", "flower_", "filler_")
 
 
 def root_dir():
@@ -49,6 +54,14 @@ def export_all():
         lc = layer_collection(coll.name)
         hidden = (lc.exclude, lc.hide_viewport)
         lc.exclude, lc.hide_viewport = False, False
+        suffix = "." + coll.name.split("_", 1)[1]
+        renamed = []
+        for ob in coll.all_objects:
+            for slot in ob.material_slots:
+                m = slot.material
+                if m and m.name.endswith(suffix) and m not in [r for r, _ in renamed]:
+                    renamed.append((m, m.name))
+                    m.name = m.name[: -len(suffix)]
         try:
             # Exactly this collection's objects (selection would also pick up hidden, still
             # selected objects of other collections).
@@ -76,6 +89,8 @@ def export_all():
             print("wrote", path, os.path.getsize(path), "bytes")
         finally:
             lc.exclude, lc.hide_viewport = hidden
+            for m, name in renamed:
+                m.name = name
     return written
 
 

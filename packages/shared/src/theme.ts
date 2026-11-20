@@ -58,6 +58,18 @@ export const sceneColors = {
   foliageLight: '#8a9b7b',
   foliageShadow: '#6e8060',
   soldOut: '#bdb6ab',
+  /**
+   * Filler greenery (free decoration round the heads, DESIGN.md §7): fixed colours per kind,
+   * set on the models' Leaf / Stem materials.
+   */
+  filler: {
+    /** Silver-dollar eucalyptus: blue-grey green coins on a warm grey-brown stem. */
+    eucalyptus: { leaf: '#8fa59c', stem: '#857a6c' },
+    /** Fern: fresh green, kept under 60% saturation. */
+    fern: { leaf: '#6f9a4f', stem: '#5f8545' },
+    /** Dusty miller: silver sage, dark enough to read on white paper. */
+    dustymiller: { leaf: '#aab4a6', stem: '#98a394' },
+  },
 } as const;
 
 /**

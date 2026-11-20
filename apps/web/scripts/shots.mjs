@@ -13,7 +13,7 @@
 // through the development-only window.__bbDebug hook (components/builder/scene/SceneDebug.tsx);
 // reduced motion is on, so nothing drifts or flies and every run draws the same pictures.
 // light-test.png also writes light-test.json: the colour of the lit and shaded sides of the grey
-// and white test spheres (DESIGN.md §7).
+// and white test spheres (DESIGN.md §7). stats.json: triangles in the scene per shot.
 import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -323,7 +323,9 @@ async function shoot(browser, base, shot, outDir) {
   const canvas = page.locator('canvas').first();
   const path = join(outDir, `${shot.name}.png`);
   const png = await canvas.screenshot({ path });
-  console.log(`  ${shot.name}.png`);
+  const triangles = await page.evaluate(() => window.__bbDebug.triangles());
+  stats[shot.name] = { triangles };
+  console.log(`  ${shot.name}.png (${triangles.scene} triangles in the scene)`);
 
   if (shot.lightTest) {
     const box = await canvas.boundingBox();
@@ -367,8 +369,14 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 console.log(`shots → ${outDir}`);
+const stats = {};
 try {
   for (const shot of selected) await shoot(browser, server.base, shot, outDir);
+  writeFileSync(
+    join(outDir, 'stats.json'),
+    `${JSON.stringify(stats, null, 2)}
+`,
+  );
 } finally {
   await browser.close();
   server.stop();
