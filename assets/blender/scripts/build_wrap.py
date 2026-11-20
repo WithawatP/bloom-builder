@@ -70,6 +70,19 @@ OPTS = {
     "large": {
         "seed": 7,
         "tri_budget": 3000,
+        # --- faceted style (DESIGN.md §7, M6.4): the same surfaces, cut into big uneven triangles
+        "facet": True,
+        "facet_keep": 0.34,  # share of the inner grid points kept (the rest become big facets)
+        "facet_near_head": 0.02,  # every point this close to a head guide stays (clearance holds)
+        "facet_keep_ridge": 0.75,  # …on the broad folds' ridges and the edge's corner columns
+        # Ribbon: fewer, uneven segments; facets tilt by up to this × half its width.
+        "ribbon_lift": {"band": 0.0, "loop": 0.22, "knot": 0.12, "tail": 0.16},
+        "ribbon_stagger": 0.45,  # one edge's points shifted this share of a segment along
+        # The band keeps its 24 segments (it must rest on the paper all round; the bow hides
+        # most of it); the bow and tails get fewer, longer facets.
+        "loop_segments": 9,
+        "knot_segments": 5,
+        "tail_segments": 4,
         # --- sheet
         "columns_per_turn": 28,
         "overlap_columns": 7,  # the outer turn past one full turn
@@ -167,9 +180,9 @@ OPTS["small"] = {
     "stems": 2,
     "tail_gap": (0.24, 0.34),  # the same 5–8 mm off the paper round this slimmer neck
     "band_segments": 24,
-    "loop_segments": 10,
-    "knot_segments": 6,
-    "tail_segments": 5,
+    "loop_segments": 8,
+    "knot_segments": 5,
+    "tail_segments": 4,
     # Which positions show together (SMALL_LAYOUTS in apps/web/lib/builder/slots.ts): the
     # screenshots draw the head guides of each.
     "layouts": {1: ["center"], 2: ["topLeft", "topRight"], 3: ["topLeft", "topRight", "bottom"]},
@@ -578,16 +591,21 @@ def build_sheet(layout, size, o, coll, mats):
             col.append((a, y, r))
         outer.append(col)
 
-    verts, faces, grid = [], [], []
-    for col in inner + outer:
-        ids = []
-        for a, y, r in col:
-            ids.append(len(verts))
-            verts.append(polar(a, r, y))
-        grid.append(ids)
-    for i in range(len(grid) - 1):
-        for j in range(R - 1):
-            faces.append((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    cols = inner + outer
+    if o.get("facet"):
+        ridge_cols = {p for p, _ in broad_ridges}
+        verts, faces = facet_sheet(cols, set(marks), ridge_cols, C, o, heads)
+    else:
+        verts, faces, grid = [], [], []
+        for col in cols:
+            ids = []
+            for a, y, r in col:
+                ids.append(len(verts))
+                verts.append(polar(a, r, y))
+            grid.append(ids)
+        for i in range(len(grid) - 1):
+            for j in range(R - 1):
+                faces.append((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
 
     paper = mesh_object(f"{coll.name}_paper", coll, verts, faces, [mats["Paper"], mats["PaperInner"]])
     # Normals point out; offset -1 grows the shell inward, so the inside is PaperInner.
@@ -600,6 +618,57 @@ def build_sheet(layout, size, o, coll, mats):
     new = add_to_mesh(paper, verts, faces, fmats)
     interior = {f for f, flag in zip(new, inside) if flag}
     return paper, {"w": w, "interior": interior, "hole": hole}
+
+
+def facet_sheet(cols, corner_cols, ridge_cols, C, o, heads):
+    """The faceted style (DESIGN.md §7) for a sheet built as a grid of columns × rows: keep a
+    seeded, uneven subset of the grid's points — the whole outline (the band's rows and the first
+    row over it, the sheet's two free edges, the top edge and, across the front, the row under
+    it), every point near a head (a long face
+    would cut its clearance), most points on the broad folds' ridges, about `facet_keep` of the
+    rest — and triangulate them inside the outline (constrained Delaunay in the unrolled sheet:
+    angle × a typical radius across, height up), so no face cuts across the dip of the front V.
+    Every kept point is a point of the approved surface, so the silhouette, the mouth edge and the
+    tail stay; only the faces change, from a grid of quads to big triangles of different sizes
+    and angles."""
+    from mathutils.geometry import delaunay_2d_cdt
+
+    rng = random.Random(o["seed"] * 10 + 7)
+    N, R = len(cols), len(cols[0])
+    r_typ = sum(r for col in cols for _, _, r in col) / (N * R)
+    pts, flat, at = [], [], {}
+    for i, col in enumerate(cols):
+        c = i % C
+        for j, (a, y, r) in enumerate(col):
+            p = polar(a, r, y)
+            outline = i in (0, N - 1) or j <= 2 or j == R - 1
+            # Under the front V the row below the edge stays too, so its arms read straight.
+            outline = outline or (j == R - 2 and math.cos(a) > 0)
+            if outline or any((p - h).length - rad < o["facet_near_head"] for h, rad in heads):
+                keep = True
+            elif c in ridge_cols or c in corner_cols:
+                keep = rng.random() < o["facet_keep_ridge"]
+            else:
+                keep = rng.random() < o["facet_keep"]
+            if keep:
+                at[i, j] = len(pts)
+                pts.append(p)
+                flat.append(Vector((a * r_typ, y)))  # columns lean: use the real angle
+    ring = (
+        [at[i, 0] for i in range(N)]
+        + [at[N - 1, j] for j in range(1, R)]
+        + [at[i, R - 1] for i in range(N - 2, -1, -1)]
+        + [at[0, j] for j in range(R - 2, 0, -1)]
+    )
+    _, _, out_faces, orig_verts, _, _ = delaunay_2d_cdt(flat, [], [ring], 1, 1e-9)
+    index = [ov[0] for ov in orig_verts]
+    faces = []
+    for f in out_faces:
+        tri = [index[k] for k in f]
+        q = [flat[k] for k in tri]
+        area = (q[1] - q[0]).cross(q[2] - q[0])
+        faces.append(tuple(tri if area > 0 else reversed(tri)))
+    return pts, faces
 
 
 def add_to_mesh(obj, verts, faces, mats=None):
@@ -900,15 +969,20 @@ def build_floor(L, coll, mats, tree):
 # ---------------------------------------------------------------- ribbon
 
 
-def ribbon_strip(verts, faces, path, width, twist=0.0, side=None, closed=False):
+def ribbon_strip(verts, faces, path, width, twist=0.0, side=None, closed=False, facet=None):
     """The one ribbon primitive: a flat strip along `path` (layout points). Every part of the
     bow (band, loops, knot, tails) is made with it and solidified very thin, so it is all the same
     ribbon. Across the strip lies `side` (default up; a vector or one per point), kept square to
     the path, then turned round the path by `twist` (total radians from start to end, or a
     function of 0..1). `width` is a number or a function of 0..1. Returns each row's
-    (left, right) vertex indices."""
+    (left, right) vertex indices.
+
+    `facet` = (rng, lift, stagger): the faceted style (DESIGN.md §7) — the right edge's inner
+    points slide up to `stagger` of a segment along, each point tilts off the ribbon's plane by up
+    to `lift` × half its width, and every segment splits into two triangles, the diagonal turning
+    each time: big uneven triangles instead of a band of quads. Open strips keep square ends."""
     n = len(path)
-    rows = []
+    rows, normals = [], []
     for k, p in enumerate(path):
         u = k / (n - 1) if n > 1 else 0.0
         if closed:
@@ -926,9 +1000,27 @@ def ribbon_strip(verts, faces, path, width, twist=0.0, side=None, closed=False):
         rows.append((len(verts), len(verts) + 1))
         verts.append(p - sv * hw)
         verts.append(p + sv * hw)
+        normals.append((t.cross(sv).normalized(), hw))
+    if not facet:
+        for k in range(n if closed else n - 1):
+            (a0, a1), (b0, b1) = rows[k], rows[(k + 1) % n]
+            faces.append((a0, b0, b1, a1))
+        return rows
+    rng, lift, stagger = facet
+    right = [verts[r] for _, r in rows]
+    for k, (_, r) in enumerate(rows):
+        if closed or 0 < k < n - 1:
+            verts[r] = right[k].lerp(right[(k + 1) % n], stagger * rng.uniform(0.6, 1.0))
+    for k, (left, r) in enumerate(rows):
+        nrm, hw = normals[k]
+        for v in (left, r):
+            verts[v] = verts[v] + nrm * hw * lift * rng.uniform(-1, 1)
     for k in range(n if closed else n - 1):
         (a0, a1), (b0, b1) = rows[k], rows[(k + 1) % n]
-        faces.append((a0, b0, b1, a1))
+        if k % 2 == 0:
+            faces.extend([(a0, b0, b1), (a0, b1, a1)])
+        else:
+            faces.extend([(a0, b0, a1), (b0, b1, a1)])
     return rows
 
 
@@ -944,6 +1036,13 @@ def build_bow(layout, size, o, coll, mats, tree):
     gap = 0.02 * n_r + thick / 2
     up = Vector((0, 1, 0))
     verts, faces = [], []
+    rng_bow = random.Random(o["seed"] * 10 + 8)
+
+    def facet(part):
+        """ribbon_strip's facet argument for one part of the bow (None: the old smooth strips)."""
+        if not o.get("facet"):
+            return None
+        return (rng_bow, o["ribbon_lift"][part], o["ribbon_stagger"])
 
     def radial(a):
         return polar(a, 1, 0)
@@ -968,7 +1067,7 @@ def build_bow(layout, size, o, coll, mats, tree):
         r = r / math.cos(math.pi / seg) + gap
         band.append((a, r))
         path.append(polar(a, r, n_y))
-    ribbon_strip(verts, faces, path, w, side=up, closed=True)
+    ribbon_strip(verts, faces, path, w, side=up, closed=True, facet=facet("band"))
     band_out = max(r for _, r in band) + thick / 2
 
     ka = o["knot_angle"]
@@ -995,7 +1094,7 @@ def build_bow(layout, size, o, coll, mats, tree):
             along = span * (1 - math.cos(th)) / 2
             p = centre + t0 * side * along + n0 * depth * math.sin(th) + up * along * rise
             path.append(off_paper(p, gap + 0.5 * thick))
-        ribbon_strip(verts, faces, path, loop_w, side=up)
+        ribbon_strip(verts, faces, path, loop_w, side=up, facet=facet("loop"))
 
     # Knot: a short piece over the middle of the bow, from the top of the band, round the front of
     # the loops, to the bottom of the band — its ends lie flat on the band, so from the side it is
@@ -1007,7 +1106,7 @@ def build_bow(layout, size, o, coll, mats, tree):
         phi = math.pi * k / nk  # 0 = top, pi/2 = front, pi = bottom
         out = on_band + (centre.dot(n0) - on_band + kz + thick) * math.sin(phi)
         path.append(polar(ka, out, n_y + (ky + 0.5 * thick) * math.cos(phi)))
-    ribbon_strip(verts, faces, path, o["knot_width"] * w, side=t0)
+    ribbon_strip(verts, faces, path, o["knot_width"] * w, side=t0, facet=facet("knot"))
     # Inside the knot the loops are gathered tight: a closed block between the band and the
     # knot, so from the side the knot is solid (no hole under it).
     hw, hy = 0.5 * o["knot_width"] * w - thick, ky
@@ -1052,7 +1151,7 @@ def build_bow(layout, size, o, coll, mats, tree):
         # Across each row lies the cone's tangent where that row hangs, so the ribbon faces the
         # paper square on as it swings round, then the twist turns it a little.
         across = [tangent(math.atan2(q.x, q.z)) for q in path]
-        rows = ribbon_strip(verts, faces, path, w, twist=twist, side=across)
+        rows = ribbon_strip(verts, faces, path, w, twist=twist, side=across, facet=facet("tail"))
         # Diagonal cut: one corner of the last row up the tail, the other down.
         (left, right), d = rows[-1], (path[-1] - path[-2]).normalized() * 0.3 * w * side
         verts[left], verts[right] = verts[left] - d, verts[right] + d
@@ -1255,10 +1354,12 @@ def validate(layout, size, objs, paper, bow, sheet, stems):
     e = S["mouth"]["edge"]
     v = edge_at(e["front"]["angle"])
     for side_a, label in ((-math.pi / 2, "left"), (math.pi / 2, "right")):
-        sd = edge_at(side_a)
+        lo, hi = sorted((e["front"]["angle"], side_a))
+        # The arm's end: the profile point nearest the side that is still in front of it (the bin
+        # at ±90° may hold a point just past it, already on the steep rise to the back).
+        sd = max((q for q in prof if lo <= q[1] <= hi), key=lambda q: abs(q[1]))
         x0, y0, x1, y1 = v[3], v[0], sd[3], sd[0]
         span = math.hypot(x1 - x0, y1 - y0)
-        lo, hi = sorted((e["front"]["angle"], side_a))
         dev = max(
             abs((x1 - x0) * (y0 - q[0]) - (x0 - q[3]) * (y1 - y0)) / span
             for q in prof
