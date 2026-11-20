@@ -141,7 +141,7 @@ describe('presets (e2e)', () => {
   });
 
   it('validates the body', async () => {
-    const bad = async (body: unknown, code: string) => {
+    const bad = async (body: object, code: string) => {
       const res = await as(alice).post('/me/presets').send(body).expect(400);
       expect(res.body).toMatchObject({ code });
       return res.body as { details: { path: string }[] };
