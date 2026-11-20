@@ -52,7 +52,7 @@ export const sceneColors = {
   directional: '#fff8f2',
   /** Fill light: soft and neutral, from the other side, so the shaded faces stay light grey. */
   fill: '#f1f0ee',
-  /** Contact shadows: warm grey, faint and soft. */
+  /** Blob shadows (under the cloud, under the bouquet's foot): warm grey, faint and soft. */
   contactShadow: '#7a6b5e',
   foliage: '#7d8f6e',
   foliageLight: '#8a9b7b',
@@ -110,10 +110,16 @@ export const sceneLighting = {
    * `shrink` = how much smaller and fainter it gets at the top of the drift.
    */
   groundShadow: { width: 0.44, depth: 0.3, opacity: 0.34, gap: 0.025, shrink: 0.06 },
-  contactShadowOpacity: 0.36,
-  contactShadowBlur: 4.5,
-  /** Width of the contact shadow where the bouquet stands on the cloud. */
-  contactShadowScale: 0.22,
+  /**
+   * Small soft blob where the bottom of the bouquet stands on the cloud (the same blob texture as
+   * the ground shadow), per bouquet size: width × depth, a little darker while a stem is dragged.
+   */
+  footShadow: {
+    large: { width: 0.085, depth: 0.065 },
+    small: { width: 0.05, depth: 0.04 },
+    opacity: 0.32,
+    dragBoost: 0.08,
+  },
   soldOutOpacity: 0.45,
   dragLift: 0.03,
 } as const;

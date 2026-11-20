@@ -1,26 +1,17 @@
 'use client';
 
 // The 3D bouquet scene (DESIGN.md §7, SPEC §6). Loaded with next/dynamic (ssr: false) from
-// SceneSlot. Mobile budget: dpr ≤ 2, render on demand, no shadow maps — only drei ContactShadows,
-// and the bouquet only drifts on desktop while someone is using the page (use-bob.ts).
+// SceneSlot. Mobile budget: dpr ≤ 2, render on demand, one shadow map (the bouquet only) and blob
+// shadows, and the bouquet only drifts on desktop while someone is using the page (use-bob.ts).
 import {
   type CatalogResponse,
   sceneColors,
   sceneLighting,
   seedPalette,
 } from '@bloom-builder/shared';
-import { ContactShadows } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import {
-  type ComponentProps,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { bouquetSize } from '@/lib/builder/slots';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
@@ -30,7 +21,7 @@ import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BouquetStems } from './BouquetStems';
 import { CAMERA_FOV, type CameraMode, cameraModeFor } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
-import { Cloud, CLOUD_TOP_Y, GroundShadow } from './CloudModel';
+import { Cloud, CLOUD_TOP_Y, FootShadow, GroundShadow } from './CloudModel';
 import {
   DEBUG_ENABLED,
   debugToneMapping,
@@ -50,21 +41,6 @@ import { BouquetWrap } from './wrap/BouquetWrap';
 const LIGHT_UNIT_SCALE = 2.4;
 /** Height of the bottom of the bouquet: floating a little above the cloud. */
 const BOUQUET_Y = CLOUD_TOP_Y;
-
-/**
- * drei ContactShadows drawn as authored: the shadow is a 2D overlay, so it skips tone mapping
- * (tone-mapped, its faint edges show as a grey rectangle round the cloud).
- */
-function SoftShadow(props: ComponentProps<typeof ContactShadows>) {
-  const group = useRef<THREE.Group>(null);
-  useLayoutEffect(() => {
-    group.current?.traverse((node) => {
-      const material = (node as THREE.Mesh).material as THREE.Material | undefined;
-      if (material && 'toneMapped' in material) material.toneMapped = false;
-    });
-  }, []);
-  return <ContactShadows ref={group} {...props} />;
-}
 
 function Bouquet({
   catalog,
@@ -154,16 +130,8 @@ function Bouquet({
             />
           </group>
         </group>
-        {/* Soft contact shadow where the bouquet stands on the cloud. */}
-        <SoftShadow
-          position={[0, CLOUD_TOP_Y + 0.001, 0]}
-          scale={sceneLighting.contactShadowScale}
-          far={0.6}
-          resolution={256}
-          blur={sceneLighting.contactShadowBlur}
-          opacity={sceneLighting.contactShadowOpacity + (dragging ? 0.08 : 0)}
-          color={sceneColors.contactShadow}
-        />
+        {/* Soft blob where the bottom of the bouquet stands on the cloud. */}
+        <FootShadow size={size} dragging={dragging} />
       </group>
       {/* The cloud's oval shadow on the page: it shrinks and fades as the set drifts up. */}
       <GroundShadow drift={drift} />

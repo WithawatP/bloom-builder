@@ -6,14 +6,16 @@
 // here from sceneColors.pedestalTop), COLOR_0 = baked AO. Without the file (or while it loads) the
 // procedural pedestal of M3 stands in. The cloud takes no part in the bouquet's real-time shadow.
 //
-// GroundShadow: a soft oval blob under the floating cloud (a radial-gradient texture on a plane —
-// cheaper than another ContactShadows pass) that shrinks and fades as the cloud drifts up, so the
-// set reads as resting just above the page.
+// Shadows are soft blobs (a radial-gradient texture on a plane, drawn once — no ContactShadows
+// render pass): GroundShadow, an oval under the floating cloud that shrinks and fades as the cloud
+// drifts up, so the set reads as resting just above the page; FootShadow, a small one on the
+// cloud's flat top where the bottom of the bouquet stands.
 import { sceneColors, sceneLighting } from '@bloom-builder/shared';
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { forwardRef, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import type { BouquetSize } from '@/lib/builder/slots';
 import { BOB } from './camera-config';
 import { cloneWithMaterials } from './models/clone-model';
 import { CloudPedestal } from './Props';
@@ -97,6 +99,32 @@ function getBlobTexture(): THREE.CanvasTexture {
  * The cloud's soft oval shadow on the page. `drift` is the group that bobs (desktop only, off
  * under reduced motion): as it rises the blob shrinks and fades a little.
  */
+/** Where the bottom of the bouquet stands on the cloud: a small soft blob on the flat top. */
+export function FootShadow({ size, dragging }: { size: BouquetSize; dragging: boolean }) {
+  const { width, depth } = sceneLighting.footShadow[size];
+  const texture = useMemo(() => getBlobTexture(), []);
+  return (
+    <mesh
+      position={[0, CLOUD_TOP_Y + 0.0015, 0]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      scale={[width, depth, 1]}
+      raycast={() => undefined}
+    >
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial
+        map={texture}
+        color={sceneColors.contactShadow}
+        transparent
+        opacity={
+          sceneLighting.footShadow.opacity + (dragging ? sceneLighting.footShadow.dragBoost : 0)
+        }
+        depthWrite={false}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
 export function GroundShadow({ drift }: { drift: RefObject<THREE.Object3D | null> }) {
   const mesh = useRef<THREE.Mesh>(null);
   const material = useRef<THREE.MeshBasicMaterial>(null);
