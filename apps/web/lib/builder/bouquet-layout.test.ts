@@ -4,6 +4,14 @@ import {
   angleOf,
   CONE,
   edgeCorners,
+  EMPTY_SLOT_FILLERS,
+  FILLER_ANCHORS,
+  FILLER_LEAF_START,
+  FILLER_LENGTH,
+  FILLER_RADIUS,
+  FILLER_WALL_MARGIN,
+  type FillerAnchor,
+  fillerPose,
   frontViewX,
   headCentre,
   HEAD_HEIGHT,
@@ -18,14 +26,16 @@ import {
   STEM_RADIUS,
   stemPose,
 } from './bouquet-layout';
-import { SMALL_LAYOUTS, type Spot } from './slots';
+import { type BouquetSize, SLOTS, type SlotIndex, SMALL_LAYOUTS, type Spot } from './slots';
+
+type Vec = { x: number; y: number; z: number };
 
 const name = (spot: Spot) =>
   spot.size === 'large' ? `large ${spot.slot}` : `small ${spot.position}`;
 const cases = ALL_SPOTS.map((spot) => [name(spot), spot] as const);
-/** Rows in the front V: front and middle of the large bouquet; the small one's front, and its lone centre flower. */
+/** Rows in the front V: the middle row and the front of the large bouquet; the small one's front, and its lone centre flower. */
 const isFrontRow = (spot: Spot) =>
-  spot.size === 'large' ? spot.slot >= 3 : spot.position === 'bottom' || spot.position === 'center';
+  spot.size === 'large' ? spot.slot >= 2 : spot.position === 'bottom' || spot.position === 'center';
 
 /** Points along the stem, bottom to head. */
 function stemPoints(spot: Spot, steps = 60) {
@@ -84,7 +94,7 @@ describe('bouquet layout', () => {
     }
   });
 
-  it.each([3, 4, 5] as const)('large %s: shows whole through the front V', (slot) => {
+  it.each([2, 3, 4, 5] as const)('large %s: shows whole through the front V', (slot) => {
     const cone = CONE.large;
     const { head } = stemPose({ size: 'large', slot });
     // The front half of the edge, seen from the front, where it passes in front of the head.
@@ -205,18 +215,9 @@ describe('bouquet layout', () => {
     }
   });
 
-  it('decorative leaves of an empty large slot sit above the bottom of the V', () => {
-    // LeafSprig spreads at the height of the missing head, so it still fills the mouth.
-    for (const head of Object.values(LARGE_HEADS)) {
-      expect(head.y).toBeGreaterThan(mouthLowY(CONE.large));
-    }
-  });
-
   it('the back paper is taller than the top row of flowers', () => {
     const topRow = (heads: { y: number }[]) => Math.max(...heads.map((h) => h.y + HEAD_HEIGHT));
-    expect(CONE.large.backdropY).toBeGreaterThan(
-      topRow([LARGE_HEADS[0], LARGE_HEADS[1], LARGE_HEADS[2]]),
-    );
+    expect(CONE.large.backdropY).toBeGreaterThan(topRow([LARGE_HEADS[0], LARGE_HEADS[1]]));
     expect(CONE.small.backdropY).toBeGreaterThan(topRow(Object.values(SMALL_HEADS)));
     // The small wrap is one sheet: its backdrop is the back of the mouth.
     expect(CONE.small.backdropY).toBeCloseTo(mouthHeightAt(CONE.small, Math.PI));
@@ -235,18 +236,29 @@ describe('bouquet layout', () => {
     expect(spin('topLeft')).toBeCloseTo(-spin('topRight'));
   });
 
-  it('steps the large bouquet: top row highest and furthest back, bottom lowest and in front', () => {
-    const top = [LARGE_HEADS[0], LARGE_HEADS[1], LARGE_HEADS[2]];
-    const middle = [LARGE_HEADS[3], LARGE_HEADS[4]];
-    const bottom = LARGE_HEADS[5];
+  it('steps the large bouquet 2-3-1: back row highest, the middle row level, one in front', () => {
+    const top = [LARGE_HEADS[0], LARGE_HEADS[1]];
+    const middle = [LARGE_HEADS[2], LARGE_HEADS[3], LARGE_HEADS[4]];
+    const front = LARGE_HEADS[5];
     for (const t of top) {
       for (const m of middle) {
         expect(t.y).toBeGreaterThan(m.y);
         expect(t.z).toBeLessThan(m.z);
-        expect(m.y).toBeGreaterThan(bottom.y);
-        expect(m.z).toBeLessThan(bottom.z);
       }
     }
+    for (const m of middle) {
+      expect(m.y).toBeGreaterThan(front.y);
+      expect(m.z).toBeLessThan(front.z);
+    }
+    // The middle one is level with its row (not pushed up) and no further forward.
+    const [left, centre, right] = middle as [Vec, Vec, Vec];
+    expect(centre.y).toBeLessThanOrEqual(Math.max(left.y, right.y));
+    expect(centre.z).toBeLessThanOrEqual(Math.min(left.z, right.z));
+    // Mirror-symmetric left/right.
+    expect(LARGE_HEADS[0].x).toBeCloseTo(-LARGE_HEADS[1].x);
+    expect(left.x).toBeCloseTo(-right.x);
+    expect(centre.x).toBeCloseTo(0);
+    expect(front.x).toBeCloseTo(0);
   });
 
   it('slants the mouth: the back edge is higher than the front', () => {
@@ -260,5 +272,112 @@ describe('bouquet layout', () => {
     expect(innerRadiusAt(large, large.bottomY, 0)).toBeGreaterThan(
       innerRadiusAt(large, large.neckY, 0),
     );
+  });
+});
+
+describe('filler greenery', () => {
+  /** Every sprig that can show, with the head spots it shares the bouquet with. */
+  const sprigs: { label: string; size: BouquetSize; anchor: FillerAnchor; heads: Spot[] }[] = [
+    ...FILLER_ANCHORS.large.map((anchor) => ({
+      label: `large ${anchor.id}`,
+      size: 'large' as const,
+      anchor,
+      heads: SLOTS.map((slot): Spot => ({ size: 'large', slot })),
+    })),
+    ...FILLER_ANCHORS.small.map((anchor) => ({
+      label: `small ${anchor.id}`,
+      size: 'small' as const,
+      anchor,
+      heads: Object.keys(SMALL_HEADS).map((position): Spot => ({
+        size: 'small',
+        position: position as keyof typeof SMALL_HEADS,
+      })),
+    })),
+    ...SLOTS.flatMap((empty) =>
+      EMPTY_SLOT_FILLERS[empty].map((anchor) => ({
+        label: `large ${anchor.id}`,
+        size: 'large' as const,
+        anchor,
+        heads: SLOTS.filter((slot) => slot !== empty).map((slot): Spot => ({
+          size: 'large',
+          slot,
+        })),
+      })),
+    ),
+  ];
+  const sprigCases = sprigs.map((s) => [s.label, s] as const);
+
+  /** Points on the sprig's axis from `from` (share of its length) to the tip. */
+  function axis(size: BouquetSize, anchor: FillerAnchor, from = 0, steps = 40) {
+    const { bottom, direction } = fillerPose(size, anchor);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const d = (from + ((1 - from) * i) / steps) * FILLER_LENGTH * (anchor.scale ?? 1);
+      return {
+        x: bottom.x + direction.x * d,
+        y: bottom.y + direction.y * d,
+        z: bottom.z + direction.z * d,
+      };
+    });
+  }
+
+  it('has 5–7 sprigs round a large bouquet, 3–4 round a small one, 2–3 per empty slot', () => {
+    expect(FILLER_ANCHORS.large.length).toBeGreaterThanOrEqual(5);
+    expect(FILLER_ANCHORS.large.length).toBeLessThanOrEqual(7);
+    expect(FILLER_ANCHORS.small.length).toBeGreaterThanOrEqual(3);
+    expect(FILLER_ANCHORS.small.length).toBeLessThanOrEqual(4);
+    for (const slot of SLOTS) {
+      const n = EMPTY_SLOT_FILLERS[slot as SlotIndex].length;
+      expect(n).toBeGreaterThanOrEqual(2);
+      expect(n).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it.each(sprigCases)('%s: the stem stays above the neck and inside the paper', (_l, s) => {
+    const cone = CONE[s.size];
+    for (const p of axis(s.size, s.anchor)) {
+      expect(p.y).toBeGreaterThan(cone.neckY);
+      const angle = angleOf(p.x, p.z);
+      if (p.y > mouthHeightAt(cone, angle)) continue;
+      expect(Math.hypot(p.x, p.z) + STEM_RADIUS).toBeLessThan(innerRadiusAt(cone, p.y, angle));
+    }
+  });
+
+  it.each(sprigCases)('%s: the leaves stay in the mouth, clear of the paper wall', (_l, s) => {
+    const cone = CONE[s.size];
+    for (const p of axis(s.size, s.anchor, FILLER_LEAF_START)) {
+      const angle = angleOf(p.x, p.z);
+      // Within FILLER_RADIUS (× the anchor's scale) of the axis: the widest the leaves reach.
+      if (p.y > mouthHeightAt(cone, angle)) continue;
+      const reach = FILLER_RADIUS * (s.anchor.scale ?? 1);
+      expect(Math.hypot(p.x, p.z) + reach + FILLER_WALL_MARGIN).toBeLessThanOrEqual(
+        innerRadiusAt(cone, p.y, angle),
+      );
+    }
+  });
+
+  it.each(sprigCases)(
+    '%s: the tip is below the middle of the heads it stands beside or in front of',
+    (_l, s) => {
+      for (const spot of s.heads) {
+        const c = headCentre(spot);
+        const t = s.anchor.tip;
+        if (Math.hypot(t.x - c.x, t.y - c.y, t.z - c.z) > 0.075) continue;
+        // A sprig behind a head's centre (greenery showing over or beside it) cannot cover its
+        // face, the front half of the head.
+        if (t.z < c.z) continue;
+        expect(t.y, name(spot)).toBeLessThan(c.y);
+      }
+    },
+  );
+
+  it.each(sprigCases)('%s: never over a face seen from the front', (_l, s) => {
+    for (const spot of s.heads) {
+      const c = headCentre(spot);
+      const t = s.anchor.tip;
+      // A sprig in front of a head, overlapping it seen from the front, stays under its lower
+      // half (its leaves may tuck under the head, never across the face).
+      if (t.z <= c.z || Math.abs(t.x - c.x) >= HEAD_RADIUS + FILLER_RADIUS / 2) continue;
+      expect(t.y, name(spot)).toBeLessThan(c.y - HEAD_RADIUS / 2);
+    }
   });
 });

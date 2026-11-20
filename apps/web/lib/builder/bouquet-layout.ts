@@ -6,7 +6,7 @@
 //
 // Pure maths with type-only imports (no three.js, no runtime imports), so the rules are
 // unit-tested and Node can run this file directly for the export script.
-import type { SlotIndex, SmallPosition, Spot } from './slots';
+import type { BouquetSize, SlotIndex, SmallPosition, Spot } from './slots';
 import type { Vec3 } from './types';
 
 export const STEM_RADIUS = 0.006;
@@ -118,16 +118,18 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
 };
 
 /**
- * Where each flower head meets its stem (the head's base) in the large bouquet: a stepped
- * triangle with the top row at the back. The front rows sit a little inside the mouth, the top row
- * at the paper edge, so every head shows above the paper by at most HEAD_HEIGHT.
+ * Where each flower head meets its stem (the head's base) in the large bouquet: 2-3-1, an upside
+ * down triangle (M6.4) — two heads at the back, three across the middle (the middle one level with
+ * its row or a little behind, never pushed up or forward), one in front, lowest. The front rows
+ * sit a little inside the mouth, the back row inside the paper, so every head shows above the
+ * paper by at most HEAD_HEIGHT.
  */
 export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
-  0: { x: -0.047, y: 0.258, z: -0.03 },
-  1: { x: 0, y: 0.283, z: -0.05 },
-  2: { x: 0.047, y: 0.258, z: -0.03 },
-  3: { x: -0.036, y: 0.232, z: 0.025 },
-  4: { x: 0.036, y: 0.232, z: 0.025 },
+  0: { x: -0.031, y: 0.267, z: -0.037 },
+  1: { x: 0.031, y: 0.267, z: -0.037 },
+  2: { x: -0.043, y: 0.236, z: 0.026 },
+  3: { x: 0, y: 0.23, z: 0 },
+  4: { x: 0.043, y: 0.236, z: 0.026 },
   5: { x: 0, y: 0.207, z: 0.055 },
 };
 
@@ -144,11 +146,11 @@ export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
  * stamped while flowers with a face (daisies) still face the front.
  */
 const LARGE_SPIN: Readonly<Record<SlotIndex, number>> = {
-  0: 0.3,
-  1: 0,
-  2: -0.3,
-  3: 0.2,
-  4: -0.2,
+  0: 0.25,
+  1: -0.25,
+  2: 0.3,
+  3: 0,
+  4: -0.3,
   5: 0,
 };
 const SMALL_SPIN: Readonly<Record<SmallPosition, number>> = {
@@ -311,6 +313,194 @@ export function mouthLowY(cone: ConeShape): number {
   return cone.edge.front.y;
 }
 
+// ---- The floor inside the cone (M6.4)
+
+/**
+ * The PaperInner floor inside the cone sits this share of the way from the bottom of the paper to
+ * the back of the mouth: low enough that the flowers' leaves and the greenery show above it.
+ */
+export const FLOOR_SHARE = 1 / 3;
+
+/** Height of the floor inside the cone of `size` (the wrap models build it here). */
+export function floorY(size: BouquetSize): number {
+  const cone = CONE[size];
+  return cone.bottomY + FLOOR_SHARE * (mouthHeightAt(cone, Math.PI) - cone.bottomY);
+}
+
+// ---- Filler greenery (M6.4)
+//
+// Free decoration the scene adds by itself (not a product: no price, no stock, not saved): sprigs
+// of eucalyptus, fern and dusty miller round the heads of every bouquet, plus 2–3 sprigs standing
+// in for the head of each empty large slot. Like the stems, every sprig is aimed from the neck of
+// the cone; the models (filler_<kind>.glb) are FILLER_LENGTH long from the bottom of the stem
+// (origin) to the tip, their leaves within FILLER_RADIUS of the axis above FILLER_LEAF_START.
+// Rules (bouquet-layout.test.ts): tips below the middle of the heads they stand beside or in
+// front of (a sprig behind a head's centre may rise past it: it cannot cover that face), never
+// over a face seen from the front, and inside the mouth, clear of the paper wall.
+
+/** Bottom of the stem to the tip of a filler sprig (model units, scaled by FillerPose.scale). */
+export const FILLER_LENGTH = 0.13;
+/** The leaves of a sprig stay within this distance of its axis. */
+export const FILLER_RADIUS = 0.024;
+/** Leaves start this share of FILLER_LENGTH up the sprig; below it is bare stem. */
+export const FILLER_LEAF_START = 0.3;
+/** Below the paper's edge, the leaves stay this far inside the layout's wall (its creases). */
+export const FILLER_WALL_MARGIN = 0.006;
+
+/**
+ * Where a sprig's tip goes; `spin` turns it round its own axis. `near` = the spots (spotKey) whose
+ * flowers seed its look, so adding or removing a stem only changes the sprigs next to it.
+ */
+export interface FillerAnchor {
+  id: string;
+  tip: Vec3;
+  spin: number;
+  near: readonly string[];
+  /**
+   * Length × FILLER_LENGTH (default 1): a longer sprig from the same tip roots deeper and carries
+   * its leaves lower, where its stem would otherwise show; its leaves reach FILLER_RADIUS × this.
+   */
+  scale?: number;
+}
+
+/**
+ * Sprigs round the heads, always present: in the gaps at the sides, low at the arms of the front
+ * V (under the middle-row heads) and behind the top row.
+ */
+export const FILLER_ANCHORS: Readonly<Record<BouquetSize, readonly FillerAnchor[]>> = {
+  large: [
+    // Low at the sides, over the arms of the V, beside the middle row.
+    { id: 'left', tip: { x: -0.078, y: 0.268, z: 0.02 }, spin: 0.4, near: ['large-2', 'large-0'] },
+    { id: 'right', tip: { x: 0.078, y: 0.265, z: 0.02 }, spin: -0.5, near: ['large-4', 'large-1'] },
+    // In the front V, under the middle row's outer heads.
+    {
+      id: 'frontLeft',
+      tip: { x: -0.042, y: 0.226, z: 0.052 },
+      spin: 1.1,
+      near: ['large-2', 'large-5'],
+    },
+    {
+      id: 'frontRight',
+      tip: { x: 0.042, y: 0.224, z: 0.05 },
+      spin: -1.2,
+      near: ['large-4', 'large-5'],
+    },
+    // Behind the back row, and up in the gap between its two heads.
+    { id: 'backLeft', tip: { x: -0.058, y: 0.282, z: -0.058 }, spin: 2.2, near: ['large-0'] },
+    { id: 'backRight', tip: { x: 0.058, y: 0.28, z: -0.058 }, spin: -2.3, near: ['large-1'] },
+    {
+      id: 'topGap',
+      tip: { x: 0, y: 0.335, z: -0.052 },
+      spin: 3.1,
+      near: ['large-0', 'large-1', 'large-3'],
+    },
+  ],
+  small: [
+    // Up between the two top heads (behind them, over the bottom head), lower on that line, and
+    // beside the bottom head: the narrow small wrap hides anything further out.
+    {
+      id: 'back',
+      tip: { x: 0, y: 0.325, z: -0.035 },
+      spin: 3,
+      // Between two heads its stem shows down to the V: longer, so the leaves start inside it.
+      scale: 1.45,
+      near: ['small-topLeft', 'small-topRight', 'small-center'],
+    },
+    {
+      id: 'frontLeft',
+      tip: { x: -0.03, y: 0.236, z: 0.026 },
+      spin: 1,
+      near: ['small-bottom', 'small-topLeft'],
+    },
+    {
+      id: 'frontRight',
+      tip: { x: 0.03, y: 0.234, z: 0.026 },
+      spin: -1,
+      near: ['small-bottom', 'small-topRight'],
+    },
+    // Lower on the same centre line as `back`: leaves where its stem would show between two heads.
+    {
+      id: 'backLow',
+      tip: { x: 0.012, y: 0.246, z: -0.018 },
+      spin: 1.6,
+      near: ['small-topLeft', 'small-topRight', 'small-center'],
+    },
+  ],
+};
+
+/**
+ * Sprigs standing in for the head of an empty large slot (2–3 each), filling where the head would
+ * show: below the middle of the heads beside them and never across a face. The back row stands
+ * behind every other head, so its sprigs rise to about the top of the missing head.
+ */
+const at = (slot: SlotIndex, id: string, x: number, y: number, z: number, spin: number) => ({
+  id: `slot${slot}-${id}`,
+  tip: { x, y, z },
+  spin,
+  near: [`large-${slot}`],
+});
+export const EMPTY_SLOT_FILLERS: Readonly<Record<SlotIndex, readonly FillerAnchor[]>> = {
+  0: [
+    at(0, 'mid', -0.045, 0.348, -0.052, 0),
+    at(0, 'out', -0.068, 0.33, -0.04, 0.9),
+    at(0, 'in', -0.022, 0.334, -0.056, -0.9),
+  ],
+  1: [
+    at(1, 'mid', 0.045, 0.345, -0.052, 0),
+    at(1, 'out', 0.068, 0.328, -0.04, -0.9),
+    at(1, 'in', 0.022, 0.332, -0.056, 0.9),
+  ],
+  2: [at(2, 'out', -0.07, 0.268, 0.026, 0.8), at(2, 'in', -0.036, 0.246, 0.034, -0.8)],
+  3: [
+    at(3, 'mid', 0, 0.288, -0.002, 0),
+    at(3, 'left', -0.02, 0.27, 0.004, 0.9),
+    at(3, 'right', 0.02, 0.268, 0.004, -0.9),
+  ],
+  4: [at(4, 'out', 0.07, 0.266, 0.026, -0.8), at(4, 'in', 0.036, 0.246, 0.034, 0.8)],
+  // In front the middle sprig also hides the stems behind it.
+  5: [
+    at(5, 'mid', 0, 0.236, 0.062, 0),
+    at(5, 'left', -0.022, 0.222, 0.058, 0.9),
+    at(5, 'right', 0.022, 0.222, 0.058, -0.9),
+  ],
+};
+
+export interface FillerPose {
+  /** Bottom of the sprig's stem (the model origin). */
+  bottom: Vec3;
+  /** Unit vector from the bottom to the tip. */
+  direction: Vec3;
+  spin: number;
+  /** Uniform scale of the model (1 = FILLER_LENGTH long). */
+  scale: number;
+}
+
+/** A sprig aimed from the neck of the cone at `anchor.tip`, `scale` × FILLER_LENGTH long. */
+export function fillerPose(
+  size: BouquetSize,
+  anchor: FillerAnchor,
+  scale = anchor.scale ?? 1,
+): FillerPose {
+  const gather = gatherPoint(CONE[size]);
+  const length = distance(anchor.tip, gather);
+  const direction = {
+    x: (anchor.tip.x - gather.x) / length,
+    y: (anchor.tip.y - gather.y) / length,
+    z: (anchor.tip.z - gather.z) / length,
+  };
+  const reach = FILLER_LENGTH * scale;
+  return {
+    bottom: {
+      x: anchor.tip.x - direction.x * reach,
+      y: anchor.tip.y - direction.y * reach,
+      z: anchor.tip.z - direction.z * reach,
+    },
+    direction,
+    spin: anchor.spin,
+    scale,
+  };
+}
+
 // ---- Reference for the Blender models (assets/blender/bouquet-layout.json)
 
 const round = (n: number) => Math.round(n * 10000) / 10000;
@@ -354,8 +544,24 @@ function sizeReference(size: 'large' | 'small') {
       edgeProfile: edgeProfile(cone),
     },
     neck: { y: round(cone.neckY), radius: round(cone.neckRadius) },
+    // The PaperInner floor inside the cone (FLOOR_SHARE of bottom → back of the mouth).
+    floorY: round(floorY(size)),
     backdropY: round(cone.backdropY),
     bottom: { y: round(cone.bottomY), radius: round(cone.bottomRadius) },
+    // Tips of the filler sprigs round the heads (FILLER_ANCHORS), as guides for the models.
+    fillers: Object.fromEntries(
+      FILLER_ANCHORS[size].map((anchor) => {
+        const pose = fillerPose(size, anchor);
+        return [
+          anchor.id,
+          {
+            tip: roundVec(anchor.tip),
+            stemBottom: roundVec(pose.bottom),
+            spin: round(anchor.spin),
+          },
+        ];
+      }),
+    ),
   };
 }
 
@@ -379,6 +585,11 @@ export function layoutReference() {
       leafZone: LEAF_ZONE,
       modelLeafBase: [...MODEL_LEAF_BASE],
       stemRadius: STEM_RADIUS,
+    },
+    filler: {
+      length: FILLER_LENGTH,
+      radius: FILLER_RADIUS,
+      leafStart: FILLER_LEAF_START,
     },
     large: sizeReference('large'),
     small: sizeReference('small'),

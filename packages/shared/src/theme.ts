@@ -45,35 +45,81 @@ export const sceneColors = {
   clear: themeColors.background,
   pedestalTop: '#fdfaf5',
   pedestalBottom: '#efe5d6',
-  hemisphereSky: '#fff6ea',
-  hemisphereGround: '#e3d6c3',
-  /** Key light: warm, from above the front-left. */
-  directional: '#fff1df',
-  /** Fill light: soft and neutral, from the other side, so the shaded faces never go black. */
-  fill: '#eee7df',
-  contactShadow: '#6e5030',
+  /** Hemisphere: a neutral white sky over a light warm-grey floor (studio bounce, never brown). */
+  hemisphereSky: '#f5f6f7',
+  hemisphereGround: '#dedad5',
+  /** Key light: almost white, a touch warm, from above the front-left. */
+  directional: '#fff8f2',
+  /** Fill light: soft and neutral, from the other side, so the shaded faces stay light grey. */
+  fill: '#f1f0ee',
+  /** Blob shadows (under the cloud, under the bouquet's foot): warm grey, faint and soft. */
+  contactShadow: '#7a6b5e',
   foliage: '#7d8f6e',
   foliageLight: '#8a9b7b',
   foliageShadow: '#6e8060',
   soldOut: '#bdb6ab',
+  /**
+   * Filler greenery (free decoration round the heads, DESIGN.md §7): fixed colours per kind,
+   * set on the models' Leaf / Stem materials.
+   */
+  filler: {
+    /** Silver-dollar eucalyptus: blue-grey green coins on a warm grey-brown stem. */
+    eucalyptus: { leaf: '#8fa59c', stem: '#857a6c' },
+    /** Fern: fresh green, kept under 60% saturation. */
+    fern: { leaf: '#6f9a4f', stem: '#5f8545' },
+    /** Dusty miller: silver sage, dark enough to read on white paper. */
+    dustymiller: { leaf: '#aab4a6', stem: '#98a394' },
+  },
 } as const;
 
 /**
- * Lights and contact shadows of the scene (DESIGN.md §7): a directional key light from above the
- * front-left so the low-poly facets step through clear tones, a soft fill from the back-right and
- * a low hemisphere so shaded faces stay readable. Positions are directions (scene units).
+ * Lights and contact shadows of the scene (DESIGN.md §7): soft studio light. A near-white key
+ * from above the front-left so the low-poly facets still step through clear tones, a strong
+ * neutral hemisphere (low contrast, light shadows) and a faint fill from the back-right.
+ * Rendered with Khronos PBR Neutral tone mapping: colours keep their hue (no orange drift as with
+ * ACES or clipping without tone mapping) and highlights roll off instead of burning to white.
+ * Positions are directions (scene units).
  */
 export const sceneLighting = {
-  hemisphereIntensity: 0.95,
-  keyIntensity: 1.75,
+  toneMapping: 'neutral',
+  exposure: 1.1,
+  hemisphereIntensity: 0.8,
+  keyIntensity: 1.12,
   keyPosition: [-1.4, 1.5, 1.5],
-  fillIntensity: 0.5,
+  fillIntensity: 0.18,
   fillPosition: [1.6, 0.6, -1.2],
-  contactShadowOpacity: 0.55,
-  contactShadowBlur: 3.5,
-  /** Width of the shadow under the bouquet (on the cloud) and under the cloud. */
-  contactShadowScale: 0.44,
-  pedestalShadowScale: 0.6,
+  /**
+   * Real-time shadow of the key light, on the bouquet only (the flowers and greenery cast; they and
+   * the paper receive): its camera fits the bouquet, PCF filtered with a radius for soft edges,
+   * and only `intensity` of the key light is taken away, so a shadow stays a see-through warm grey
+   * (the hemisphere and fill still light it), never black.
+   */
+  shadow: {
+    mapSize: 1024,
+    /** The mobile layout's map (the same unless phones run under 50 fps). */
+    mapSizeMobile: 512,
+    radius: 4,
+    intensity: 0.55,
+    bias: -0.0004,
+    normalBias: 0.0015,
+    /** Half the width/height of the shadow camera round the bouquet (scene units). */
+    extent: 0.34,
+  },
+  /**
+   * The cloud's soft oval shadow on the page (a blob texture, the cloud floating `gap` above):
+   * `shrink` = how much smaller and fainter it gets at the top of the drift.
+   */
+  groundShadow: { width: 0.44, depth: 0.3, opacity: 0.34, gap: 0.025, shrink: 0.06 },
+  /**
+   * Small soft blob where the bottom of the bouquet stands on the cloud (the same blob texture as
+   * the ground shadow), per bouquet size: width × depth, a little darker while a stem is dragged.
+   */
+  footShadow: {
+    large: { width: 0.085, depth: 0.065 },
+    small: { width: 0.05, depth: 0.04 },
+    opacity: 0.32,
+    dragBoost: 0.08,
+  },
   soldOutOpacity: 0.45,
   dragLift: 0.03,
 } as const;
@@ -111,7 +157,8 @@ export const seedPalette = {
     sky: '#bccfe4',
   },
   ribbons: {
-    olive: '#8b8f3c',
+    /** Light leaf green (M6.4, replaces olive): clear of the sage foliage and the fern greenery. */
+    green: '#6fb07a',
     salmon: '#e9a593',
     sky: '#8eaedb',
     cream: '#efe4cf',

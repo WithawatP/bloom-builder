@@ -20,6 +20,11 @@ const VARIANTS: readonly Exclude<ProceduralVariant, 'generic'>[] = [
   'rose',
 ];
 
+/** /models/filler_<kind>.glb: the filler greenery (lib/builder/fillers.ts). */
+export function fillerModelUrl(kind: string): string {
+  return `/models/filler_${kind}.glb`;
+}
+
 export function modelUrl(modelKey: string): string {
   return `/models/flower_${modelKey}.glb`;
 }

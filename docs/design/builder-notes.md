@@ -88,7 +88,7 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
 
 ## 3D scene (M3, reworked in M3.1 and M3.2)
 
-- `components/builder/scene/`: `BuilderScene` (Canvas, lights, contact shadows, floating bouquet),
+- `components/builder/scene/`: `BuilderScene` (Canvas, lights, the bouquet's shadow, blob shadows, floating bouquet),
   `CameraRig` + `camera-config.ts` (every camera / drift value), `use-bob.ts` (drift),
   `wrap/` (wrap model loader + procedural paper/ribbon fallback for both sizes), `Props` (cloud pedestal,
   ribbon, colour tween), `BouquetStems` (slots, flight, swap by tap/drag, leaves) and `models/`
@@ -98,7 +98,13 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   (`lib/builder/slots.ts`); the reference geometry — head positions, cone sizes, stem poses — is in
   `lib/builder/bouquet-layout.ts`, with unit tests that every stem stays inside the paper. 1–3
   stems render as the small wrap from the slots' reading order, so growing/shrinking never rewrites
-  state. Empty slots of the large bouquet show a low rosette of leaves.
+  state. Filler greenery (M6.4, `lib/builder/fillers.ts` → `scene/Fillers.tsx`) surrounds the heads
+  of every bouquet and fills each empty slot of a large one with 2–3 sprigs; an empty slot keeps an
+  invisible target at its head for taps and drops (the sprigs never take pointer events).
+- **2-3-1 layout (M6.4 round 2)**: two heads at the back (0, 1), three across the middle (2, 3, 4 —
+  3 level with its row, a hair behind), one in front (5); `FILL_ORDER` = [3, 0, 1, 5, 2, 4]. The
+  round-1 dome and variant A are gone. Filler sprigs are seeded per sprig from the flowers in the
+  spots next to it (`near`), so adding or removing a stem changes only the greenery beside it.
 - **Heads in the mouth, stems out of sight (M3.2)**: positions are head bases. Front rows start
   just inside the paper edge, the top row at the edge, under a taller back sheet (`backdropY`).
   `STEM_LENGTH` is derived (shortest neck-to-head distance − margin, now 0.13), so every stem
@@ -118,16 +124,31 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   right), so both line up at any size; the row is `pointer-events-none` except the buttons.
 - **Floating bouquet**: 0.04 above the cloud. The slow drift runs on desktop only and stops in a
   hidden tab or after 8 s without interaction, so the demand-driven canvas stops drawing.
-- **Lights (M3.3)**: a directional key from above the front-left, a soft fill from the back-right
-  and a low hemisphere, so the facets step through 3–4 tones and the shaded side stays readable;
-  contact shadows 0.55 opacity, blur 3.5. Every value is a token (DESIGN.md §7 → `sceneLighting`,
-  `sceneColors`).
-- **Light units**: the DESIGN.md §7 intensities are in three's legacy
-  units. three.js r155+ uses physically based units (≈ π× darker), so the scene multiplies them by
-  `LIGHT_UNIT_SCALE = 2.4`. Rendering is `flat` (no tone mapping) so catalogue colours stay true to
-  their hex. Two compensations for the strong light: the cloud uses its colours at 78% (otherwise
-  the top burns to pure white), and the hydrangea florets get ×1.9 saturation (capped at 58%) so
-  the soft catalogue blue does not wash out to grey.
+- **Lights (M6.4, studio; round 2 more contrast)**: a near-white key (`#fff8f2`, 1.12; hemisphere 0.8) from above the front-left, a faint
+  neutral fill from the back-right and a strong neutral hemisphere (white sky, light warm-grey
+  ground), so contrast is low and shaded faces stay light grey while the facets still step
+  through 3–4 tones. Shadows under the bouquet's foot and under the cloud are soft blob textures
+  (warm grey, no tone mapping); drei ContactShadows was dropped — its render target is cleared to
+  the canvas's cream, so it drew as a translucent cream sheet over the cloud. Every value is a token (DESIGN.md §7 → `sceneLighting`, `sceneColors`).
+- **Colour pipeline**: three's colour management is on (hex → linear, sRGB output). Rendering
+  uses **Khronos PBR Neutral** tone mapping (exposure 1.1): compared in `pnpm shots --query=toneMapping=…`,
+  no tone mapping clipped the lit side channel by channel (warm greys went yellow/orange, white
+  burnt out), ACES shifted hues and greyed the paper, AgX muddied everything; Neutral keeps each
+  `colorHex` hue and rolls highlights off. The light intensities are DESIGN.md's legacy units
+  × `LIGHT_UNIT_SCALE = 2.4` (three r155+ physical units). The M3 compensations are gone: the
+  cloud uses its colours as they are; the hydrangea keeps its saturation boost.
+- **Real-time shadow (M6.4 round 2)**: the key light casts a shadow inside the bouquet only (an
+  orthographic shadow camera fitted round it, PCF with radius 4 — three removed PCFSoftShadowMap —
+  intensity 0.55, map 1024 / 512 in the mobile layout). Flowers and greenery cast and receive, the
+  paper receives. Measured with `pnpm shots -- --fps`: 60 fps desktop and mobile on an RTX 3060
+  (vsync); with SwiftShader (software, a weak-GPU stand-in) ~29 fps with shadows, ~37–38 without.
+- **Cloud (M6.4 round 2)**: `CloudModel.tsx` loads `/models/cloud.glb` (the M3 procedural pedestal
+  is the loading stand-in); the bouquet stands on its flat top and both drift together; a blob
+  ground shadow under it shrinks/fades with the drift. The inner floor of the wraps is at a third of
+  the bouquet's height (`floor_share`), so the leaves and greenery show.
+- **Light test**: `?lightTest=1` (development builds) swaps the bouquet for a `#bfbfbf` and a
+  white sphere; `pnpm shots` measures them into `light-test.json` (grey lit side R−B ≤ 8, white
+  lit side below 255, its shaded side light grey).
 - **Framing**: the camera distance fits the floating bouquet + pedestal for the stage's aspect ratio
   and, on desktop, uses a view offset so the bouquet sits below the stem counter. The drag hint is below the
   canvas, never over the pedestal.
@@ -145,3 +166,15 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   `pnpm models:compress` and `pnpm models:check`); they are preloaded so the 3 ↔ 4 stem swap never
   shows the procedural wrap, which remains the fallback for a size without a file. The optional
   `Stems` material (stem ends deep in the open bottom, seen only from below) keeps its colour.
+  Since M6.4 the paper and bow are faceted (`facet_sheet()` and `ribbon_strip(facet=…)` in
+  `build_wrap.py`): the same approved surfaces cut into big uneven triangles.
+- **Fillers**: every sprig's stem runs on down its axis to just under the inner floor (`floorY` in
+  `bouquet-layout.ts`, shared with `build_wrap.py` via the JSON), so no stem end floats; an anchor
+  may be longer (`scale`) to carry its leaves lower. `/models/filler_<kind>.glb` (eucalyptus, fern, dusty miller; `build_filler.py` →
+  `fillers.blend`), listed in `AVAILABLE_FILLER_MODELS`, preloaded, sharing geometry and materials
+  between sprigs (colours fixed from `sceneColors.filler`); a kind without a file gets a simple
+  procedural sprig.
+- **Review pack**: `pnpm shots` (`apps/web/scripts/shots.mjs`, Playwright) saves fixed shots to
+  `docs/review/<branch>/` (gitignored) with the api stubbed and the bouquet set through the
+  development-only `window.__bbDebug` (`scene/SceneDebug.tsx`); `--tag`, `--only`, `--query`
+  (e.g. `toneMapping=aces`). `pnpm --filter web montage` builds side-by-side sheets.

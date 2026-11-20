@@ -18,14 +18,14 @@ export function cameraModeFor(layout: LayoutMode): CameraMode {
 }
 
 export const CAMERA_FOV = 30;
-/** Point the camera orbits around (scene units): the middle of the floating bouquet. */
-export const CAMERA_TARGET = { x: 0, y: 0.22, z: 0 } as const;
+/** Point the camera orbits around (scene units): the middle of the cloud + bouquet set. */
+export const CAMERA_TARGET = { x: 0, y: 0.155, z: 0 } as const;
 /** Default view: a little above the bouquet, looking straight at its front. */
 export const CAMERA_ELEVATION = deg(6);
 /** Polar angle (from straight up) of the default view. */
 export const BASE_POLAR = Math.PI / 2 - CAMERA_ELEVATION;
-/** Half the size of what must stay in frame: pedestal bottom to the top of the back paper. */
-export const FRAME = { halfHeight: 0.31, halfWidth: 0.25 } as const;
+/** Half the size of what must stay in frame: the cloud's ground shadow to the top of the back paper. */
+export const FRAME = { halfHeight: 0.35, halfWidth: 0.25 } as const;
 /** Pixels of the stage covered by the desktop stem counter, so the bouquet is framed below it. */
 export const TOP_INSET_PX = 60;
 export const CAMERA_TWEEN_SECONDS = 0.6;
@@ -86,9 +86,7 @@ export function resetAzimuth(current: number): number {
 
 // ---- Floating bouquet
 
-/** Gap between the cloud pedestal and the bottom of the bouquet. */
-export const FLOAT_HEIGHT = 0.04;
-/** Slow up-and-down drift of the bouquet (desktop only). */
+/** Slow up-and-down drift of the cloud with the bouquet on it (desktop only). */
 export const BOB = {
   amplitude: 0.006,
   periodSeconds: 3.6,

@@ -37,18 +37,14 @@ const PUFFS: [number, number, number, number, number, 'top' | 'bottom'][] = [
 ];
 /** The pedestal is drawn at 70% of the M3 size, so the bouquet stays the hero. */
 export const PEDESTAL_SCALE = 0.7;
-/** Height of the top of the pedestal (after scaling): the bouquet floats above it. */
-export const PEDESTAL_TOP_Y = 0.016;
 /**
- * The scene lights are scaled up for three's physical light units (BuilderScene), which burns the
- * near-white cloud top to pure white; this brings it back to cream on screen.
+ * The M3 procedural cloud: now only the stand-in while /models/cloud.glb loads (CloudModel.tsx).
+ * Its top is at CLOUD_TOP_Y like the model's. `ref` gets the group for the landing dip.
  */
-const PEDESTAL_TONE = 0.78;
-
-/** The cloud the bouquet floats over (DESIGN.md §7). `ref` gets the group for the landing dip. */
 export const CloudPedestal = forwardRef<THREE.Group>(function CloudPedestal(_props, ref) {
-  const top = useMemo(() => shade(sceneColors.pedestalTop, PEDESTAL_TONE), []);
-  const bottom = useMemo(() => shade(sceneColors.pedestalBottom, PEDESTAL_TONE), []);
+  // Neutral tone mapping rolls the lit top off below white, so the tokens are used as they are.
+  const top = sceneColors.pedestalTop;
+  const bottom = sceneColors.pedestalBottom;
   return (
     <group ref={ref} scale={PEDESTAL_SCALE}>
       {PUFFS.map(([x, y, z, r, flatten, tone], i) => (

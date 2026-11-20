@@ -138,7 +138,10 @@ export interface SeedOption {
 
 const { papers, ribbons } = seedPalette;
 
-/** Papers and ribbons from the DESIGN.md §7 palette (blush + olive is the Figma bouquet). */
+/**
+ * Papers and ribbons from the DESIGN.md §7 palette. The first of each is the builder's default:
+ * blush paper + green ribbon (green replaced the Figma olive in M6.4).
+ */
 export const SEED_OPTIONS: SeedOption[] = [
   { type: 'paper', name: { th: 'บลัช', en: 'Blush' }, colorHex: papers.blush, priceSatang: 3_500 },
   { type: 'paper', name: { th: 'คราฟต์', en: 'Kraft' }, colorHex: papers.kraft, priceSatang: 3_000 },
@@ -150,8 +153,8 @@ export const SEED_OPTIONS: SeedOption[] = [
   { type: 'paper', name: { th: 'ฟ้า', en: 'Sky' }, colorHex: papers.sky, priceSatang: 3_500 },
   {
     type: 'ribbon',
-    name: { th: 'โอลีฟ', en: 'Olive' },
-    colorHex: ribbons.olive,
+    name: { th: 'เขียว', en: 'Green' },
+    colorHex: ribbons.green,
     priceSatang: 2_500,
   },
   {
@@ -175,6 +178,7 @@ export const RETIRED_SEED_OPTIONS: { type: OptionType; nameEn: string }[] = [
   { type: 'ribbon', nameEn: 'Dusty rose' },
   { type: 'ribbon', nameEn: 'Gold' },
   { type: 'ribbon', nameEn: 'Burgundy' },
+  { type: 'ribbon', nameEn: 'Olive' },
 ];
 
 export const SEED_DELIVERY_ZONES: { province: DeliveryProvince; feeSatang: number }[] = [

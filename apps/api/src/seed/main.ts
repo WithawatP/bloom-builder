@@ -24,7 +24,8 @@ async function main(): Promise<void> {
     const summary = await runSeed(app, env, { resetCatalog });
     logger.log(
       `done — ${resetCatalog ? `removed ${summary.removed} seed catalog documents, ` : ''}` +
-        `inserted ${summary.inserted} new documents. Totals: ${summary.flowers} flowers, ` +
+        `inserted ${summary.inserted} new documents, switched off ${summary.retired} retired options. ` +
+        `Totals: ${summary.flowers} flowers, ` +
         `${summary.lots} seed lots, ${summary.options} options, ${summary.deliveryZones} delivery zones, ` +
         `${summary.users} demo accounts (admin: ${env.SEED_ADMIN_EMAIL}, customer: ${env.SEED_CUSTOMER_EMAIL})`,
     );

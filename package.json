@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "layout:export": "pnpm --filter web layout:export",
     "models:compress": "node scripts/compress-models.mjs",
-    "models:check": "node scripts/check-models.mjs"
+    "models:check": "node scripts/check-models.mjs",
+    "shots": "pnpm --filter web shots"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

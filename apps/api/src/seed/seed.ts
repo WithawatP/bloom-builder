@@ -61,6 +61,8 @@ export interface SeedSummary {
   inserted: number;
   /** Seed-owned catalog documents removed by `resetCatalog`. */
   removed: number;
+  /** Retired seed options switched off by this run (e.g. the olive ribbon, replaced by green). */
+  retired: number;
 }
 
 const SEED_LOT_NOTE = (slug: string, n: number) => `[seed] ${slug} #${n}`;
@@ -68,8 +70,11 @@ const SEED_LOT_NOTE = (slug: string, n: number) => `[seed] ${slug} #${n}`;
 /**
  * Idempotent: every document is upserted by a natural key (slug, type+name, province, email,
  * flower+seed note), so running it again creates nothing new. Catalog rows and lots are only
- * written on insert, so admin edits and sold stock survive a re-run (unless `resetCatalog`). The two
- * demo accounts always get the role and password from the environment.
+ * written on insert, so admin edits and sold stock survive a re-run (unless `resetCatalog`). Options
+ * an earlier seed created and this one retired (RETIRED_SEED_OPTIONS) are switched off on every run
+ * — kept, not deleted, so presets and orders that use them still resolve (shown as discontinued) —
+ * so a plain re-run is enough after the catalog changes. The two demo accounts always get the role
+ * and password from the environment.
  */
 export async function runSeed(
   app: INestApplicationContext,
@@ -140,6 +145,16 @@ export async function runSeed(
       );
     }
   }
+
+  const retiredKeys = RETIRED_SEED_OPTIONS.map((o) => ({ type: o.type, 'name.en': o.nameEn }));
+  const retired = retiredKeys.length
+    ? (
+        await options.updateMany(
+          { $or: retiredKeys, isActive: true },
+          { $set: { isActive: false } },
+        )
+      ).modifiedCount
+    : 0;
 
   for (const [index, option] of SEED_OPTIONS.entries()) {
     count(
@@ -213,5 +228,6 @@ export async function runSeed(
     users: userCount,
     inserted,
     removed,
+    retired,
   };
 }

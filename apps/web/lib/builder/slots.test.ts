@@ -29,14 +29,14 @@ describe('bouquet slots', () => {
     expect([...FILL_ORDER].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it('fills top-centre → mid-left → mid-right → bottom → top-left → top-right', () => {
-    expect(fill(6).map((s) => s.slot)).toEqual([1, 3, 4, 5, 0, 2]);
+  it('fills middle-centre → top-left → top-right → front → middle-left → middle-right', () => {
+    expect(fill(6).map((s) => s.slot)).toEqual([3, 0, 1, 5, 2, 4]);
     expect(nextFreeSlot(fill(6))).toBeNull();
   });
 
   it('refills the first free slot after a removal', () => {
-    const stems = fill(5).filter((s) => s.slot !== 3);
-    expect(nextFreeSlot(stems)).toBe(3);
+    const stems = fill(5).filter((s) => s.slot !== 0);
+    expect(nextFreeSlot(stems)).toBe(0);
   });
 
   it('is small up to 3 stems and large from 4', () => {
@@ -53,11 +53,12 @@ describe('bouquet slots', () => {
 
   it('lays out small bouquets: 1 = centre, 2 = top pair, 3 = top pair + bottom', () => {
     expect(spots(fill(1))).toEqual({ s1: 'small-center' });
-    expect(spots(fill(2))).toEqual({ s1: 'small-topLeft', s2: 'small-topRight' });
+    // In reading order of their slots: s2 (top-left, 0), s3 (top-right, 1), s1 (middle, 3).
+    expect(spots(fill(2))).toEqual({ s1: 'small-topRight', s2: 'small-topLeft' });
     expect(spots(fill(3))).toEqual({
-      s1: 'small-topLeft',
-      s2: 'small-topRight',
-      s3: 'small-bottom',
+      s1: 'small-bottom',
+      s2: 'small-topLeft',
+      s3: 'small-topRight',
     });
   });
 
@@ -65,12 +66,12 @@ describe('bouquet slots', () => {
     const arrangement = arrangeBouquet(fill(4));
     expect(arrangement.size).toBe('large');
     expect(spots(fill(4))).toEqual({
-      s1: 'large-1',
-      s2: 'large-3',
-      s3: 'large-4',
+      s1: 'large-3',
+      s2: 'large-0',
+      s3: 'large-1',
       s4: 'large-5',
     });
-    expect(arrangement.emptySlots).toEqual([0, 2]);
+    expect(arrangement.emptySlots).toEqual([2, 4]);
     expect(arrangeBouquet(fill(3)).emptySlots).toEqual([]);
     expect(arrangeBouquet(fill(6)).emptySlots).toEqual([]);
   });
@@ -85,20 +86,20 @@ describe('bouquet slots', () => {
 
   it('keeps the left/right/bottom order when shrinking from a bouquet with gaps', () => {
     // Top-left, top-right and bottom are left after removing the others.
-    const stems = [stem('tl', 0), stem('tr', 2), stem('b', 5)];
+    const stems = [stem('tl', 0), stem('tr', 1), stem('b', 5)];
     expect(spots(stems)).toEqual({ tl: 'small-topLeft', tr: 'small-topRight', b: 'small-bottom' });
-    // Adding a 4th fills top-centre; the others go back to their large slots.
+    // Adding a 4th fills the middle centre; the others go back to their large slots.
     const grown = [...stems, stem('new', nextFreeSlot(stems)!)];
-    expect(spots(grown)).toEqual({ tl: 'large-0', tr: 'large-2', b: 'large-5', new: 'large-1' });
+    expect(spots(grown)).toEqual({ tl: 'large-0', tr: 'large-1', b: 'large-5', new: 'large-3' });
   });
 
   it('a swap in a small bouquet swaps the two positions', () => {
     const [a, b, c] = fill(3);
     const swapped = [{ ...a!, slot: b!.slot }, { ...b!, slot: a!.slot }, c!];
     expect(spots(swapped)).toEqual({
-      s1: 'small-topRight',
-      s2: 'small-topLeft',
-      s3: 'small-bottom',
+      s1: 'small-topLeft',
+      s2: 'small-bottom',
+      s3: 'small-topRight',
     });
   });
 });

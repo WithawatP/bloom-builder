@@ -1,11 +1,11 @@
 // Fixed bouquet slots (docs/SPEC.md §6 "ช่องวางดอก").
 //
-// Every stem stores a slot of the LARGE bouquet — six slots stepped like a triangle, numbered in
-// reading order:
+// Every stem stores a slot of the LARGE bouquet — six slots in a 2-3-1 upside-down triangle
+// (M6.4), numbered in reading order:
 //
-//        0   1   2        top row: highest, at the back
-//          3   4          middle row
-//            5            bottom row: lowest, at the front
+//          0   1          top row: highest, at the back
+//        2   3   4        middle row (3 level with it, or a little behind)
+//            5            front: lowest
 //
 // New stems take the first free slot of FILL_ORDER. Up to SMALL_BOUQUET_MAX stems make a small
 // bouquet, which is only a different rendering: its stems are laid out in the reading order of
@@ -19,8 +19,8 @@ export type SlotIndex = 0 | 1 | 2 | 3 | 4 | 5;
 export const SLOT_COUNT = 6;
 export const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3, 4, 5];
 
-/** top-centre → middle-left → middle-right → bottom → top-left → top-right */
-export const FILL_ORDER: readonly SlotIndex[] = [1, 3, 4, 5, 0, 2];
+/** middle-centre → top-left → top-right → front → middle-left → middle-right */
+export const FILL_ORDER: readonly SlotIndex[] = [3, 0, 1, 5, 2, 4];
 
 export const SMALL_BOUQUET_MAX = 3;
 

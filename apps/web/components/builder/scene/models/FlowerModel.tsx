@@ -30,6 +30,9 @@ function GltfFlower({ url, colorHex }: { url: string; colorHex: string }) {
     copy.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh) return;
+      // The bouquet's real-time shadow (BuilderScene KeyLight): flowers cast and receive.
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       const ao = mesh.geometry.hasAttribute('color');
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         if (ao && !material.vertexColors) {

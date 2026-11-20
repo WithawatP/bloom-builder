@@ -19,7 +19,7 @@ describe('builder actions (tap / drop)', () => {
   const selected = () => ctx.ui.getState().selectedStemId;
 
   beforeEach(() => {
-    ctx = setup(4); // slots: s1 → 1, s2 → 3, s3 → 4, s4 → 5
+    ctx = setup(4); // slots: s1 → 3, s2 → 0, s3 → 1, s4 → 5 (2 and 4 empty)
   });
 
   it('tap selects, tapping the same stem again deselects', () => {
@@ -33,7 +33,7 @@ describe('builder actions (tap / drop)', () => {
   it('tap one stem then another swaps them and clears the selection', () => {
     ctx.actions.tapStem('s1');
     expect(ctx.actions.tapStem('s4')).toBe('swapped');
-    expect(slots()).toMatchObject({ s1: 5, s4: 1 });
+    expect(slots()).toMatchObject({ s1: 5, s4: 3 });
     expect(selected()).toBeNull();
     expect(ctx.ui.getState().arrangeEvent).toMatchObject({
       kind: 'swap',
@@ -50,11 +50,11 @@ describe('builder actions (tap / drop)', () => {
     expect(slots()).toEqual(before);
   });
 
-  it('tapping a leaf moves the selected stem into that empty slot', () => {
-    expect(ctx.actions.tapEmptySlot(0)).toBe('none');
+  it('tapping an empty slot moves the selected stem into it', () => {
+    expect(ctx.actions.tapEmptySlot(2)).toBe('none');
     ctx.actions.tapStem('s4');
-    expect(ctx.actions.tapEmptySlot(0)).toBe('moved');
-    expect(slots()).toMatchObject({ s4: 0 });
+    expect(ctx.actions.tapEmptySlot(2)).toBe('moved');
+    expect(slots()).toMatchObject({ s4: 2 });
     expect(ctx.ui.getState().arrangeEvent).toMatchObject({ kind: 'move', stemId: 's4' });
   });
 
@@ -66,7 +66,7 @@ describe('builder actions (tap / drop)', () => {
 
   it('drop on a stem swaps, on an empty slot moves, elsewhere snaps back', () => {
     expect(ctx.actions.dropStem('s1', { kind: 'stem', stemId: 's2' })).toBe('swapped');
-    expect(slots()).toMatchObject({ s1: 3, s2: 1 });
+    expect(slots()).toMatchObject({ s1: 0, s2: 3 });
     expect(ctx.actions.dropStem('s1', { kind: 'slot', slot: 2 })).toBe('moved');
     expect(slots()).toMatchObject({ s1: 2 });
     const before = slots();

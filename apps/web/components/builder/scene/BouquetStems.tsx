@@ -6,19 +6,23 @@
 //   with elastic.out(1, 0.55) (450ms) — reduced motion: it just fades in (150ms) in place;
 // - when slots change (swap, move, small ↔ large bouquet, undo) stems glide to their new pose;
 // - tap = select / swap with the selected stem; drag = follow the pointer, then drop on another
-//   stem (swap), on a leaf (move into that empty slot) or anywhere else (glide back).
-// Empty slots of a large bouquet hold decorative leaves (not stems, not priced, not in state).
-import { type CatalogFlower, sceneColors, sceneLighting, themeColors } from '@bloom-builder/shared';
+//   stem (swap), on an empty slot (move there) or anywhere else (glide back).
+// Filler greenery (Fillers.tsx, lib/builder/fillers.ts) surrounds the heads and fills empty slots
+// of a large bouquet — decoration, not stems: no price, not in state, no pointer events. An empty
+// slot keeps an invisible target at its head, so tapping it (or dropping a stem on it) still works.
+import { type CatalogFlower, sceneLighting, themeColors } from '@bloom-builder/shared';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { HEAD_RADIUS, headCentre, STEM_LENGTH, stemPose } from '@/lib/builder/bouquet-layout';
+import { HEAD_RADIUS, headCentre, stemPose } from '@/lib/builder/bouquet-layout';
+import { fillerPlacements } from '@/lib/builder/fillers';
 import { arrangeBouquet, type SlotIndex, type Spot, spotKey } from '@/lib/builder/slots';
 import { builderActions, type DropTarget } from '@/stores/builder-actions';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { TARGET as CAMERA_TARGET } from './CameraRig';
+import { Fillers } from './Fillers';
 import { FlowerModel } from './models/FlowerModel';
 
 const DRAG_THRESHOLD_PX = 4;
@@ -353,81 +357,22 @@ function StemNode({
   );
 }
 
-// Decorative leaves for an empty slot of a large bouquet: a low rosette spreading sideways at the
-// height of the missing head, filling the mouth of the paper (no stem to show).
-const leafGeometry = (() => {
-  const g = new THREE.ConeGeometry(0.02, 0.075, 4, 1);
-  g.scale(1, 1, 0.22);
-  g.translate(0, 0.0375, 0);
-  return g;
-})();
-const LEAVES = Array.from({ length: 5 }, (_, i) => ({
-  spin: (i / 5) * Math.PI * 2 + 0.3,
-  // Nearly flat, every other leaf a little more upright.
-  tilt: i % 2 ? 1.05 : 1.3,
-  y: STEM_LENGTH - (i % 2 ? 0.004 : 0.012),
-  color: i % 2 ? sceneColors.foliageLight : sceneColors.foliage,
-}));
+/** Invisible target over an empty slot's head: tap = move the selected stem there. */
+const emptySlotTarget = new THREE.SphereGeometry(HEAD_RADIUS, 8, 6);
 
-function LeafSprig({
-  slot,
-  hovered,
-  reducedMotion,
-}: {
-  slot: SlotIndex;
-  hovered: boolean;
-  reducedMotion: boolean;
-}) {
-  const group = useRef<THREE.Group>(null);
-  const invalidate = useThree((s) => s.invalidate);
-  const pose = poseFor({ size: 'large', slot });
-
-  // Pop in (springy), or appear at once under reduced motion.
-  useLayoutEffect(() => {
-    const node = group.current;
-    if (!node || reducedMotion) return;
-    const tween = gsap.fromTo(
-      node.scale,
-      { x: 0.01, y: 0.01, z: 0.01 },
-      { x: 1, y: 1, z: 1, duration: 0.35, ease: 'back.out(1.6)', onUpdate: invalidate },
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [invalidate, reducedMotion]);
-
-  const firstHover = useRef(true);
-  useEffect(() => {
-    // Skip the mount so the pop-in keeps control of the scale.
-    if (firstHover.current) {
-      firstHover.current = false;
-      return;
-    }
-    group.current?.scale.setScalar(hovered ? HOVER_SCALE : 1);
-    invalidate();
-  }, [hovered, invalidate]);
-
+function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
+  const centre = headCentre({ size: 'large', slot });
   return (
-    <group
-      ref={group}
-      position={pose.position}
-      quaternion={pose.quaternion}
+    <mesh
+      geometry={emptySlotTarget}
+      position={[centre.x, centre.y, centre.z]}
       onClick={(event) => {
         event.stopPropagation();
         builderActions.tapEmptySlot(slot);
       }}
     >
-      {LEAVES.map((leaf, i) => (
-        <mesh
-          key={i}
-          geometry={leafGeometry}
-          position={[0, leaf.y, 0]}
-          rotation={[leaf.tilt, leaf.spin, 0, 'YXZ']}
-        >
-          <meshStandardMaterial color={leaf.color} flatShading roughness={0.85} />
-        </mesh>
-      ))}
-    </group>
+      <meshBasicMaterial visible={false} />
+    </mesh>
   );
 }
 
@@ -452,9 +397,10 @@ export function BouquetStems({
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const arrangement = useMemo(() => arrangeBouquet(stems), [stems]);
+  const fillers = useMemo(() => fillerPlacements(stems), [stems]);
   const stemsById = useMemo(() => new Map(stems.map((s) => [s.id, s])), [stems]);
 
-  // Every place a dragged stem can be dropped: the other stems and the leaves.
+  // Every place a dragged stem can be dropped: the other stems and the empty slots.
   const targets = useMemo(
     () => [
       ...arrangement.placements.map((p) => ({
@@ -534,13 +480,15 @@ export function BouquetStems({
         );
       })}
       {arrangement.emptySlots.map((slot) => (
-        <LeafSprig
-          key={`leaf-${slot}`}
-          slot={slot}
-          hovered={hoverKey === `slot:${slot}`}
-          reducedMotion={reducedMotion}
-        />
+        <EmptySlotTarget key={`slot-${slot}`} slot={slot} />
       ))}
+      <Fillers
+        placements={fillers}
+        hoveredSlot={
+          hoverKey?.startsWith('slot:') ? (Number(hoverKey.slice(5)) as SlotIndex) : null
+        }
+        reducedMotion={reducedMotion}
+      />
     </group>
   );
 }

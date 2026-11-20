@@ -29,13 +29,13 @@ describe('builder store', () => {
   it('adds a stem in the first slot of the fill order and returns it', () => {
     const result = state().addStem(rose);
     expect(result.ok).toBe(true);
-    expect(state().stems).toEqual([{ id: 's1', flowerId: 'rose', slot: 1 }]);
+    expect(state().stems).toEqual([{ id: 's1', flowerId: 'rose', slot: 3 }]);
     expect(result).toEqual({ ok: true, stem: state().stems[0] });
   });
 
-  it('fills the slots in order: top-centre, mid-left, mid-right, bottom, top-left, top-right', () => {
+  it('fills the slots in order: middle-centre, top-left, top-right, front, mid-left, mid-right', () => {
     for (let i = 0; i < MAX_STEMS_PER_BOUQUET; i++) state().addStem(rose);
-    expect(state().stems.map((s) => s.slot)).toEqual([1, 3, 4, 5, 0, 2]);
+    expect(state().stems.map((s) => s.slot)).toEqual([3, 0, 1, 5, 2, 4]);
   });
 
   it(`refuses the ${MAX_STEMS_PER_BOUQUET + 1}th stem with bouquet_full`, () => {
@@ -52,25 +52,25 @@ describe('builder store', () => {
 
   it('a removed slot is the next one filled', () => {
     for (let i = 0; i < 5; i++) state().addStem(rose);
-    state().removeStem('s2'); // slot 3
+    state().removeStem('s2'); // slot 0
     state().addStem(rose);
-    expect(slots().s6).toBe(3);
+    expect(slots().s6).toBe(0);
   });
 
   it('swaps two stems', () => {
     state().addStem(rose);
     state().addStem(peony);
     state().swapStems('s1', 's2');
-    expect(slots()).toEqual({ s1: 3, s2: 1 });
+    expect(slots()).toEqual({ s1: 0, s2: 3 });
     expect(state().stems.map((s) => s.flowerId)).toEqual(['rose', 'peony']);
   });
 
   it('moves a stem to an empty slot, or swaps when the slot is taken', () => {
-    for (let i = 0; i < 4; i++) state().addStem(rose); // slots 1, 3, 4, 5
+    for (let i = 0; i < 4; i++) state().addStem(rose); // slots 3, 0, 1, 5
+    state().moveStemToSlot('s4', 2);
+    expect(slots()).toEqual({ s1: 3, s2: 0, s3: 1, s4: 2 });
     state().moveStemToSlot('s4', 0);
-    expect(slots()).toEqual({ s1: 1, s2: 3, s3: 4, s4: 0 });
-    state().moveStemToSlot('s4', 3);
-    expect(slots()).toEqual({ s1: 1, s2: 0, s3: 4, s4: 3 });
+    expect(slots()).toEqual({ s1: 3, s2: 2, s3: 1, s4: 0 });
   });
 
   it('undoes a swap and a move one step at a time', () => {
@@ -79,7 +79,7 @@ describe('builder store', () => {
     state().swapStems('s1', 's4');
     state().moveStemToSlot('s2', 2);
     state().undo();
-    expect(slots()).toEqual({ ...added, s1: 5, s4: 1 });
+    expect(slots()).toEqual({ ...added, s1: 5, s4: 3 });
     state().undo();
     expect(slots()).toEqual(added);
   });
@@ -88,7 +88,7 @@ describe('builder store', () => {
     state().addStem(rose);
     state().swapStems('s1', 's1');
     state().swapStems('s1', 'missing');
-    state().moveStemToSlot('s1', 1);
+    state().moveStemToSlot('s1', 3);
     state().moveStemToSlot('missing', 0);
     expect(state().history).toHaveLength(1);
   });
