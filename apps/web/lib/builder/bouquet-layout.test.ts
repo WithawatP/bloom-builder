@@ -311,7 +311,7 @@ describe('filler greenery', () => {
   function axis(size: BouquetSize, anchor: FillerAnchor, from = 0, steps = 40) {
     const { bottom, direction } = fillerPose(size, anchor);
     return Array.from({ length: steps + 1 }, (_, i) => {
-      const d = (from + ((1 - from) * i) / steps) * FILLER_LENGTH;
+      const d = (from + ((1 - from) * i) / steps) * FILLER_LENGTH * (anchor.scale ?? 1);
       return {
         x: bottom.x + direction.x * d,
         y: bottom.y + direction.y * d,
@@ -346,9 +346,10 @@ describe('filler greenery', () => {
     const cone = CONE[s.size];
     for (const p of axis(s.size, s.anchor, FILLER_LEAF_START)) {
       const angle = angleOf(p.x, p.z);
-      // Within FILLER_RADIUS of the axis: the widest the leaves reach, on the wall's side.
-      if (p.y + FILLER_RADIUS > mouthHeightAt(cone, angle) + FILLER_RADIUS) continue;
-      expect(Math.hypot(p.x, p.z) + FILLER_RADIUS + FILLER_WALL_MARGIN).toBeLessThanOrEqual(
+      // Within FILLER_RADIUS (× the anchor's scale) of the axis: the widest the leaves reach.
+      if (p.y > mouthHeightAt(cone, angle)) continue;
+      const reach = FILLER_RADIUS * (s.anchor.scale ?? 1);
+      expect(Math.hypot(p.x, p.z) + reach + FILLER_WALL_MARGIN).toBeLessThanOrEqual(
         innerRadiusAt(cone, p.y, angle),
       );
     }

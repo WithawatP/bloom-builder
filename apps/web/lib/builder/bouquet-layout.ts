@@ -313,6 +313,20 @@ export function mouthLowY(cone: ConeShape): number {
   return cone.edge.front.y;
 }
 
+// ---- The floor inside the cone (M6.4)
+
+/**
+ * The PaperInner floor inside the cone sits this share of the way from the bottom of the paper to
+ * the back of the mouth: low enough that the flowers' leaves and the greenery show above it.
+ */
+export const FLOOR_SHARE = 1 / 3;
+
+/** Height of the floor inside the cone of `size` (the wrap models build it here). */
+export function floorY(size: BouquetSize): number {
+  const cone = CONE[size];
+  return cone.bottomY + FLOOR_SHARE * (mouthHeightAt(cone, Math.PI) - cone.bottomY);
+}
+
 // ---- Filler greenery (M6.4)
 //
 // Free decoration the scene adds by itself (not a product: no price, no stock, not saved): sprigs
@@ -342,6 +356,11 @@ export interface FillerAnchor {
   tip: Vec3;
   spin: number;
   near: readonly string[];
+  /**
+   * Length × FILLER_LENGTH (default 1): a longer sprig from the same tip roots deeper and carries
+   * its leaves lower, where its stem would otherwise show; its leaves reach FILLER_RADIUS × this.
+   */
+  scale?: number;
 }
 
 /**
@@ -377,12 +396,14 @@ export const FILLER_ANCHORS: Readonly<Record<BouquetSize, readonly FillerAnchor[
     },
   ],
   small: [
-    // Up between the two top heads (behind them, over the bottom head), beside the bottom head,
-    // and low at the left: the narrow small wrap hides anything further out.
+    // Up between the two top heads (behind them, over the bottom head), lower on that line, and
+    // beside the bottom head: the narrow small wrap hides anything further out.
     {
       id: 'back',
       tip: { x: 0, y: 0.325, z: -0.035 },
       spin: 3,
+      // Between two heads its stem shows down to the V: longer, so the leaves start inside it.
+      scale: 1.45,
       near: ['small-topLeft', 'small-topRight', 'small-center'],
     },
     {
@@ -397,11 +418,12 @@ export const FILLER_ANCHORS: Readonly<Record<BouquetSize, readonly FillerAnchor[
       spin: -1,
       near: ['small-bottom', 'small-topRight'],
     },
+    // Lower on the same centre line as `back`: leaves where its stem would show between two heads.
     {
-      id: 'left',
-      tip: { x: -0.055, y: 0.256, z: 0.012 },
-      spin: 0.5,
-      near: ['small-topLeft', 'small-center'],
+      id: 'backLow',
+      tip: { x: 0.012, y: 0.246, z: -0.018 },
+      spin: 1.6,
+      near: ['small-topLeft', 'small-topRight', 'small-center'],
     },
   ],
 };
@@ -454,7 +476,11 @@ export interface FillerPose {
 }
 
 /** A sprig aimed from the neck of the cone at `anchor.tip`, `scale` × FILLER_LENGTH long. */
-export function fillerPose(size: BouquetSize, anchor: FillerAnchor, scale = 1): FillerPose {
+export function fillerPose(
+  size: BouquetSize,
+  anchor: FillerAnchor,
+  scale = anchor.scale ?? 1,
+): FillerPose {
   const gather = gatherPoint(CONE[size]);
   const length = distance(anchor.tip, gather);
   const direction = {
@@ -518,6 +544,8 @@ function sizeReference(size: 'large' | 'small') {
       edgeProfile: edgeProfile(cone),
     },
     neck: { y: round(cone.neckY), radius: round(cone.neckRadius) },
+    // The PaperInner floor inside the cone (FLOOR_SHARE of bottom → back of the mouth).
+    floorY: round(floorY(size)),
     backdropY: round(cone.backdropY),
     bottom: { y: round(cone.bottomY), radius: round(cone.bottomRadius) },
     // Tips of the filler sprigs round the heads (FILLER_ANCHORS), as guides for the models.

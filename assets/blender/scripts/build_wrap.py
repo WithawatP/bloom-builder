@@ -72,7 +72,6 @@ OPTS = {
         "tri_budget": 3000,
         # --- faceted style (DESIGN.md §7, M6.4): the same surfaces, cut into big uneven triangles
         "facet": True,
-        "floor_share": 1 / 3,  # the inner floor: this share of the bottom → back-of-mouth height
         "facet_keep": 0.34,  # share of the inner grid points kept (the rest become big facets)
         "facet_near_head": 0.02,  # every point this close to a head guide stays (clearance holds)
         "facet_keep_ridge": 0.75,  # …on the broad folds' ridges and the edge's corner columns
@@ -947,14 +946,12 @@ def build_stems(L, o, coll, mats, hole):
 
 
 def build_floor(L, o, coll, mats, tree):
-    """PaperInner floor inside the cone, so you never look down the sheet to the band: at
-    `floor_share` of the way from the bottom of the paper to the back of the mouth (M6.4: a third,
-    low enough that the flowers' leaves and the filler greenery show above it), and always above
-    the band."""
+    """PaperInner floor inside the cone, so you never look down the sheet to the band: at the
+    layout's `floorY` (a third of the way from the bottom of the paper to the back of the mouth,
+    M6.4: low enough that the flowers' leaves and the filler greenery show above it), and always
+    above the band."""
     n_y, low = L["neck"]["y"], L["mouth"]["edge"]["front"]["y"]
-    bottom = L["bottom"]["y"]
-    y = bottom + o["floor_share"] * (mouth_height(L, math.pi) - bottom)
-    y = max(y, n_y + ribbon_width(L, o) / 2 + 0.1 * L["neck"]["radius"])
+    y = max(L["floorY"], n_y + ribbon_width(L, o) / 2 + 0.1 * L["neck"]["radius"])
     k = 16
     ring = []
     for i in range(k):

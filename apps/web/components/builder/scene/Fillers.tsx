@@ -16,7 +16,12 @@ import { useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { FILLER_LEAF_START, FILLER_LENGTH, FILLER_RADIUS } from '@/lib/builder/bouquet-layout';
+import {
+  FILLER_LEAF_START,
+  FILLER_LENGTH,
+  FILLER_RADIUS,
+  floorY,
+} from '@/lib/builder/bouquet-layout';
 import type { FillerKind, FillerPlacement } from '@/lib/builder/fillers';
 import type { SlotIndex } from '@/lib/builder/slots';
 import { AVAILABLE_FILLER_MODELS } from './models/available-models';
@@ -115,6 +120,16 @@ function ProceduralFiller({ kind }: { kind: FillerKind }) {
   );
 }
 
+/** The stem below a sprig's model, down to just under the floor of the cone: no stem ends float. */
+const stemExtension = (() => {
+  const g = new THREE.CylinderGeometry(0.0013, 0.0017, 1, 5, 1);
+  g.translate(0, -0.5, 0); // top at the origin, 1 long downwards
+  return g;
+})();
+/** How far the extension reaches into the floor, and up into the model's own stem. */
+const FLOOR_SINK = 0.004;
+const STEM_OVERLAP = 0.006;
+
 function Sprig({
   placement,
   hovered,
@@ -158,9 +173,29 @@ function Sprig({
     };
   }, [size, reducedMotion, invalidate]);
 
+  // World length from the model's base down the axis to just under the floor, in the sprig's own
+  // (scaled) units.
+  const reach = (bottom.y - (floorY(placement.size) - FLOOR_SINK)) / Math.max(direction.y, 0.2);
+  const extension = reach > 0 ? reach / scale + STEM_OVERLAP : 0;
   const fallback = <ProceduralFiller kind={placement.kind} />;
   return (
     <group ref={group} position={[bottom.x, bottom.y, bottom.z]} quaternion={quaternion}>
+      {extension > 0 && (
+        <mesh
+          geometry={stemExtension}
+          position={[0, STEM_OVERLAP, 0]}
+          scale={[1, extension, 1]}
+          raycast={noRaycast}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial
+            color={sceneColors.filler[placement.kind].stem}
+            flatShading
+            roughness={0.9}
+          />
+        </mesh>
+      )}
       {AVAILABLE_FILLER_MODELS.has(placement.kind) ? (
         <Suspense fallback={fallback}>
           <GltfFiller kind={placement.kind} />

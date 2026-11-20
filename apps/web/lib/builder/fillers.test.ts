@@ -66,11 +66,14 @@ describe('filler greenery placement', () => {
     expect(after.some((p) => p.slot === 4)).toBe(false);
   });
 
-  it('keeps every tip where the layout puts it, sprigs no longer than FILLER_LENGTH', () => {
+  it('keeps every tip where the layout puts it, sprigs no longer than their anchor allows', () => {
     const placements = fillerPlacements(stems([3, 'a'], [0, 'b'], [1, 'c'], [5, 'd']));
     for (const p of placements) {
-      expect(p.pose.scale).toBeGreaterThan(0.8);
-      expect(p.pose.scale).toBeLessThanOrEqual(1);
+      const anchor0 = [...FILLER_ANCHORS.large, ...Object.values(EMPTY_SLOT_FILLERS).flat()].find(
+        (a) => p.key.startsWith(`${a.id}:`),
+      )!;
+      expect(p.pose.scale / (anchor0.scale ?? 1)).toBeGreaterThan(0.8);
+      expect(p.pose.scale / (anchor0.scale ?? 1)).toBeLessThanOrEqual(1);
       const tip = {
         x: p.pose.bottom.x + p.pose.direction.x * FILLER_LENGTH * p.pose.scale,
         y: p.pose.bottom.y + p.pose.direction.y * FILLER_LENGTH * p.pose.scale,

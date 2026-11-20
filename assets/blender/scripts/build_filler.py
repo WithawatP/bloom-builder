@@ -294,7 +294,9 @@ def build_eucalyptus(G, o, coll, mats):
     leaves = mesh_object("eucalyptus_leaves", coll, verts, faces, mats["Leaf"])
     solidify(leaves, o["thickness"] * R)
     finish(leaves)
-    return {"leaves": leaves, "stem": build_stem(G, o, coll, mats["Stem"], name="eucalyptus_stem")}
+    # The stem ends just above the last pair (a bare tip would read as a stick over the flowers).
+    top = o["pair_span"][1] + 0.03
+    return {"leaves": leaves, "stem": build_stem(G, o, coll, mats["Stem"], top=top, name="eucalyptus_stem")}
 
 
 def build_fern(G, o, coll, mats):

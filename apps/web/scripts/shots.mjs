@@ -140,6 +140,13 @@ const MOBILE = { width: 375, height: 812 };
 const THREE_QUARTER = -Math.PI / 4; // front-left, the lit side
 
 const SHOTS = [
+  // Small bouquets of one and two stems (the first slots of FILL_ORDER).
+  { name: 'desktop-small-1', viewport: DESKTOP, stems: stems([3, FLOWERS.tulip]) },
+  {
+    name: 'desktop-small-2',
+    viewport: DESKTOP,
+    stems: stems([3, FLOWERS.tulip], [0, FLOWERS.tulipWhite]),
+  },
   {
     // Three stems make a small bouquet (SPEC §6: 1–3 stems), here on the desktop layout.
     name: 'desktop-large-3',

@@ -22,7 +22,7 @@ import type { BouquetStem } from './types';
 export const FILLER_KINDS = ['eucalyptus', 'fern', 'dustymiller'] as const;
 export type FillerKind = (typeof FILLER_KINDS)[number];
 
-/** Sprigs come 85–100% of FILLER_LENGTH long (tips fixed, so they never reach further). */
+/** Sprigs come 85–100% of their anchor's length (tips fixed, so they never reach further). */
 const SCALE_RANGE = [0.85, 1] as const;
 /** Spin varies by up to ± this round the anchor's own (radians). */
 const SPIN_JITTER = 0.5;
@@ -68,7 +68,8 @@ export function fillerPlacements(stems: readonly BouquetStem[]): FillerPlacement
     const neighbours = anchor.near.map((key) => `${key}:${flowerAt.get(key) ?? 'empty'}`);
     const hash = hashString(`${anchor.id}#${neighbours.join('|')}`);
     const kind = FILLER_KINDS[(index + hash) % FILLER_KINDS.length]!;
-    const scale = SCALE_RANGE[0] + (SCALE_RANGE[1] - SCALE_RANGE[0]) * unit(hash, 1);
+    const scale =
+      (anchor.scale ?? 1) * (SCALE_RANGE[0] + (SCALE_RANGE[1] - SCALE_RANGE[0]) * unit(hash, 1));
     const spin = anchor.spin + (unit(hash, 2) * 2 - 1) * SPIN_JITTER;
     return {
       key: `${anchor.id}:${kind}`,
