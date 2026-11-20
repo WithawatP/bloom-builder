@@ -1,7 +1,8 @@
 import { DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET, validateEnv } from './env';
 
 describe('validateEnv', () => {
-  const uri = 'mongodb://localhost:27017/bloom_builder?replicaSet=rs0';
+  const uri =
+    'mongodb+srv://user:pass@cluster0.example.mongodb.net/bloom-builder-dev?retryWrites=true';
   const accessSecret = 'a'.repeat(32);
   const refreshSecret = 'r'.repeat(32);
 

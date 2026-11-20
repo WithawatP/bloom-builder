@@ -13,7 +13,7 @@ const RETRY_DELAY_MS = 5_000;
 
 /**
  * The MongoDB driver only auto-reconnects after a connection has been established once.
- * If the api starts while MongoDB is down (e.g. docker not up yet), this retries the
+ * If the api starts while MongoDB is down (e.g. Atlas unreachable: network down, IP not on the access list), this retries the
  * initial connection until it succeeds.
  */
 @Injectable()
