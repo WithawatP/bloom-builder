@@ -11,16 +11,11 @@
 // bouquet, which is only a different rendering: its stems are laid out in the reading order of
 // their slots (1 = centre, 2 = the top pair, 3 = top pair + bottom). Growing or shrinking never
 // rewrites the slots, so the order the customer arranged survives both ways.
+import { FILL_ORDER, isSlotIndex, SLOT_COUNT, type SlotIndex, SLOTS } from '@bloom-builder/shared';
 import type { BouquetStem } from './types';
 
-export type SlotIndex = 0 | 1 | 2 | 3 | 4 | 5;
-
-/** Drawn for exactly MAX_STEMS_PER_BOUQUET stems (slots.test.ts checks they match). */
-export const SLOT_COUNT = 6;
-export const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3, 4, 5];
-
-/** middle-centre → top-left → top-right → front → middle-left → middle-right */
-export const FILL_ORDER: readonly SlotIndex[] = [3, 0, 1, 5, 2, 4];
+// The slot numbers, count and fill order are shared with the api (presets, orders).
+export { FILL_ORDER, isSlotIndex, SLOT_COUNT, type SlotIndex, SLOTS };
 
 export const SMALL_BOUQUET_MAX = 3;
 
@@ -40,10 +35,6 @@ export type Spot = { size: 'large'; slot: SlotIndex } | { size: 'small'; positio
 
 export function spotKey(spot: Spot): string {
   return spot.size === 'large' ? `large-${spot.slot}` : `small-${spot.position}`;
-}
-
-export function isSlotIndex(value: number): value is SlotIndex {
-  return Number.isInteger(value) && value >= 0 && value < SLOT_COUNT;
 }
 
 export function bouquetSize(stemCount: number): BouquetSize {

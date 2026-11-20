@@ -15,7 +15,7 @@
 | ราคา | ราคาต่อดอก × จำนวน + กระดาษ + โบว์ + **ค่าจัดช่อ 100 บาท/ช่อ** + ค่าส่ง |
 | จำกัด | สูงสุด **6 ดอก/ช่อ**, กระดาษ 1, โบว์ 1 |
 | สต็อก | ตัดจริง ดอกที่หมดขึ้น **Sold Out** |
-| Preset ที่มีดอกหมด | ดอกนั้นใน 3D เป็นสีเทาจาง + หน้าสรุปราคาขึ้น Sold Out ที่ชื่อดอก + สั่งไม่ได้จนกว่าจะเอาออก |
+| Preset ที่มีดอกหมด | (M3.4) การ์ด Preset ขึ้นสถานะ "ดอกหมด: <ชื่อดอก>" · ตอนเปิดเข้า builder **ข้ามดอกที่หมด/ไม่พอ** แล้วแจ้งว่าข้ามดอกไหน (ช่อที่ได้จึงสั่งได้ทันที) · กระดาษ/โบว์ที่เลิกขายใช้ค่าเริ่มต้นแทนพร้อมแจ้ง — แทนกติกาเดิม (ดอกเทาใน 3D + สั่งไม่ได้จนกว่าจะเอาออก) |
 | Snapshot | เก็บ snapshot ช่อ (ข้อมูล + รูป) เป็นของจริงเมื่อ **ชำระเงินสำเร็จแล้วเท่านั้น** |
 | ประวัติคำสั่งซื้อ | มี แสดงเฉพาะ order ที่จ่ายแล้ว |
 | จัดส่ง | **กรุงเทพฯ และปทุมธานี** เท่านั้น เลือกวัน + ช่วงเวลา, ผู้รับคนละคนได้, มีข้อความการ์ด |
@@ -31,7 +31,7 @@
 ### สมมติฐานที่ใช้ไปก่อน (แก้ได้)
 - **A1** "6 ดอก" = 6 ก้านรวมกัน (ดอกชนิดเดียวกันซ้ำได้)
 - **A2** กระดาษและโบว์ **ไม่ตัดสต็อก** (ถือว่ามีเสมอ) — admin เปิด/ปิดการขายได้
-- **A3** Preset ครบ 5 แล้วกดเซฟ → ขึ้น modal ให้เลือกว่าจะ **แทนที่อันไหน** (ไม่ลบเองอัตโนมัติ)
+- **A3** Preset ครบ 5 แล้วกดเซฟ → พาไปแท็บ Preset ให้ **ลบ หรือบันทึกทับ** อันที่ต้องการ (ไม่ลบเองอัตโนมัติ, M3.4)
 - **A4** กล้อง **แยกตาม layout** (M3.1; M3.3 เหลือ 2 layout เลือกจากความกว้าง + แนวจอ): layout มือถือ (รวม iPad แนวตั้ง) เป็น "ไดโอรามามองด้านเดียว" (แรงบันดาลใจ Little Nightmares) หมุนได้จำกัด ±25° · เดสก์ท็อป (กว้าง ≥ 1024px และแนวนอน) หมุนรอบช่อได้ 360° แต่จำกัดมุมก้มเงย — รายละเอียดใน §6
 - **A5** ~~ตำแหน่งสุ่มในโซนช่อ~~ → **ช่องวางตายตัว 6 ช่อง** (M3.1): ดอกลงช่องว่างตามลำดับเติม จัดใหม่ด้วยการสลับช่อง — รายละเอียดใน §6
 - **A6** เริ่ม MVP ด้วยดอกไม้ **6–8 ชนิด** (จำนวนจริงไม่กระทบ schema)
@@ -136,6 +136,8 @@ export const CARD_MESSAGE_MAX = 150;
 }
 // index: { userId: 1, updatedAt: -1 }
 ```
+- name 1–40 ตัวอักษร (trim) · stems 1–6 slot ห้ามซ้ำ (`PRESET_SLOT_TAKEN`) · ดอก/กระดาษ/โบว์ต้องมีอยู่และเปิดขายตอนบันทึก (`PRESET_UNKNOWN_ITEM`) · ครบ `MAX_PRESETS_PER_USER` แล้วสร้างไม่ได้ (`409 PRESET_LIMIT`) · **ไม่จอง stock** · ไม่เก็บใบแซม (สร้างจาก stems ตอนแสดงผล)
+- อ่านทุกครั้งได้สถานะเทียบ catalog วันนี้ (`availability`): `ok` / `sold_out` (ดอกไหน ต้องการ/เหลือกี่ก้าน — รวมดอกที่ถูกลบหรือปิดขาย) / `discontinued` (กระดาษ/โบว์ที่เลิกขาย ชื่ออะไร) + `priceSatang` = ราคาวันนี้ของสิ่งที่จะโหลดได้จริง (ฟังก์ชันราคาใน shared, กระดาษ/โบว์ที่เลิกขายคิดเป็นค่าเริ่มต้น)
 
 ### `orders`
 ```ts
@@ -249,7 +251,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 - กริดการ์ดทุก layout ใช้ความกว้างยืดหยุ่น (`minmax`) ไม่ใช้ความกว้างตายตัว การ์ดจึงไม่ซ้อนกัน
 - ตัวนับก้าน: เดสก์ท็อปเป็นจุด 6 จุด + "4 / 6 ก้าน" เหนือฉาก · layout มือถือเป็นแคปซูลแนวตั้งเล็ก (ไอคอนดอก + "4/6") อยู่ **overlay แถวเดียวกับปุ่มเครื่องมือ** (ตัวนับชิดซ้าย ปุ่มชิดขวา กึ่งกลางแนวตั้งร่วมกัน) ไม่บังช่อ · overlay รับ pointer เฉพาะปุ่ม พื้นที่ว่างยังลาก/หมุนฉากได้ · สั่นเมื่อเต็ม · `aria-label` "4 จาก 6 ก้าน"
-- แถบสรุป: ราคารวม · ปุ่ม เซฟ Preset / สั่งซื้อ
+- แถบสรุป: ราคารวม · ปุ่ม สั่งซื้อ · **บันทึก Preset** อยู่ที่ header ของ builder (chip "Preset n/5" + ปุ่มบันทึก ตามกรอบ Figma; มือถือแสดง n/5 บนปุ่ม)
 
 ### การเพิ่มดอก (หัวใจของความเป็นเกม)
 1. แตะการ์ดดอก (ทุกครั้งเพิ่มอีกหนึ่งก้าน, A1) → ดอก spawn ที่ตำแหน่งการ์ด (unproject จากจอ)
@@ -308,8 +310,10 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 - **เงา real-time เฉพาะในช่อ** (ดอกไม่ดูลอย): แสงหลัก castShadow · shadow camera ครอบแค่ช่อ · map 1024 (layout มือถือ 512) · PCF + radius (เทียบเท่า PCFSoft ซึ่ง three รุ่นนี้เลิกแล้ว) · ดอกไม้/ใบแซม cast · ดอกไม้/ใบแซม/กระดาษ receive · เงาเป็นเทาอุ่นโปร่ง (`shadow.intensity` 0.55) · เมฆไม่เกี่ยวกับเงานี้ · ไม่ใช้ post-processing หนัก (SSAO) ความนุ่มในร่องมาจาก AO ในโมเดล · `frameloop="demand"` ยังใช้ได้ (shadow map อัปเดตเฉพาะเฟรมที่ render)
 - **layout เดสก์ท็อปเท่านั้น** เมฆพร้อมช่อขยับขึ้นลงช้า ๆ (±0.006, รอบละ 3.6 วิ) เงาพื้นย่อและจางลงตามความสูง และหยุดเมื่อแท็บถูกซ่อน (`visibilitychange`) หรือไม่มีการโต้ตอบ 8 วิ แล้วลอยต่อเมื่อมีการโต้ตอบ — `frameloop="demand"` จึงไม่ render ทิ้งตอนไม่มีคนใช้ · layout มือถือช่อนิ่ง · ปิดเมื่อ `prefers-reduced-motion`
 
-### ดอกที่ Sold Out ใน Preset
-- material เป็นสีเทา + โปร่ง 50% + ไอคอนบนหัวดอก
+### Preset (M3.4)
+- **บันทึก**: ปุ่มบันทึกใน header → modal ตั้งชื่อ (ค่าเริ่มต้น "ช่อของฉัน n" เลขแรกที่ยังว่าง) · ช่อว่างบันทึกไม่ได้ · ครบ 5 → ปุ่มพาไปแท็บ Preset (A3) · session หมด → ไปหน้า login แล้วกลับมา ช่อเดิมยังอยู่ (ช่อที่จัดอยู่เก็บใน sessionStorage: stems/กระดาษ/โบว์ ไม่รวมประวัติ undo)
+- **แท็บ Preset ใน builder** และ **/account/presets**: การ์ดมีรูปย่อ 2-3-1 (สีดอก, ดอกที่หมดเป็นสีเทา) · ชื่อ · จำนวนก้าน · ราคาวันนี้ · สถานะ (พร้อมสั่ง / ดอกหมด: ชื่อ / เลิกขายแล้ว: ชื่อ) · ปุ่มเปิด · เมนู: เปลี่ยนชื่อ / บันทึกทับด้วยช่อปัจจุบัน / ลบ (ยืนยันก่อน)
+- **เปิด**: ช่อปัจจุบันไม่ว่าง → ยืนยันก่อน · โหลดเป็น undo 1 ขั้น · ก้านอยู่ slot เดิม · ดอกที่หมด/ไม่พอข้าม (เก็บก้านแรกตามเลข slot) แล้วแจ้งชื่อ · กระดาษ/โบว์ที่เลิกขายใช้อันแรกที่ขายอยู่ แล้วแจ้ง · จาก /account/presets ไป `/builder?preset=:id` แล้วโหลดที่นั่น
 
 ### Snapshot
 - ตอนกด checkout: ตั้งกล้องกลับมุมมาตรฐาน → render หนึ่งเฟรม → `canvas.toDataURL('image/png')` ขนาด 800×800 → แนบไปกับ checkout
@@ -392,7 +396,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | `/orders` · `/orders/:id` | ประวัติ + รายละเอียด (รูป snapshot, สถานะ timeline) |
 | `/account/profile` | แก้ชื่อ เบอร์ ภาษา เปลี่ยนรหัสผ่าน |
 | `/account/addresses` | CRUD ที่อยู่ + ตั้งที่อยู่หลัก |
-| `/account/presets` | รายการ Preset (รูปย่อ) → แก้ (เปิดใน builder) / เปลี่ยนชื่อ / ลบ / สั่งซื้อ |
+| `/account/presets` | รายการ Preset (รูปย่อ สถานะ ราคาวันนี้) → เปิดใน builder / เปลี่ยนชื่อ / บันทึกทับ / ลบ (สั่งซื้อตรงจาก Preset มาใน M4) |
 
 **แอดมิน** (`/admin/*`, ต้องเป็น role admin)
 | Route | หน้าที่ |
@@ -416,7 +420,7 @@ POST   /auth/register | /auth/login | /auth/refresh | /auth/logout
 GET    /me                      PATCH /me            PATCH /me/password
 GET/POST/PATCH/DELETE /me/addresses[/:id]            POST /me/addresses/:id/default
 GET    /catalog                 # ดอกไม้ + สต็อกที่ขายได้ + options + ค่าส่ง (public)
-GET/POST/PATCH/DELETE /me/presets[/:id]              # POST ตอบ 409 PRESET_LIMIT ถ้าครบ 5
+GET/POST/PATCH/DELETE /me/presets[/:id]              # POST ตอบ 409 PRESET_LIMIT ถ้าครบ 5 · คืน availability ต่อ preset · DELETE 204 · ของคนอื่น = 404
 POST   /checkout                GET /me/orders       GET /me/orders/:id
 POST   /webhooks/stripe
 # admin
@@ -438,14 +442,15 @@ CRUD   /admin/delivery-zones
 | M0 | Monorepo, shared package, docker Mongo replica set, ESLint/Prettier, CLAUDE.md | session เดียว | ✅ เสร็จ |
 | M1 | Auth, users/addresses, flowers/lots/options, catalog, pricing, **API contract ครบใน shared** | session เดียว | ✅ เสร็จ |
 | M2 | Web shell: i18n, layout mobile-first, auth pages, profile, addresses | ── แยกทีมได้ ── | ✅ เสร็จ |
-| M3 | 3D Builder (placeholder ก่อน) + presets | ทีม 3D | 🟡 builder เสร็จ · preset ค้าง |
+| M3 | 3D Builder (placeholder ก่อน) + presets | ทีม 3D | ✅ เสร็จ (preset ใน M3.4) |
 | M3.1 | ปรับ builder ตามการทดสอบจริง: ช่องวางตายตัว + สลับ, กรวยกระดาษ 2 ขนาด, กล้องแยกตามจอ, ช่อลอย, total bar | ทีม 3D | ✅ เสร็จ |
 | M3.2 | แก้จากการทดสอบ M3.1: หัวดอกในปากกระดาษ + ก้านยาวจาก layout, wrap registry (.glb + procedural fallback), `bouquet-layout.json` ให้ Blender, แสงนุ่ม, ตัวนับก้านแบบแคปซูล, layout ตามแนวจอ | ทีม 3D | ✅ เสร็จ |
-| M3.3 | ตัวนับก้านแถวเดียวกับปุ่มเครื่องมือ, ตัด layout แท็บเล็ต (iPad แนวตั้งใช้ layout มือถือ), แสงหลัก + แสงรองให้เห็นมิติ | ทีม 3D | ✅ รอบนี้ |
+| M3.3 | ตัวนับก้านแถวเดียวกับปุ่มเครื่องมือ, ตัด layout แท็บเล็ต (iPad แนวตั้งใช้ layout มือถือ), แสงหลัก + แสงรองให้เห็นมิติ | ทีม 3D | ✅ เสร็จ |
+| M3.4 | Presets: `/me/presets` (CRUD, ครบ 5 = 409, สถานะดอกหมด/เลิกขาย + ราคาวันนี้), บันทึก + chip ใน builder, แท็บ Preset, /account/presets, ช่อค้างใน sessionStorage, Playwright flow | API + Web | 🟡 รอรีวิว (branch `feat/m3.4-presets`) |
 | M4 | Checkout + Stripe + FIFO allocation + orders + snapshot | ทีม API + Web | ⬜ ยังไม่เริ่ม |
 | M5 | Admin ทั้งหมด + dashboard | ทีม Admin | ⬜ ยังไม่เริ่ม |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
-| M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | 🟡 รอรีวิวรอบ 2 (branch `feat/m6.4-scene-polish`) |
+| M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
 
 กติกาการแยกทีม: แต่ละทีมแก้ได้เฉพาะโฟลเดอร์ของตัวเอง · ถ้าต้องเปลี่ยน `packages/shared` ให้แจ้ง lead ก่อน · ใช้ git worktree / branch แยก

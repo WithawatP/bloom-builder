@@ -1,7 +1,9 @@
 // Bouquet state (docs/SPEC.md §6): stems in fixed slots, the paper and the ribbon, plus an undo
 // history. UI-only state (open tab, selection, camera) lives in builder-ui-store.ts.
-// Nothing is persisted yet — saving presets and checkout come in later milestones.
-import { type StoreApi, type UseBoundStore, create } from 'zustand';
+// The app's store keeps the bouquet in sessionStorage (stems, paper, ribbon — not the undo
+// history), so it survives a reload or a trip to the login page and back (M3.4).
+import { type StateCreator, type StoreApi, type UseBoundStore, create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { type AddStemBlock, canAddStem } from '@/lib/builder/rules';
 import { nextFreeSlot, type SlotIndex } from '@/lib/builder/slots';
 import type { BouquetStem, StockedFlower } from '@/lib/builder/types';
@@ -38,6 +40,15 @@ export interface BuilderState extends BouquetSnapshot {
   /** Empty bouquet (keeps paper and ribbon), undoable. */
   clearStems: () => void;
   /**
+   * Replace the bouquet with a saved one (a preset, lib/builder/presets.ts): its stems in their
+   * slots (new ids), paper and ribbon. One undo step.
+   */
+  loadBouquet: (bouquet: {
+    stems: readonly { flowerId: string; slot: SlotIndex }[];
+    paperId: string | null;
+    ribbonId: string | null;
+  }) => void;
+  /**
    * Called whenever the catalog loads: picks the first paper/ribbon if none (or a gone one) is
    * selected and drops stems of flowers that left the catalog. Not an undo step.
    */
@@ -46,6 +57,8 @@ export interface BuilderState extends BouquetSnapshot {
 
 export interface BuilderStoreOptions {
   createId?: () => string;
+  /** sessionStorage key to keep the bouquet under (the app's store); none in tests. */
+  persistKey?: string;
 }
 
 function defaultId(): string {
@@ -56,8 +69,9 @@ function defaultId(): string {
 
 export function createBuilderStore({
   createId = defaultId,
+  persistKey,
 }: BuilderStoreOptions = {}): UseBoundStore<StoreApi<BuilderState>> {
-  return create<BuilderState>()((set, get) => {
+  const initializer: StateCreator<BuilderState> = (set, get) => {
     const snapshot = (): BouquetSnapshot => {
       const { stems, paperId, ribbonId } = get();
       return { stems, paperId, ribbonId };
@@ -135,6 +149,14 @@ export function createBuilderStore({
         if (get().stems.length > 0) commit({ stems: [] });
       },
 
+      loadBouquet(bouquet) {
+        commit({
+          stems: bouquet.stems.map((s) => ({ id: createId(), flowerId: s.flowerId, slot: s.slot })),
+          paperId: bouquet.paperId,
+          ribbonId: bouquet.ribbonId,
+        });
+      },
+
       syncCatalog(catalog) {
         const { stems, paperId, ribbonId } = get();
         const flowerIds = new Set(catalog.flowers.map((f) => f.id));
@@ -151,8 +173,31 @@ export function createBuilderStore({
         }
       },
     };
-  });
+  };
+
+  if (!persistKey) return create<BuilderState>()(initializer);
+  return create<BuilderState>()(
+    persist(initializer, {
+      name: persistKey,
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: ({ stems, paperId, ribbonId }) => ({ stems, paperId, ribbonId }),
+      // Hydrated on the client after mount (rehydrateBouquet), so server and first client
+      // render agree.
+      skipHydration: true,
+    }),
+  );
 }
 
+/** sessionStorage key of the bouquet in progress. */
+export const BOUQUET_STORAGE_KEY = 'bb_bouquet';
+
 /** The app's bouquet. */
-export const useBuilderStore = createBuilderStore();
+export const useBuilderStore = createBuilderStore({ persistKey: BOUQUET_STORAGE_KEY });
+
+/** Restore the bouquet kept in sessionStorage (call once on the client, e.g. on mount). */
+export function rehydrateBouquet(): Promise<void> | void {
+  const store = useBuilderStore as unknown as {
+    persist?: { rehydrate: () => Promise<void> | void };
+  };
+  return store.persist?.rehydrate();
+}

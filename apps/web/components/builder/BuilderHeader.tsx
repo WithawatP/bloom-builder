@@ -6,6 +6,7 @@ import { LanguageSwitcher } from '@/components/shop/LanguageSwitcher';
 import { Link } from '@/i18n/navigation';
 import { routes } from '@/lib/routes';
 import { FlowerIcon } from './icons';
+import { SavePresetControl } from './presets/SavePresetControl';
 
 /**
  * The builder's own compact header (Figma builder frames): logo box + "ห้องจัดช่อ" on the left,
@@ -34,6 +35,7 @@ export function BuilderHeader() {
         <h1 className="truncate text-xl font-medium text-ink desk:text-2xl">{t('title')}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-2 desk:gap-3">
+        <SavePresetControl />
         <div className="hidden md:block">
           <LanguageSwitcher />
         </div>

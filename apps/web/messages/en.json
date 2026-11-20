@@ -131,8 +131,6 @@
     "excludesDelivery": "Delivery not included",
     "needStem": "Add at least one stem to order",
     "orderSoon": "Ordering opens soon",
-    "presetsSoon": "Saving presets opens soon",
-    "seePresets": "See my presets",
     "toast": {
       "bouquetFull": "The bouquet is full (up to {max} stems)",
       "notEnoughStock": "Only {count} {name} left",
@@ -143,7 +141,8 @@
       "label": "3D bouquet scene",
       "loading": "Loading the 3D scene",
       "noWebgl": "This device can't show the 3D scene, but you can still pick flowers and see the price from the panel"
-    }
+    },
+    "seePresets": "Manage on my account page"
   },
   "Orders": {
     "title": "Orders",
@@ -153,7 +152,59 @@
   "Presets": {
     "title": "My presets",
     "empty": "No presets yet. Arrange a bouquet and save up to {max} designs.",
-    "startArranging": "Start arranging"
+    "startArranging": "Start arranging",
+    "count": "{count} of {max} saved",
+    "chip": "Preset {count}/{max}",
+    "chipLabel": "{count} of {max} bouquets saved",
+    "save": "Save",
+    "saveLabel": "Save this bouquet as a preset",
+    "manageLabel": "All {max} presets are used: manage presets",
+    "saveTitle": "Save this bouquet",
+    "saveDescription": "Give it a name you'll remember. You can keep up to {max}.",
+    "nameLabel": "Bouquet name",
+    "nameHint": "Up to {max} characters",
+    "nameRequired": "Please name the bouquet",
+    "nameTooLong": "Keep the name to {max} characters",
+    "defaultName": "My bouquet {n}",
+    "saved": "Saved “{name}”",
+    "needStem": "Add at least one stem before saving",
+    "full": "You have {max} presets already: delete or overwrite one below",
+    "stems": "{count, plural, one {# stem} other {# stems}}",
+    "priceNow": "{price} today",
+    "priceUnknown": "No price today",
+    "status": {
+      "ok": "Ready",
+      "sold_out": "Sold out: {names}",
+      "discontinued": "No longer sold: {names}"
+    },
+    "unknownFlower": "a flower no longer sold",
+    "unknownOption": "an option no longer sold",
+    "open": "Open",
+    "openInBuilder": "Open in the bouquet room",
+    "more": "More actions for “{name}”",
+    "rename": "Rename",
+    "overwrite": "Overwrite with the current bouquet",
+    "delete": "Delete",
+    "renameTitle": "Rename “{name}”",
+    "renamed": "Renamed to “{name}”",
+    "overwriteTitle": "Overwrite “{name}”?",
+    "overwriteBody": "It will be replaced by the bouquet you are arranging now.",
+    "overwriteConfirm": "Overwrite",
+    "overwritten": "Updated “{name}”",
+    "overwriteEmpty": "Arrange a bouquet first to overwrite with it",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "This can't be undone.",
+    "deleteConfirm": "Delete",
+    "deleted": "Deleted “{name}”",
+    "loadTitle": "Open “{name}”?",
+    "loadBody": "It replaces the bouquet you are arranging (you can undo).",
+    "loadConfirm": "Open",
+    "loaded": "Opened “{name}”",
+    "skipped": "Left out {names}: not enough in stock",
+    "paperReplaced": "{from} paper is no longer sold: using {to}",
+    "ribbonReplaced": "{from} ribbon is no longer sold: using {to}",
+    "notFound": "That preset no longer exists",
+    "loadError": "Couldn't load your presets"
   },
   "Validation": {
     "required": "Please fill in this field",
@@ -276,6 +327,9 @@
     "LOT_QUANTITY_BELOW_USED": "The quantity received is below what has already been sold",
     "DELIVERY_ZONE_EXISTS": "A delivery fee for this province already exists",
     "NETWORK_ERROR": "Can't reach the server",
-    "UNKNOWN": "An unknown error occurred"
+    "UNKNOWN": "An unknown error occurred",
+    "PRESET_LIMIT": "You already have {max} saved bouquets. Delete or overwrite one to save this one",
+    "PRESET_SLOT_TAKEN": "Two flowers are in the same spot",
+    "PRESET_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available"
   }
 }
