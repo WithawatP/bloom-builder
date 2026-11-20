@@ -130,7 +130,8 @@ export const seedPalette = {
     sky: '#bccfe4',
   },
   ribbons: {
-    olive: '#8b8f3c',
+    /** Light leaf green (M6.4, replaces olive): clear of the sage foliage and the fern greenery. */
+    green: '#6fb07a',
     salmon: '#e9a593',
     sky: '#8eaedb',
     cream: '#efe4cf',

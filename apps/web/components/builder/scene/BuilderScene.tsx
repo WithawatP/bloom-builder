@@ -96,7 +96,7 @@ function Bouquet({
   const paperColor =
     catalog.papers.find((p) => p.id === paperId)?.colorHex ?? seedPalette.papers.cream;
   const ribbonColor =
-    catalog.ribbons.find((r) => r.id === ribbonId)?.colorHex ?? seedPalette.ribbons.olive;
+    catalog.ribbons.find((r) => r.id === ribbonId)?.colorHex ?? seedPalette.ribbons.green;
 
   // Landing: the cloud dips to scaleY .97 and springs back (DESIGN.md §8).
   const onLand = useCallback(() => {

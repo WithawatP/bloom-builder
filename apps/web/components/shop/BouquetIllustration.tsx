@@ -9,7 +9,7 @@ const { flowers, papers, ribbons } = seedPalette;
  */
 export function BouquetIllustration({ className }: { className?: string }) {
   const paper = papers.blush;
-  const ribbon = ribbons.olive;
+  const ribbon = ribbons.green;
   const top = sceneColors.pedestalTop;
   const bottom = sceneColors.pedestalBottom;
 

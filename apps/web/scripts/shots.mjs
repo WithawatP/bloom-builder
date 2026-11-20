@@ -6,6 +6,7 @@
 //   pnpm shots -- --tag=layout-a       into a sub-folder (before/after, A/B variants)
 //   pnpm shots -- --url=http://localhost:3000
 //   pnpm shots -- --query=toneMapping=aces   extra query for every shot (debug flags)
+//   pnpm shots -- --ribbons            ribbon colour candidates on white, pink and black paper
 //
 // Uses the running web dev server (SHOTS_URL / --url, default http://localhost:3000) or starts
 // `next dev` on port 3100 for the run. The api is not needed: requests to it are answered here
@@ -75,8 +76,20 @@ const PAPERS = {
   white: option(104, 'White', P.white, 3500),
   black: option(105, 'Black', P.black, 3500),
 };
+// Ribbon colour candidates (--ribbons): light leaf greens, compared on white, pink and black paper.
+export const GREEN_CANDIDATES = {
+  leaf: '#8cbf6a',
+  spring: '#a8cf86',
+  mint: '#6fb07a',
+};
 const RIBBONS = {
-  olive: option(201, 'Olive', R.olive, 2500),
+  ...Object.fromEntries(
+    Object.entries(GREEN_CANDIDATES).map(([name, hex], i) => [
+      `green-${name}`,
+      option(250 + i, `Green ${name}`, hex, 2500),
+    ]),
+  ),
+  green: option(201, 'Green', R.green, 2500),
   salmon: option(202, 'Salmon', R.salmon, 2500),
   white: option(203, 'White', R.white, 2500),
 };
@@ -309,7 +322,7 @@ async function shoot(browser, base, shot, outDir) {
     {
       stems: shot.stems,
       paperId: (shot.paper ?? PAPERS.blush).id,
-      ribbonId: (shot.ribbon ?? RIBBONS.olive).id,
+      ribbonId: (shot.ribbon ?? RIBBONS.green).id,
     },
   );
   if (shot.azimuth !== undefined) {
@@ -362,8 +375,18 @@ async function shoot(browser, base, shot, outDir) {
 const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: repoDir }).toString().trim();
 const outDir = join(repoDir, 'docs', 'review', branch, ...(args.tag ? [args.tag] : []));
 mkdirSync(outDir, { recursive: true });
+// --ribbons: every green candidate on white, pink (blush) and black paper, six stems.
+const RIBBON_SHOTS = Object.keys(GREEN_CANDIDATES).flatMap((green) =>
+  ['white', 'blush', 'black'].map((paper) => ({
+    name: `ribbon-${green}-${paper}`,
+    viewport: DESKTOP,
+    stems: SIX,
+    paper: PAPERS[paper],
+    ribbon: RIBBONS[`green-${green}`],
+  })),
+);
 const only = args.only ? new Set(args.only.split(',')) : null;
-const selected = SHOTS.filter((s) => !only || only.has(s.name));
+const selected = args.ribbons ? RIBBON_SHOTS : SHOTS.filter((s) => !only || only.has(s.name));
 
 const server = await startServer();
 const browser = await chromium.launch({

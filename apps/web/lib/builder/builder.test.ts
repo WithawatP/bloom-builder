@@ -76,7 +76,7 @@ describe('tileStock (stock shown on a tile)', () => {
 });
 
 describe('previewPrice', () => {
-  // The bouquet in the Figma builder frames: 5 stems, blush paper, olive ribbon = ฿390.
+  // The bouquet in the Figma builder frames: 5 stems, blush paper, green ribbon = ฿390.
   const flowers = new Map(
     Object.entries({
       rosePink: { pricePerStemSatang: 4_500 },
@@ -87,7 +87,7 @@ describe('previewPrice', () => {
     }),
   );
   const blush = { priceSatang: 3_500 };
-  const olive = { priceSatang: 2_500 };
+  const green = { priceSatang: 2_500 };
   const figmaStems = ['rosePink', 'peony', 'tulip', 'daisy', 'roseRed'].map((id) => stem(id));
 
   it('matches the Figma example (฿390) and the shared pricing function', () => {
@@ -95,7 +95,7 @@ describe('previewPrice', () => {
       stems: figmaStems,
       flowersById: flowers,
       paper: blush,
-      ribbon: olive,
+      ribbon: green,
     });
     expect(preview?.totalSatang).toBe(39_000);
     expect(preview).toEqual(
@@ -114,7 +114,7 @@ describe('previewPrice', () => {
       stems: figmaStems,
       flowersById: flowers,
       paper: blush,
-      ribbon: olive,
+      ribbon: green,
     });
     expect(preview?.deliverySatang).toBe(0);
   });
@@ -124,20 +124,20 @@ describe('previewPrice', () => {
       stems: [stem('daisy', 1), stem('daisy', 2)],
       flowersById: flowers,
       paper: blush,
-      ribbon: olive,
+      ribbon: green,
     });
     expect(preview?.stemsSatang).toBe(4_000);
   });
 
   it('is null without stems, paper, ribbon or a known flower', () => {
     expect(
-      previewPrice({ stems: [], flowersById: flowers, paper: blush, ribbon: olive }),
+      previewPrice({ stems: [], flowersById: flowers, paper: blush, ribbon: green }),
     ).toBeNull();
     expect(
-      previewPrice({ stems: figmaStems, flowersById: flowers, paper: null, ribbon: olive }),
+      previewPrice({ stems: figmaStems, flowersById: flowers, paper: null, ribbon: green }),
     ).toBeNull();
     expect(
-      previewPrice({ stems: [stem('gone')], flowersById: flowers, paper: blush, ribbon: olive }),
+      previewPrice({ stems: [stem('gone')], flowersById: flowers, paper: blush, ribbon: green }),
     ).toBeNull();
   });
 });
