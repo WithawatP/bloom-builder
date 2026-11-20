@@ -23,6 +23,7 @@ import { BouquetStems } from './BouquetStems';
 import { CAMERA_FOV, type CameraMode, cameraModeFor, FLOAT_HEIGHT } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
 import { CloudPedestal, PEDESTAL_TOP_Y } from './Props';
+import { DEBUG_ENABLED, isLightTest, LightTestSpheres, SceneDebug } from './SceneDebug';
 import { useBob } from './use-bob';
 import { BouquetWrap } from './wrap/BouquetWrap';
 
@@ -38,10 +39,13 @@ function Bouquet({
   catalog,
   mode,
   reducedMotion,
+  hidden,
 }: {
   catalog: CatalogResponse;
   mode: CameraMode;
   reducedMotion: boolean;
+  /** The light test (?lightTest=1, development only) shows test spheres instead. */
+  hidden: boolean;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const paperId = useBuilderStore((s) => s.paperId);
@@ -100,7 +104,7 @@ function Bouquet({
 
   return (
     <>
-      <group position={[0, BOUQUET_Y, 0]}>
+      <group position={[0, BOUQUET_Y, 0]} visible={!hidden}>
         <group ref={drift}>
           <group ref={bouquet}>
             <BouquetWrap
@@ -155,6 +159,7 @@ export default function BuilderScene({
   const reducedMotion = useReducedMotion();
   const mode: CameraMode = cameraModeFor(useLayoutMode());
   const selectStem = useBuilderUiStore((s) => s.selectStem);
+  const [lightTest] = useState(isLightTest);
   return (
     <Canvas
       aria-label={label}
@@ -186,7 +191,9 @@ export default function BuilderScene({
         intensity={sceneLighting.fillIntensity * LIGHT_UNIT_SCALE}
       />
       <CameraRig mode={mode} reducedMotion={reducedMotion} />
-      <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} />
+      <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} hidden={lightTest} />
+      {lightTest && <LightTestSpheres />}
+      {DEBUG_ENABLED && <SceneDebug />}
     </Canvas>
   );
 }

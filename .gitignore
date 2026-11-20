@@ -32,3 +32,6 @@ Thumbs.db
 
 # taste-skill working files (its gate/checker are not used here; see CLAUDE.md Design authority)
 .taste-skill/
+
+# review pack screenshots (pnpm shots)
+docs/review/

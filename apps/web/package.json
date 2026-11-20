@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "layout:export": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-bouquet-layout.mjs"
+    "layout:export": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-bouquet-layout.mjs",
+    "shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/shots.mjs",
+    "montage": "node scripts/montage.mjs"
   },
   "dependencies": {
     "@bloom-builder/shared": "workspace:*",
@@ -39,6 +41,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "eslint-config-next": "16.4.6",
     "jsdom": "^31.0.1",
+    "playwright": "^1.65.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
