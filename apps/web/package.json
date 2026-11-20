@@ -11,7 +11,8 @@
     "test": "vitest run",
     "layout:export": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-bouquet-layout.mjs",
     "shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/shots.mjs",
-    "montage": "node scripts/montage.mjs"
+    "montage": "node scripts/montage.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@bloom-builder/shared": "workspace:*",
@@ -30,6 +31,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",

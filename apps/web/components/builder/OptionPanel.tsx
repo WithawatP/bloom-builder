@@ -4,18 +4,20 @@ import {
   type CatalogFlower,
   type CatalogOption,
   type CatalogResponse,
-  seedPalette,
+  MAX_PRESETS_PER_USER,
+  type Preset,
 } from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
 import type { MouseEvent, ReactNode } from 'react';
 import { buttonClasses } from '@/components/ui/Button';
-import { LowPolyFlower } from '@/components/ui/LowPolyFlower';
 import { Link } from '@/i18n/navigation';
 import type { BuilderCategory } from '@/lib/builder/types';
 import { cn } from '@/lib/cn';
+import { usePresets } from '@/lib/queries/presets';
 import { routes } from '@/lib/routes';
 import { FlowerTile } from './FlowerTile';
 import { OptionTile } from './OptionTile';
+import { PresetList } from './presets/PresetList';
 
 export interface OptionPanelProps {
   category: BuilderCategory;
@@ -27,6 +29,8 @@ export interface OptionPanelProps {
   onAddFlower: (flower: CatalogFlower, event: MouseEvent<HTMLButtonElement>) => void;
   onSelectPaper: (option: CatalogOption) => void;
   onSelectRibbon: (option: CatalogOption) => void;
+  /** Load a saved bouquet (asks first when the bouquet is not empty). */
+  onOpenPreset: (preset: Preset) => void;
 }
 
 /**
@@ -43,8 +47,11 @@ export function OptionPanel({
   onAddFlower,
   onSelectPaper,
   onSelectRibbon,
+  onOpenPreset,
 }: OptionPanelProps) {
   const t = useTranslations('Builder');
+  const tPresets = useTranslations('Presets');
+  const presets = usePresets();
   const headingId = 'builder-panel-heading';
 
   let caption: string | null = null;
@@ -91,17 +98,23 @@ export function OptionPanel({
       break;
     }
     case 'presets':
-      // Saving presets comes in a later milestone; keep this short so the scene keeps its room.
+      caption = presets.data
+        ? tPresets('count', { count: presets.data.length, max: MAX_PRESETS_PER_USER })
+        : null;
       body = (
-        <div className="flex flex-col items-center gap-3 pb-2 text-center desk:py-6">
-          <LowPolyFlower color={seedPalette.flowers.hydrangea} className="size-14 desk:size-24" />
-          <p className="text-sm text-ink">{t('presetsSoon')}</p>
-          <Link
-            href={routes.presets}
-            className={buttonClasses({ variant: 'secondary', size: 'sm' })}
-          >
-            {t('seePresets')}
-          </Link>
+        <div className="flex flex-col gap-3">
+          <PresetList
+            catalog={catalog}
+            onOpen={onOpenPreset}
+            openLabel={tPresets('open')}
+            variant="builder"
+          />
+          {/* Phones reach the account page from the account button; the sheet stays short. */}
+          <div className="hidden desk:block">
+            <Link href={routes.presets} className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
+              {t('seePresets')}
+            </Link>
+          </div>
         </div>
       );
       break;

@@ -7,18 +7,21 @@ import {
   MAX_STEMS_PER_BOUQUET,
 } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
-import { type MouseEvent, useCallback, useEffect, useMemo } from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { previewPrice } from '@/lib/builder/price';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useCatalog } from '@/lib/queries/catalog';
-import { useBuilderStore } from '@/stores/builder-store';
+import { usePresets } from '@/lib/queries/presets';
+import { usePathname, useRouter } from '@/i18n/navigation';
+import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BuilderHeader } from './BuilderHeader';
 import { CategoryRail } from './CategoryRail';
 import { OptionPanel } from './OptionPanel';
+import { usePresetLoader } from './presets/usePresetLoader';
 import { SceneSkeleton, SceneSlot } from './SceneSlot';
 import { ArrangeAnnouncer, SlotPicker } from './SlotPicker';
 import { StemCounter } from './StemCounter';
@@ -30,15 +33,21 @@ export function BuilderView() {
   const t = useTranslations('Builder');
   const { data: catalog, isPending, isError, refetch, isRefetching } = useCatalog();
   const syncCatalog = useBuilderStore((s) => s.syncCatalog);
+  // The bouquet in progress is kept in sessionStorage: restore it, then match it to the catalog.
+  const [restored, setRestored] = useState(false);
 
   useEffect(() => {
-    if (catalog) syncCatalog(catalog);
-  }, [catalog, syncCatalog]);
+    void Promise.resolve(rehydrateBouquet()).then(() => setRestored(true));
+  }, []);
+
+  useEffect(() => {
+    if (catalog && restored) syncCatalog(catalog);
+  }, [catalog, restored, syncCatalog]);
 
   let content;
-  if (catalog) {
+  if (catalog && restored) {
     content = <Workspace catalog={catalog} />;
-  } else if (isPending) {
+  } else if (isPending || !restored) {
     content = (
       <div
         role="status"
@@ -73,6 +82,7 @@ export function BuilderView() {
 
 function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const t = useTranslations('Builder');
+  const tPresets = useTranslations('Presets');
   const locale = useLocale() as Locale;
   const toast = useToast();
 
@@ -91,6 +101,23 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const setSpawnOrigin = useBuilderUiStore((s) => s.setSpawnOrigin);
   const shake = useBuilderUiStore((s) => s.shake);
   const layout = useLayoutMode();
+  const loader = usePresetLoader(catalog);
+
+  // /builder?preset=:id (from /account/presets): load it once the presets are here, then drop
+  // the parameter so a reload does not load it again.
+  const presets = usePresets();
+  const router = useRouter();
+  const pathname = usePathname();
+  const handledParam = useRef<string | null>(null);
+  useEffect(() => {
+    const presetParam = new URLSearchParams(window.location.search).get('preset');
+    if (!presetParam || handledParam.current === presetParam || !presets.data) return;
+    handledParam.current = presetParam;
+    const preset = presets.data.find((p) => p.id === presetParam);
+    if (preset) loader.request(preset);
+    else toast(tPresets('notFound'), { tone: 'error' });
+    router.replace(pathname);
+  }, [presets.data, loader, toast, router, pathname, tPresets]);
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
@@ -231,7 +258,9 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           onAddFlower={onAddFlower}
           onSelectPaper={(option) => setPaper(option.id)}
           onSelectRibbon={(option) => setRibbon(option.id)}
+          onOpenPreset={loader.request}
         />
+        {loader.dialog}
       </div>
 
       <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:px-6 desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">

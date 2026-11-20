@@ -1,4 +1,9 @@
-import { ErrorCode, isErrorCode, MAX_ADDRESSES_PER_USER } from '@bloom-builder/shared';
+import {
+  ErrorCode,
+  isErrorCode,
+  MAX_ADDRESSES_PER_USER,
+  MAX_PRESETS_PER_USER,
+} from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { ApiRequestError, NETWORK_ERROR, UNKNOWN_ERROR } from './api';
@@ -14,6 +19,7 @@ export interface ErrorMessage {
 /** ICU arguments some messages need; filled from shared constants, never hardcoded. */
 const MESSAGE_VALUES: Partial<Record<MessageCode, Record<string, number>>> = {
   [ErrorCode.ADDRESS_LIMIT_REACHED]: { max: MAX_ADDRESSES_PER_USER },
+  [ErrorCode.PRESET_LIMIT]: { max: MAX_PRESETS_PER_USER },
 };
 
 export function messageForCode(code: string): ErrorMessage {

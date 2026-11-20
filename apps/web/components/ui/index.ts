@@ -10,3 +10,4 @@ export { Modal } from './Modal';
 export { Panel } from './Panel';
 export { Skeleton } from './Skeleton';
 export { ToastProvider, useToast } from './Toast';
+export { Menu, type MenuItem } from './Menu';

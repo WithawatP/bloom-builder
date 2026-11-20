@@ -131,8 +131,6 @@
     "excludesDelivery": "ยังไม่รวมค่าส่ง",
     "needStem": "เพิ่มดอกไม้อย่างน้อย 1 ก้านก่อนสั่งซื้อ",
     "orderSoon": "การสั่งซื้อจะเปิดเร็ว ๆ นี้",
-    "presetsSoon": "การเซฟ Preset จะเปิดเร็ว ๆ นี้",
-    "seePresets": "ดู Preset ของฉัน",
     "toast": {
       "bouquetFull": "ช่อเต็มแล้ว (สูงสุด {max} ก้าน)",
       "notEnoughStock": "{name} เหลือเพียง {count} ก้าน",
@@ -143,7 +141,8 @@
       "label": "ฉากช่อดอกไม้ 3 มิติ",
       "loading": "กำลังโหลดฉาก 3 มิติ",
       "noWebgl": "อุปกรณ์นี้แสดงฉาก 3 มิติไม่ได้ แต่ยังเลือกดอกไม้และดูราคาจากแผงได้ตามปกติ"
-    }
+    },
+    "seePresets": "จัดการในหน้าบัญชี"
   },
   "Orders": {
     "title": "คำสั่งซื้อ",
@@ -153,7 +152,59 @@
   "Presets": {
     "title": "Preset ของฉัน",
     "empty": "ยังไม่มี Preset จัดช่อแล้วกดเซฟเก็บไว้ได้สูงสุด {max} แบบ",
-    "startArranging": "เริ่มจัดช่อ"
+    "startArranging": "เริ่มจัดช่อ",
+    "count": "บันทึกแล้ว {count} จาก {max} ช่อ",
+    "chip": "Preset {count}/{max}",
+    "chipLabel": "บันทึกแล้ว {count} จาก {max} ช่อ",
+    "save": "บันทึก",
+    "saveLabel": "บันทึกช่อนี้เป็น Preset",
+    "manageLabel": "บันทึกครบ {max} ช่อแล้ว ไปจัดการ Preset",
+    "saveTitle": "บันทึกช่อนี้",
+    "saveDescription": "ตั้งชื่อให้จำง่าย เก็บได้สูงสุด {max} ช่อ",
+    "nameLabel": "ชื่อช่อ",
+    "nameHint": "ไม่เกิน {max} ตัวอักษร",
+    "nameRequired": "ตั้งชื่อช่อก่อนนะ",
+    "nameTooLong": "ชื่อยาวได้ไม่เกิน {max} ตัวอักษร",
+    "defaultName": "ช่อของฉัน {n}",
+    "saved": "บันทึก “{name}” แล้ว",
+    "needStem": "ใส่ดอกไม้อย่างน้อย 1 ก้านก่อนบันทึก",
+    "full": "บันทึกครบ {max} ช่อแล้ว ลบหรือบันทึกทับช่อเดิมได้ด้านล่าง",
+    "stems": "{count} ก้าน",
+    "priceNow": "วันนี้ {price}",
+    "priceUnknown": "ยังคิดราคาไม่ได้",
+    "status": {
+      "ok": "พร้อมสั่ง",
+      "sold_out": "ดอกหมด: {names}",
+      "discontinued": "เลิกขายแล้ว: {names}"
+    },
+    "unknownFlower": "ดอกที่ไม่มีขายแล้ว",
+    "unknownOption": "ตัวเลือกที่ไม่มีขายแล้ว",
+    "open": "เปิด",
+    "openInBuilder": "เปิดในห้องจัดช่อ",
+    "more": "ตัวเลือกเพิ่มเติมของ “{name}”",
+    "rename": "เปลี่ยนชื่อ",
+    "overwrite": "บันทึกทับด้วยช่อปัจจุบัน",
+    "delete": "ลบ",
+    "renameTitle": "เปลี่ยนชื่อ “{name}”",
+    "renamed": "เปลี่ยนชื่อเป็น “{name}” แล้ว",
+    "overwriteTitle": "บันทึกทับ “{name}”?",
+    "overwriteBody": "ช่อนี้จะถูกแทนด้วยช่อที่คุณจัดอยู่ตอนนี้",
+    "overwriteConfirm": "บันทึกทับ",
+    "overwritten": "อัปเดต “{name}” แล้ว",
+    "overwriteEmpty": "จัดช่อก่อนจึงจะบันทึกทับได้",
+    "deleteTitle": "ลบ “{name}”?",
+    "deleteBody": "ลบแล้วกู้คืนไม่ได้",
+    "deleteConfirm": "ลบ",
+    "deleted": "ลบ “{name}” แล้ว",
+    "loadTitle": "เปิด “{name}”?",
+    "loadBody": "ช่อที่จัดอยู่จะถูกแทนที่ (กดย้อนกลับได้)",
+    "loadConfirm": "เปิด",
+    "loaded": "เปิด “{name}” แล้ว",
+    "skipped": "ข้าม {names} เพราะดอกไม่พอ",
+    "paperReplaced": "กระดาษ{from}เลิกขายแล้ว ใช้{to}แทน",
+    "ribbonReplaced": "โบว์{from}เลิกขายแล้ว ใช้{to}แทน",
+    "notFound": "ไม่พบ Preset นี้แล้ว",
+    "loadError": "โหลด Preset ไม่สำเร็จ"
   },
   "Validation": {
     "required": "กรุณากรอกช่องนี้",
@@ -277,7 +328,7 @@
     "DELIVERY_ZONE_EXISTS": "มีค่าส่งของจังหวัดนี้อยู่แล้ว",
     "NETWORK_ERROR": "ติดต่อเซิร์ฟเวอร์ไม่ได้",
     "UNKNOWN": "เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ",
-    "PRESET_LIMIT": "คุณบันทึกช่อไว้ครบ 5 ช่อแล้ว ลบหรือบันทึกทับช่อเดิมก่อนนะ",
+    "PRESET_LIMIT": "คุณบันทึกช่อไว้ครบ {max} ช่อแล้ว ลบหรือบันทึกทับช่อเดิมก่อนนะ",
     "PRESET_SLOT_TAKEN": "มีดอกไม้สองดอกอยู่ช่องเดียวกัน",
     "PRESET_UNKNOWN_ITEM": "ดอกไม้ กระดาษ หรือโบว์ในช่อนี้ไม่มีขายแล้ว"
   }
