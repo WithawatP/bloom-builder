@@ -4,7 +4,9 @@
 // - triangles within budget: wrap_large 3,000, wrap_small 1,800, each flower 2,000;
 // - every primitive has COLOR_0 (the baked AO the scene multiplies in);
 // - wrap_*: materials Paper, PaperInner and Ribbon (the scene recolours them by name), optionally
-//   Stems (fixed colour), nothing else.
+//   Stems (fixed colour), nothing else;
+// - flower_*: materials Petal (recoloured from flower.colorHex) and Stem, optionally Leaf and
+//   Center (fixed colours), nothing else.
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +17,10 @@ import { MeshoptDecoder } from 'meshoptimizer';
 const dir = fileURLToPath(new URL('../apps/web/public/models/', import.meta.url));
 const MAX_BYTES = 150 * 1000;
 const TRIANGLES = { wrap_large: 3000, wrap_small: 1800, flower: 2000 };
-const WRAP_REQUIRED = ['Paper', 'PaperInner', 'Ribbon'];
-const WRAP_OPTIONAL = ['Stems'];
+const MATERIALS = {
+  wrap_: { required: ['Paper', 'PaperInner', 'Ribbon'], optional: ['Stems'] },
+  flower_: { required: ['Petal', 'Stem'], optional: ['Leaf', 'Center'] },
+};
 const TRIANGLE_MODE = 4;
 
 await MeshoptDecoder.ready;
@@ -58,12 +62,13 @@ for (const name of files) {
   else if (triangles > budget) problems.push(`${triangles} triangles > ${budget}`);
 
   const materials = root.listMaterials().map((m) => m.getName());
-  if (key.startsWith('wrap_')) {
-    for (const m of WRAP_REQUIRED) {
+  const rule = Object.entries(MATERIALS).find(([prefix]) => key.startsWith(prefix))?.[1];
+  if (rule) {
+    for (const m of rule.required) {
       if (!materials.includes(m)) problems.push(`material ${m} missing`);
     }
     for (const m of materials) {
-      if (!WRAP_REQUIRED.includes(m) && !WRAP_OPTIONAL.includes(m)) {
+      if (!rule.required.includes(m) && !rule.optional.includes(m)) {
         problems.push(`unexpected material ${m}`);
       }
     }

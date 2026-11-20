@@ -132,8 +132,11 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   and, on desktop, uses a view offset so the bouquet sits below the stem counter. The drag hint is below the
   canvas, never over the pedestal.
 - **Models**: `models/available-models.ts` lists modelKeys with a Blender `.glb`
-  (`/models/flower_<modelKey>.glb`); it is empty, so every flower uses its procedural placeholder
-  (rose / peony / tulip / daisy / lily / hydrangea / generic, from the modelKey). Procedural heads
+  (`/models/flower_<modelKey>.glb`). The tulip is in (M6.3, `assets/blender/scripts/build_flower.py`
+  → `flowers.blend`); `FLOWER_MODEL_ALIASES` in `registry.ts` lets `tulip_white` share its file
+  (`GltfFlower` recolours the `Petal` material from `colorHex`, clones materials per stem, turns on
+  vertex-colour AO, and the files are preloaded). Every other flower still uses its procedural
+  placeholder (rose / peony / tulip / daisy / lily / hydrangea / generic, from the modelKey). Procedural heads
   are scaled per variant to 0.08–0.12 wide and ≤ 0.1 tall, with two short leaves within 0.03 under
   the head. `AVAILABLE_WRAP_MODELS` does the same for `/models/wrap_<size>.glb` (paper + bow):
   `GltfWrap` recolours the `Paper` / `PaperInner` / `Ribbon` materials, enables vertex-colour AO

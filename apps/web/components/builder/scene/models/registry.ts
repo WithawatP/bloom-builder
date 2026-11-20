@@ -24,6 +24,19 @@ export function modelUrl(modelKey: string): string {
   return `/models/flower_${modelKey}.glb`;
 }
 
+/**
+ * modelKeys that share another key's Blender model and differ only in colour (Petal is recoloured
+ * from flower.colorHex), so one .glb serves both — never a copied file.
+ */
+export const FLOWER_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  tulip_white: 'tulip',
+};
+
+/** The model file key a flower uses: its alias target, or its own modelKey. */
+export function modelFileKey(modelKey: string): string {
+  return FLOWER_MODEL_ALIASES[modelKey] ?? modelKey;
+}
+
 /** e.g. `rose_red` → rose, `tulip_white` → tulip, `orchid` → generic. */
 export function proceduralVariant(modelKey: string): ProceduralVariant {
   const parts = modelKey.split('_');
@@ -34,7 +47,8 @@ export function resolveFlowerModel(
   flower: { modelKey: string },
   available: ReadonlySet<string> = AVAILABLE_MODELS,
 ): FlowerModelSource {
-  if (available.has(flower.modelKey)) return { kind: 'gltf', url: modelUrl(flower.modelKey) };
+  const key = modelFileKey(flower.modelKey);
+  if (available.has(key)) return { kind: 'gltf', url: modelUrl(key) };
   return { kind: 'procedural', variant: proceduralVariant(flower.modelKey) };
 }
 
