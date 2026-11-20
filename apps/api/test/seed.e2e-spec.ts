@@ -77,6 +77,29 @@ describe('seed (e2e)', () => {
     ).toBe(true);
   });
 
+  it('a plain re-run switches off retired seed options (olive) and the new default shows', async () => {
+    const options = ctx.connection.collection('options');
+    // The olive ribbon an earlier seed created, still active, with the sort order green now has.
+    await options.insertOne({
+      type: 'ribbon',
+      name: { th: 'โอลีฟ', en: 'Olive' },
+      colorHex: '#8b8f3c',
+      priceSatang: 2_500,
+      isActive: true,
+      sortOrder: SEED_OPTIONS.findIndex((o) => o.name.en === 'Green'),
+    });
+    const summary = await runSeed(ctx.app, env);
+    expect(summary.retired).toBe(1);
+    expect((await options.findOne({ 'name.en': 'Olive' }))?.isActive).toBe(false);
+    const catalog = (await request(ctx.app.getHttpServer()).get('/catalog').expect(200))
+      .body as CatalogResponse;
+    expect(catalog.ribbons.map((r) => r.name.en)).not.toContain('Olive');
+    expect(catalog.ribbons[0]?.name.en).toBe('Green');
+    // Running again changes nothing.
+    expect((await runSeed(ctx.app, env)).retired).toBe(0);
+    await options.deleteOne({ 'name.en': 'Olive' });
+  });
+
   it('--reset-catalog replaces old seed rows but keeps admin-created ones', async () => {
     const flowers = ctx.connection.collection('flowers');
     const options = ctx.connection.collection('options');
