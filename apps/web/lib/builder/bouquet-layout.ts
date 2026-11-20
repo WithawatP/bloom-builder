@@ -117,19 +117,44 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
   },
 };
 
+/** Two arrangements of the large bouquet's heads (M6.4), switched by LARGE_LAYOUT_VARIANT. */
+export type LargeLayoutVariant = 'A' | 'B';
+
 /**
  * Where each flower head meets its stem (the head's base) in the large bouquet: a stepped
- * triangle with the top row at the back. The front rows sit a little inside the mouth, the top row
- * at the paper edge, so every head shows above the paper by at most HEAD_HEIGHT.
+ * triangle, the top row at the back. The front rows sit a little inside the mouth, so every head
+ * shows above the paper by at most HEAD_HEIGHT.
+ * - A: the top centre (slot 1) dropped into the gap the top and middle rows used to ring;
+ * - B (dome): slot 1 is the crown — lower than before and brought forward, the highest and the
+ *   nearest to the camera of the upper flowers, its stem hidden behind the bottom head; slots 0
+ *   and 2 a little closer to the middle.
  */
-export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
-  0: { x: -0.047, y: 0.258, z: -0.03 },
-  1: { x: 0, y: 0.283, z: -0.05 },
-  2: { x: 0.047, y: 0.258, z: -0.03 },
-  3: { x: -0.036, y: 0.232, z: 0.025 },
-  4: { x: 0.036, y: 0.232, z: 0.025 },
-  5: { x: 0, y: 0.207, z: 0.055 },
+export const LARGE_HEADS_BY_VARIANT: Readonly<
+  Record<LargeLayoutVariant, Readonly<Record<SlotIndex, Vec3>>>
+> = {
+  A: {
+    0: { x: -0.047, y: 0.258, z: -0.03 },
+    1: { x: 0, y: 0.262, z: 0 },
+    2: { x: 0.047, y: 0.258, z: -0.03 },
+    3: { x: -0.036, y: 0.232, z: 0.025 },
+    4: { x: 0.036, y: 0.232, z: 0.025 },
+    5: { x: 0, y: 0.207, z: 0.055 },
+  },
+  B: {
+    0: { x: -0.042, y: 0.255, z: -0.03 },
+    1: { x: 0, y: 0.276, z: 0.04 },
+    2: { x: 0.042, y: 0.255, z: -0.03 },
+    3: { x: -0.036, y: 0.232, z: 0.025 },
+    4: { x: 0.036, y: 0.232, z: 0.025 },
+    5: { x: 0, y: 0.207, z: 0.055 },
+  },
 };
+
+/** The large bouquet's arrangement in use (B, the dome; A is kept to compare). */
+export const LARGE_LAYOUT_VARIANT: LargeLayoutVariant = 'B';
+
+export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> =
+  LARGE_HEADS_BY_VARIANT[LARGE_LAYOUT_VARIANT];
 
 /** Head bases of the small bouquet, mirror-symmetric left/right. */
 export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
@@ -372,6 +397,7 @@ export function layoutReference() {
       wrap: 'bottom of the bouquet (the end of the paper tail)',
       flower: 'bottom of the stem; the head starts at y = stemLength',
     },
+    largeLayoutVariant: LARGE_LAYOUT_VARIANT,
     flower: {
       stemLength: round(STEM_LENGTH),
       headHeight: HEAD_HEIGHT,

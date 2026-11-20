@@ -6,6 +6,7 @@
     "wrap": "bottom of the bouquet (the end of the paper tail)",
     "flower": "bottom of the stem; the head starts at y = stemLength"
   },
+  "largeLayoutVariant": "B",
   "flower": {
     "stemLength": 0.11,
     "headHeight": 0.1,
@@ -18,55 +19,55 @@
     "heads": {
       "slot0": {
         "headBase": {
-          "x": -0.047,
-          "y": 0.258,
+          "x": -0.042,
+          "y": 0.255,
           "z": -0.03
         },
         "stemBottom": {
-          "x": -0.0161,
-          "y": 0.1543,
-          "z": -0.0103
+          "x": -0.0137,
+          "y": 0.1506,
+          "z": -0.0098
         },
         "stemDirection": {
-          "x": -0.2805,
-          "y": 0.943,
-          "z": -0.1791
+          "x": -0.2571,
+          "y": 0.9488,
+          "z": -0.1836
         },
         "spin": 0.3
       },
       "slot1": {
         "headBase": {
           "x": 0,
-          "y": 0.283,
-          "z": -0.05
+          "y": 0.276,
+          "z": 0.04
         },
         "stemBottom": {
           "x": 0,
-          "y": 0.1769,
-          "z": -0.021
+          "y": 0.1687,
+          "z": 0.0156
         },
         "stemDirection": {
           "x": 0,
-          "y": 0.9646,
-          "z": -0.2636
+          "y": 0.9751,
+          "z": 0.2216
         },
         "spin": 0
       },
       "slot2": {
         "headBase": {
-          "x": 0.047,
-          "y": 0.258,
+          "x": 0.042,
+          "y": 0.255,
           "z": -0.03
         },
         "stemBottom": {
-          "x": 0.0161,
-          "y": 0.1543,
-          "z": -0.0103
+          "x": 0.0137,
+          "y": 0.1506,
+          "z": -0.0098
         },
         "stemDirection": {
-          "x": 0.2805,
-          "y": 0.943,
-          "z": -0.1791
+          "x": 0.2571,
+          "y": 0.9488,
+          "z": -0.1836
         },
         "spin": -0.3
       },

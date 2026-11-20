@@ -10,6 +10,7 @@ import {
   HEAD_RADIUS,
   innerRadiusAt,
   LARGE_HEADS,
+  LARGE_LAYOUT_VARIANT,
   LEAF_ZONE,
   mouthHeightAt,
   mouthLowY,
@@ -26,6 +27,14 @@ const cases = ALL_SPOTS.map((spot) => [name(spot), spot] as const);
 /** Rows in the front V: front and middle of the large bouquet; the small one's front, and its lone centre flower. */
 const isFrontRow = (spot: Spot) =>
   spot.size === 'large' ? spot.slot >= 3 : spot.position === 'bottom' || spot.position === 'center';
+/**
+ * The top centre once it stands over the front half (both M6.4 variants): seen from the front it
+ * rises over the V, behind the bottom head.
+ */
+const isCrown = (spot: Spot) =>
+  spot.size === 'large' &&
+  spot.slot === 1 &&
+  Math.abs(angleOf(LARGE_HEADS[1].x, LARGE_HEADS[1].z)) < Math.PI / 2;
 
 /** Points along the stem, bottom to head. */
 function stemPoints(spot: Spot, steps = 60) {
@@ -70,7 +79,17 @@ describe('bouquet layout', () => {
     const cone = CONE[spot.size];
     const { head } = stemPose(spot);
     const edge = mouthHeightAt(cone, angleOf(head.x, head.z));
-    if (isFrontRow(spot)) {
+    if (isCrown(spot)) {
+      // The top centre rises over the front V; its stem above the edge runs behind the bottom head
+      // (or the greenery of an empty bottom slot), so no bare stem shows from the front.
+      const bottom = headCentre({ size: 'large', slot: 5 });
+      for (const p of stemPoints(spot)) {
+        if (p.y <= mouthHeightAt(cone, 0) + 0.01) continue;
+        expect(p.z).toBeLessThan(bottom.z);
+        expect(Math.abs(p.x - bottom.x)).toBeLessThan(HEAD_RADIUS);
+        expect(Math.abs(p.y - bottom.y)).toBeLessThan(HEAD_RADIUS);
+      }
+    } else if (isFrontRow(spot)) {
       // The rows in the V may rise past the edge to show whole, but the bare stem that shows is
       // short enough for the flower's own leaves to cover…
       expect(head.y - edge).toBeLessThanOrEqual(LEAF_ZONE);
@@ -236,16 +255,30 @@ describe('bouquet layout', () => {
   });
 
   it('steps the large bouquet: top row highest and furthest back, bottom lowest and in front', () => {
-    const top = [LARGE_HEADS[0], LARGE_HEADS[1], LARGE_HEADS[2]];
+    const corners = [LARGE_HEADS[0], LARGE_HEADS[2]];
     const middle = [LARGE_HEADS[3], LARGE_HEADS[4]];
     const bottom = LARGE_HEADS[5];
-    for (const t of top) {
-      for (const m of middle) {
+    const crown = LARGE_HEADS[1];
+    for (const m of middle) {
+      expect(m.y).toBeGreaterThan(bottom.y);
+      expect(m.z).toBeLessThan(bottom.z);
+      for (const t of corners) {
         expect(t.y).toBeGreaterThan(m.y);
         expect(t.z).toBeLessThan(m.z);
-        expect(m.y).toBeGreaterThan(bottom.y);
-        expect(m.z).toBeLessThan(bottom.z);
       }
+      // The top centre is above the middle row in both variants.
+      expect(crown.y).toBeGreaterThan(m.y);
+    }
+    if (LARGE_LAYOUT_VARIANT === 'A') {
+      // A: the top centre stays behind the middle row, dropped into the middle of the ring.
+      expect(crown.z).toBeLessThan(Math.min(...middle.map((m) => m.z)));
+    } else {
+      // B (dome): the crown is the highest head and the nearest to the camera of the upper
+      // flowers; the top corners lean a little in towards it.
+      const top = (h: { y: number }) => h.y + HEAD_HEIGHT;
+      for (const h of [...corners, ...middle, bottom]) expect(top(crown)).toBeGreaterThan(top(h));
+      for (const h of [...corners, ...middle]) expect(crown.z).toBeGreaterThan(h.z);
+      expect(crown.z).toBeLessThan(bottom.z);
     }
   });
 

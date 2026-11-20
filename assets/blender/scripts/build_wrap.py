@@ -1291,11 +1291,27 @@ def validate(layout, size, objs, paper, bow, sheet, stems):
         # In the paper, or (the rows in the front V) only so far above its edge that the
         # flower's own leaves cover the bare stem.
         bare = base[1] - edge_at(math.atan2(base[0], base[2]))[0]
-        check(
-            bare <= F["leafZone"],
-            f"{name}: head base {'above' if bare > 0 else 'below'} the edge by "
-            f"{abs(bare) * 1000:.0f} mm (bare stem <= leafZone)",
-        )
+        if size == "large" and name == "slot1" and bare > F["leafZone"] and abs(math.atan2(base[0], base[2])) < math.pi / 2:
+            # The crown of the dome (layout M6.4): it rises over the front V, its stem running
+            # behind the bottom head (slot5, or the greenery of an empty slot5) — as in
+            # bouquet-layout.test.ts.
+            d = vec(S["heads"][name]["stemDirection"])
+            c5 = dict((n, c) for n, c, _ in head_spheres(layout, size))["slot5"]
+            v_low = edge_at(0.0)[0] + 0.01
+            hidden = True
+            for k in range(61):
+                t = k / 60 * F["stemLength"]
+                p = [base[i] - d[i] * (F["stemLength"] - t) for i in range(3)]
+                if p[1] <= v_low:
+                    continue
+                hidden &= p[2] < c5[2] and abs(p[0] - c5[0]) < R and abs(p[1] - c5[1]) < R
+            check(hidden, f"{name}: crown over the front V, its stem behind slot5's head")
+        else:
+            check(
+                bare <= F["leafZone"],
+                f"{name}: head base {'above' if bare > 0 else 'below'} the edge by "
+                f"{abs(bare) * 1000:.0f} mm (bare stem <= leafZone)",
+            )
         c_bl = to_bl(centre)
         inside = sum(1 for p in paper_verts if (p - c_bl).length < radius)
         worst = 0.0
