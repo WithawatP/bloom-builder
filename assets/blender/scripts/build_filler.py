@@ -59,8 +59,8 @@ OPTS = {
         "stem_sides": 4,
         "stem_radius": (0.075, 0.04),  # × radius, bottom → tip
         "bend": 0.2,  # sideways arch × radius (back on the axis at the tip)
-        "pairs": 6,
-        "pair_span": (0.48, 0.86),  # where the pairs grow, × length
+        "pairs": 7,
+        "pair_span": (0.33, 0.87),  # where the pairs grow, × length
         "leaf_radius": (0.4, 0.24),  # first → last pair, × radius
         "leaf_rim": 7,  # rim points of a coin
         "leaf_offset": 0.95,  # coin centre off the stem × its own radius
@@ -76,8 +76,8 @@ OPTS = {
         "stem_sides": 3,
         "stem_radius": (0.055, 0.025),
         "bend": 0.16,
-        "pairs": 9,
-        "pair_span": (0.42, 0.9),
+        "pairs": 10,
+        "pair_span": (0.31, 0.9),
         "pinna_length": (0.78, 0.24),  # × radius, first → last pair
         "pinna_width": 0.32,  # × its length
         "pinna_angle": 0.95,  # radians off the rachis (towards the tip)
@@ -93,11 +93,12 @@ OPTS = {
         "stem_sides": 5,
         "stem_radius": (0.09, 0.075),
         "bend": 0.0,
+        "leaf_start": 0.36,  # × length: a short bare stem, then the leaves fan from one point
         "leaves": (  # (azimuth round the axis, tilt out, length × the leafy part)
-            (0.35, 0.36, 1.0),
-            (1.95, 0.4, 0.84),
-            (3.5, 0.34, 0.92),
-            (5.0, 0.42, 0.76),
+            (0.35, 0.24, 1.0),
+            (1.95, 0.28, 0.84),
+            (3.5, 0.22, 0.92),
+            (5.0, 0.3, 0.76),
         ),
         "leaf_width": 0.42,  # half width at the widest lobe × radius
         # Outline of one side, base → tip: (share of length, width × leaf_width): sinuses and
@@ -348,7 +349,7 @@ def build_fern(G, o, coll, mats):
 def build_dustymiller(G, o, coll, mats):
     rng = random.Random(o["seed"])
     R, Lg = G["radius"], G["length"]
-    start = G["leafStart"]
+    start = o.get("leaf_start", G["leafStart"])
     verts, faces = [], []
     for azimuth, tilt, share in o["leaves"]:
         p, out, side = frame_at(G, o, start, azimuth)

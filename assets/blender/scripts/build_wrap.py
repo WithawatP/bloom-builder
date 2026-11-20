@@ -72,6 +72,7 @@ OPTS = {
         "tri_budget": 3000,
         # --- faceted style (DESIGN.md §7, M6.4): the same surfaces, cut into big uneven triangles
         "facet": True,
+        "floor_share": 1 / 3,  # the inner floor: this share of the bottom → back-of-mouth height
         "facet_keep": 0.34,  # share of the inner grid points kept (the rest become big facets)
         "facet_near_head": 0.02,  # every point this close to a head guide stays (clearance holds)
         "facet_keep_ridge": 0.75,  # …on the broad folds' ridges and the edge's corner columns
@@ -945,11 +946,15 @@ def build_stems(L, o, coll, mats, hole):
     return obj
 
 
-def build_floor(L, coll, mats, tree):
-    """PaperInner floor under the bottom of the front V (so it never shows above the edge): you
-    never look down the sheet to the band."""
+def build_floor(L, o, coll, mats, tree):
+    """PaperInner floor inside the cone, so you never look down the sheet to the band: at
+    `floor_share` of the way from the bottom of the paper to the back of the mouth (M6.4: a third,
+    low enough that the flowers' leaves and the filler greenery show above it), and always above
+    the band."""
     n_y, low = L["neck"]["y"], L["mouth"]["edge"]["front"]["y"]
-    y = low - 0.12 * (low - n_y)
+    bottom = L["bottom"]["y"]
+    y = bottom + o["floor_share"] * (mouth_height(L, math.pi) - bottom)
+    y = max(y, n_y + ribbon_width(L, o) / 2 + 0.1 * L["neck"]["radius"])
     k = 16
     ring = []
     for i in range(k):
@@ -1392,27 +1397,11 @@ def validate(layout, size, objs, paper, bow, sheet, stems):
         # In the paper, or (the rows in the front V) only so far above its edge that the
         # flower's own leaves cover the bare stem.
         bare = base[1] - edge_at(math.atan2(base[0], base[2]))[0]
-        if size == "large" and name == "slot1" and bare > F["leafZone"] and abs(math.atan2(base[0], base[2])) < math.pi / 2:
-            # The crown of the dome (layout M6.4): it rises over the front V, its stem running
-            # behind the bottom head (slot5, or the greenery of an empty slot5) — as in
-            # bouquet-layout.test.ts.
-            d = vec(S["heads"][name]["stemDirection"])
-            c5 = dict((n, c) for n, c, _ in head_spheres(layout, size))["slot5"]
-            v_low = edge_at(0.0)[0] + 0.01
-            hidden = True
-            for k in range(61):
-                t = k / 60 * F["stemLength"]
-                p = [base[i] - d[i] * (F["stemLength"] - t) for i in range(3)]
-                if p[1] <= v_low:
-                    continue
-                hidden &= p[2] < c5[2] and abs(p[0] - c5[0]) < R and abs(p[1] - c5[1]) < R
-            check(hidden, f"{name}: crown over the front V, its stem behind slot5's head")
-        else:
-            check(
-                bare <= F["leafZone"],
-                f"{name}: head base {'above' if bare > 0 else 'below'} the edge by "
-                f"{abs(bare) * 1000:.0f} mm (bare stem <= leafZone)",
-            )
+        check(
+            bare <= F["leafZone"],
+            f"{name}: head base {'above' if bare > 0 else 'below'} the edge by "
+            f"{abs(bare) * 1000:.0f} mm (bare stem <= leafZone)",
+        )
         c_bl = to_bl(centre)
         inside = sum(1 for p in paper_verts if (p - c_bl).length < radius)
         worst = 0.0
@@ -1729,7 +1718,7 @@ def build(size):
     guides = fresh_collection(f"_guides_{size}")
     paper, sheet = build_sheet(layout, size, o, coll, mats)
     tree = bvh_of(paper)
-    floor = build_floor(L, coll, mats, tree)
+    floor = build_floor(L, o, coll, mats, tree)
     ribbon, bow = build_bow(layout, size, o, coll, mats, tree)
     stems = build_stems(L, o, coll, mats, sheet["hole"])
     build_guides(layout, size, guides)

@@ -325,11 +325,11 @@ export function mouthLowY(cone: ConeShape): number {
 // over a face seen from the front, and inside the mouth, clear of the paper wall.
 
 /** Bottom of the stem to the tip of a filler sprig (model units, scaled by FillerPose.scale). */
-export const FILLER_LENGTH = 0.1;
+export const FILLER_LENGTH = 0.13;
 /** The leaves of a sprig stay within this distance of its axis. */
 export const FILLER_RADIUS = 0.024;
 /** Leaves start this share of FILLER_LENGTH up the sprig; below it is bare stem. */
-export const FILLER_LEAF_START = 0.45;
+export const FILLER_LEAF_START = 0.3;
 /** Below the paper's edge, the leaves stay this far inside the layout's wall (its creases). */
 export const FILLER_WALL_MARGIN = 0.006;
 

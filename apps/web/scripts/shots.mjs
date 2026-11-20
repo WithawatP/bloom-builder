@@ -130,16 +130,17 @@ const SHOTS = [
     // Three stems make a small bouquet (SPEC §6: 1–3 stems), here on the desktop layout.
     name: 'desktop-large-3',
     viewport: DESKTOP,
-    stems: stems([1, FLOWERS.tulip], [3, FLOWERS.tulipWhite], [4, FLOWERS.rosePink]),
+    stems: stems([0, FLOWERS.tulip], [1, FLOWERS.tulipWhite], [3, FLOWERS.rosePink]),
   },
   {
     // The smallest large bouquet: four stems, two empty slots.
     name: 'desktop-large-4',
     viewport: DESKTOP,
+    // The first four of FILL_ORDER (middle centre, top left, top right, front).
     stems: stems(
-      [1, FLOWERS.tulip],
-      [3, FLOWERS.tulipWhite],
-      [4, FLOWERS.rosePink],
+      [3, FLOWERS.tulip],
+      [0, FLOWERS.tulipWhite],
+      [1, FLOWERS.rosePink],
       [5, FLOWERS.tulip],
     ),
   },
@@ -148,12 +149,12 @@ const SHOTS = [
   {
     name: 'desktop-large-5-gap',
     viewport: DESKTOP,
-    stems: SIX.filter((s) => s.slot !== 3), // middle-left empty
+    stems: SIX.filter((s) => s.slot !== 2), // middle-left empty
   },
   {
     name: 'mobile-small-3',
     viewport: MOBILE,
-    stems: stems([1, FLOWERS.tulip], [3, FLOWERS.tulipWhite], [4, FLOWERS.rosePink]),
+    stems: stems([0, FLOWERS.tulip], [1, FLOWERS.tulipWhite], [3, FLOWERS.rosePink]),
   },
   { name: 'paper-white', viewport: DESKTOP, stems: SIX, paper: PAPERS.white },
   { name: 'paper-black', viewport: DESKTOP, stems: SIX, paper: PAPERS.black },
