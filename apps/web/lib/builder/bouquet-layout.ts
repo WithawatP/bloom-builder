@@ -117,44 +117,21 @@ export const CONE: Readonly<Record<'large' | 'small', ConeShape>> = {
   },
 };
 
-/** Two arrangements of the large bouquet's heads (M6.4), switched by LARGE_LAYOUT_VARIANT. */
-export type LargeLayoutVariant = 'A' | 'B';
-
 /**
- * Where each flower head meets its stem (the head's base) in the large bouquet: a stepped
- * triangle, the top row at the back. The front rows sit a little inside the mouth, so every head
- * shows above the paper by at most HEAD_HEIGHT.
- * - A: the top centre (slot 1) dropped into the gap the top and middle rows used to ring;
- * - B (dome): slot 1 is the crown — lower than before and brought forward, the highest and the
- *   nearest to the camera of the upper flowers, its stem hidden behind the bottom head; slots 0
- *   and 2 a little closer to the middle.
+ * Where each flower head meets its stem (the head's base) in the large bouquet: 2-3-1, an upside
+ * down triangle (M6.4) — two heads at the back, three across the middle (the middle one level with
+ * its row or a little behind, never pushed up or forward), one in front, lowest. The front rows
+ * sit a little inside the mouth, the back row inside the paper, so every head shows above the
+ * paper by at most HEAD_HEIGHT.
  */
-export const LARGE_HEADS_BY_VARIANT: Readonly<
-  Record<LargeLayoutVariant, Readonly<Record<SlotIndex, Vec3>>>
-> = {
-  A: {
-    0: { x: -0.047, y: 0.258, z: -0.03 },
-    1: { x: 0, y: 0.262, z: 0 },
-    2: { x: 0.047, y: 0.258, z: -0.03 },
-    3: { x: -0.036, y: 0.232, z: 0.025 },
-    4: { x: 0.036, y: 0.232, z: 0.025 },
-    5: { x: 0, y: 0.207, z: 0.055 },
-  },
-  B: {
-    0: { x: -0.042, y: 0.255, z: -0.03 },
-    1: { x: 0, y: 0.276, z: 0.04 },
-    2: { x: 0.042, y: 0.255, z: -0.03 },
-    3: { x: -0.036, y: 0.232, z: 0.025 },
-    4: { x: 0.036, y: 0.232, z: 0.025 },
-    5: { x: 0, y: 0.207, z: 0.055 },
-  },
+export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> = {
+  0: { x: -0.031, y: 0.267, z: -0.037 },
+  1: { x: 0.031, y: 0.267, z: -0.037 },
+  2: { x: -0.043, y: 0.236, z: 0.026 },
+  3: { x: 0, y: 0.23, z: 0 },
+  4: { x: 0.043, y: 0.236, z: 0.026 },
+  5: { x: 0, y: 0.207, z: 0.055 },
 };
-
-/** The large bouquet's arrangement in use (B, the dome; A is kept to compare). */
-export const LARGE_LAYOUT_VARIANT: LargeLayoutVariant = 'B';
-
-export const LARGE_HEADS: Readonly<Record<SlotIndex, Vec3>> =
-  LARGE_HEADS_BY_VARIANT[LARGE_LAYOUT_VARIANT];
 
 /** Head bases of the small bouquet, mirror-symmetric left/right. */
 export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
@@ -169,11 +146,11 @@ export const SMALL_HEADS: Readonly<Record<SmallPosition, Vec3>> = {
  * stamped while flowers with a face (daisies) still face the front.
  */
 const LARGE_SPIN: Readonly<Record<SlotIndex, number>> = {
-  0: 0.3,
-  1: 0,
-  2: -0.3,
-  3: 0.2,
-  4: -0.2,
+  0: 0.25,
+  1: -0.25,
+  2: 0.3,
+  3: 0,
+  4: -0.3,
   5: 0,
 };
 const SMALL_SPIN: Readonly<Record<SmallPosition, number>> = {
@@ -356,11 +333,15 @@ export const FILLER_LEAF_START = 0.45;
 /** Below the paper's edge, the leaves stay this far inside the layout's wall (its creases). */
 export const FILLER_WALL_MARGIN = 0.006;
 
-/** Where a sprig's tip goes; `spin` turns it round its own axis. */
+/**
+ * Where a sprig's tip goes; `spin` turns it round its own axis. `near` = the spots (spotKey) whose
+ * flowers seed its look, so adding or removing a stem only changes the sprigs next to it.
+ */
 export interface FillerAnchor {
   id: string;
   tip: Vec3;
   spin: number;
+  near: readonly string[];
 }
 
 /**
@@ -369,59 +350,96 @@ export interface FillerAnchor {
  */
 export const FILLER_ANCHORS: Readonly<Record<BouquetSize, readonly FillerAnchor[]>> = {
   large: [
-    { id: 'left', tip: { x: -0.078, y: 0.268, z: 0.02 }, spin: 0.4 },
-    { id: 'right', tip: { x: 0.078, y: 0.265, z: 0.02 }, spin: -0.5 },
-    { id: 'frontLeft', tip: { x: -0.042, y: 0.226, z: 0.052 }, spin: 1.1 },
-    { id: 'frontRight', tip: { x: 0.042, y: 0.224, z: 0.052 }, spin: -1.2 },
-    { id: 'backLeft', tip: { x: -0.058, y: 0.282, z: -0.058 }, spin: 2.2 },
-    { id: 'back', tip: { x: 0, y: 0.29, z: -0.07 }, spin: 3.1 },
-    { id: 'backRight', tip: { x: 0.058, y: 0.28, z: -0.058 }, spin: -2.3 },
+    // Low at the sides, over the arms of the V, beside the middle row.
+    { id: 'left', tip: { x: -0.078, y: 0.268, z: 0.02 }, spin: 0.4, near: ['large-2', 'large-0'] },
+    { id: 'right', tip: { x: 0.078, y: 0.265, z: 0.02 }, spin: -0.5, near: ['large-4', 'large-1'] },
+    // In the front V, under the middle row's outer heads.
+    {
+      id: 'frontLeft',
+      tip: { x: -0.042, y: 0.226, z: 0.052 },
+      spin: 1.1,
+      near: ['large-2', 'large-5'],
+    },
+    {
+      id: 'frontRight',
+      tip: { x: 0.042, y: 0.224, z: 0.05 },
+      spin: -1.2,
+      near: ['large-4', 'large-5'],
+    },
+    // Behind the back row, and up in the gap between its two heads.
+    { id: 'backLeft', tip: { x: -0.058, y: 0.282, z: -0.058 }, spin: 2.2, near: ['large-0'] },
+    { id: 'backRight', tip: { x: 0.058, y: 0.28, z: -0.058 }, spin: -2.3, near: ['large-1'] },
+    {
+      id: 'topGap',
+      tip: { x: 0, y: 0.335, z: -0.052 },
+      spin: 3.1,
+      near: ['large-0', 'large-1', 'large-3'],
+    },
   ],
   small: [
     // Up between the two top heads (behind them, over the bottom head), beside the bottom head,
     // and low at the left: the narrow small wrap hides anything further out.
-    { id: 'back', tip: { x: 0, y: 0.325, z: -0.035 }, spin: 3 },
-    { id: 'frontLeft', tip: { x: -0.03, y: 0.236, z: 0.026 }, spin: 1 },
-    { id: 'frontRight', tip: { x: 0.03, y: 0.234, z: 0.026 }, spin: -1 },
-    { id: 'left', tip: { x: -0.055, y: 0.256, z: 0.012 }, spin: 0.5 },
+    {
+      id: 'back',
+      tip: { x: 0, y: 0.325, z: -0.035 },
+      spin: 3,
+      near: ['small-topLeft', 'small-topRight', 'small-center'],
+    },
+    {
+      id: 'frontLeft',
+      tip: { x: -0.03, y: 0.236, z: 0.026 },
+      spin: 1,
+      near: ['small-bottom', 'small-topLeft'],
+    },
+    {
+      id: 'frontRight',
+      tip: { x: 0.03, y: 0.234, z: 0.026 },
+      spin: -1,
+      near: ['small-bottom', 'small-topRight'],
+    },
+    {
+      id: 'left',
+      tip: { x: -0.055, y: 0.256, z: 0.012 },
+      spin: 0.5,
+      near: ['small-topLeft', 'small-center'],
+    },
   ],
 };
 
 /**
  * Sprigs standing in for the head of an empty large slot (2–3 each), filling where the head would
- * show: below the middle of the heads beside them and never across a face. The top corners stand
- * behind every other head, so their sprigs rise to about the top of the missing head; an empty
- * crown is filled further back, behind the middle row.
+ * show: below the middle of the heads beside them and never across a face. The back row stands
+ * behind every other head, so its sprigs rise to about the top of the missing head.
  */
+const at = (slot: SlotIndex, id: string, x: number, y: number, z: number, spin: number) => ({
+  id: `slot${slot}-${id}`,
+  tip: { x, y, z },
+  spin,
+  near: [`large-${slot}`],
+});
 export const EMPTY_SLOT_FILLERS: Readonly<Record<SlotIndex, readonly FillerAnchor[]>> = {
   0: [
-    { id: 'slot0-mid', tip: { x: -0.052, y: 0.35, z: -0.046 }, spin: 0 },
-    { id: 'slot0-out', tip: { x: -0.074, y: 0.33, z: -0.036 }, spin: 0.9 },
-    { id: 'slot0-in', tip: { x: -0.03, y: 0.336, z: -0.052 }, spin: -0.9 },
+    at(0, 'mid', -0.045, 0.348, -0.052, 0),
+    at(0, 'out', -0.068, 0.33, -0.04, 0.9),
+    at(0, 'in', -0.022, 0.334, -0.056, -0.9),
   ],
   1: [
-    { id: 'slot1-mid', tip: { x: 0, y: 0.298, z: -0.012 }, spin: 0 },
-    { id: 'slot1-left', tip: { x: -0.014, y: 0.28, z: -0.012 }, spin: 0.9 },
-    { id: 'slot1-right', tip: { x: 0.014, y: 0.278, z: -0.012 }, spin: -0.9 },
+    at(1, 'mid', 0.045, 0.345, -0.052, 0),
+    at(1, 'out', 0.068, 0.328, -0.04, -0.9),
+    at(1, 'in', 0.022, 0.332, -0.056, 0.9),
   ],
-  2: [
-    { id: 'slot2-mid', tip: { x: 0.052, y: 0.347, z: -0.046 }, spin: 0 },
-    { id: 'slot2-out', tip: { x: 0.074, y: 0.328, z: -0.036 }, spin: -0.9 },
-    { id: 'slot2-in', tip: { x: 0.03, y: 0.334, z: -0.052 }, spin: 0.9 },
-  ],
+  2: [at(2, 'out', -0.07, 0.268, 0.026, 0.8), at(2, 'in', -0.036, 0.246, 0.034, -0.8)],
   3: [
-    { id: 'slot3-out', tip: { x: -0.06, y: 0.268, z: 0.026 }, spin: 0.8 },
-    { id: 'slot3-in', tip: { x: -0.028, y: 0.246, z: 0.034 }, spin: -0.8 },
+    at(3, 'mid', 0, 0.288, -0.002, 0),
+    at(3, 'left', -0.02, 0.27, 0.004, 0.9),
+    at(3, 'right', 0.02, 0.268, 0.004, -0.9),
   ],
-  4: [
-    { id: 'slot4-out', tip: { x: 0.06, y: 0.266, z: 0.026 }, spin: -0.8 },
-    { id: 'slot4-in', tip: { x: 0.028, y: 0.246, z: 0.034 }, spin: 0.8 },
-  ],
-  // At the bottom the middle sprig also hides the crown's stem.
+  4: [at(4, 'out', 0.07, 0.266, 0.026, -0.8), at(4, 'in', 0.036, 0.246, 0.034, 0.8)],
+  // In front the middle sprig also hides the stems behind it.
   5: [
-    { id: 'slot5-mid', tip: { x: 0, y: 0.236, z: 0.062 }, spin: 0 },
-    { id: 'slot5-left', tip: { x: -0.022, y: 0.222, z: 0.058 }, spin: 0.9 },
-    { id: 'slot5-right', tip: { x: 0.022, y: 0.222, z: 0.058 }, spin: -0.9 },
+    at(5, 'mid', 0, 0.236, 0.062, 0),
+    at(5, 'left', -0.022, 0.222, 0.058, 0.9),
+    at(5, 'right', 0.022, 0.222, 0.058, -0.9),
   ],
 };
 
@@ -532,7 +550,6 @@ export function layoutReference() {
       wrap: 'bottom of the bouquet (the end of the paper tail)',
       flower: 'bottom of the stem; the head starts at y = stemLength',
     },
-    largeLayoutVariant: LARGE_LAYOUT_VARIANT,
     flower: {
       stemLength: round(STEM_LENGTH),
       headHeight: HEAD_HEIGHT,
