@@ -9,6 +9,7 @@
     "start": "nest start",
     "start:prod": "node dist/main",
     "seed": "ts-node --transpile-only src/seed/main.ts",
+    "cleanup:e2e": "ts-node --transpile-only src/scripts/cleanup-e2e.main.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
