@@ -7,15 +7,17 @@ import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import { AppModule } from '../app.module';
 import { readSeedEnv, runSeed } from './seed';
+import { seedEnvSource } from './seed-env';
 
 async function main(): Promise<void> {
   const logger = new Logger('Seed');
-  // ConfigModule (inside AppModule) loads .env into process.env.
+  // SEED_* come straight from apps/api/.env (ConfigModule only keeps the keys the app validates).
+  // Read them before connecting so a missing value fails fast.
+  const env = readSeedEnv(seedEnvSource());
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error', 'warn', 'log'],
   });
   try {
-    const env = readSeedEnv(process.env);
     const connection = app.get<Connection>(getConnectionToken());
     await connection.asPromise();
     await Promise.all(Object.values(connection.models).map((model) => model.createIndexes()));
