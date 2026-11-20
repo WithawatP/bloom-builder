@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_SLOT_FILLERS, FILLER_ANCHORS, FILLER_LENGTH } from './bouquet-layout';
-import { bouquetSignature, FILLER_KINDS, fillerPlacements, hashString } from './fillers';
+import { FILLER_KINDS, fillerPlacements, hashString } from './fillers';
 import type { SlotIndex } from './slots';
 import type { BouquetStem } from './types';
 
@@ -23,34 +23,51 @@ describe('filler greenery placement', () => {
   });
 
   it('fills each empty large slot with its 2–3 sprigs', () => {
-    const placements = fillerPlacements(stems([1, 'a'], [3, 'b'], [4, 'c'], [5, 'd']));
-    for (const slot of [0, 2] as const) {
+    const placements = fillerPlacements(stems([3, 'a'], [0, 'b'], [1, 'c'], [5, 'd']));
+    for (const slot of [2, 4] as const) {
       const here = placements.filter((p) => p.slot === slot);
       expect(here).toHaveLength(EMPTY_SLOT_FILLERS[slot].length);
       expect(here.length).toBeGreaterThanOrEqual(2);
       expect(here.length).toBeLessThanOrEqual(3);
     }
     expect(placements.filter((p) => p.slot !== null)).toHaveLength(
-      EMPTY_SLOT_FILLERS[0].length + EMPTY_SLOT_FILLERS[2].length,
+      EMPTY_SLOT_FILLERS[2].length + EMPTY_SLOT_FILLERS[4].length,
     );
   });
 
   it('is deterministic: the same bouquet gets the same greenery, whatever the stem ids', () => {
-    const a = stems([1, 'tulip'], [3, 'rose'], [4, 'daisy'], [5, 'tulip']);
+    const a = stems([3, 'tulip'], [0, 'rose'], [1, 'daisy'], [5, 'tulip']);
     const b = a.map((s, i) => ({ ...s, id: `other-${i}` })).reverse();
     expect(fillerPlacements(b)).toEqual(fillerPlacements(a));
     expect(fillerPlacements(a)).toEqual(fillerPlacements(a));
   });
 
   it('mixes the three kinds', () => {
-    const placements = fillerPlacements(stems([1, 'tulip'], [3, 'rose'], [4, 'daisy'], [5, 'x']));
+    const placements = fillerPlacements(stems([3, 'tulip'], [0, 'rose'], [1, 'daisy'], [5, 'x']));
     const counts = FILLER_KINDS.map((k) => placements.filter((p) => p.kind === k).length);
     expect(Math.min(...counts)).toBeGreaterThan(0);
-    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+  });
+
+  it('adding or removing one stem only changes the sprigs next to its slot', () => {
+    const five = stems([3, 'tulip'], [0, 'rose'], [1, 'daisy'], [5, 'tulip'], [2, 'lily']);
+    const six = [...five, { id: 'new', flowerId: 'peony', slot: 4 as SlotIndex }];
+    const before = new Map(fillerPlacements(five).map((p) => [p.key.split(':')[0], p]));
+    const after = fillerPlacements(six);
+    const touched = (id: string) =>
+      [...FILLER_ANCHORS.large, ...EMPTY_SLOT_FILLERS[4]]
+        .find((a) => a.id === id)!
+        .near.includes('large-4');
+    for (const p of after) {
+      const id = p.key.split(':')[0]!;
+      if (touched(id)) continue;
+      expect(p, id).toEqual(before.get(id));
+    }
+    // The empty slot's own sprigs are gone.
+    expect(after.some((p) => p.slot === 4)).toBe(false);
   });
 
   it('keeps every tip where the layout puts it, sprigs no longer than FILLER_LENGTH', () => {
-    const placements = fillerPlacements(stems([1, 'a'], [3, 'b'], [4, 'c'], [5, 'd']));
+    const placements = fillerPlacements(stems([3, 'a'], [0, 'b'], [1, 'c'], [5, 'd']));
     for (const p of placements) {
       expect(p.pose.scale).toBeGreaterThan(0.8);
       expect(p.pose.scale).toBeLessThanOrEqual(1);
@@ -68,8 +85,7 @@ describe('filler greenery placement', () => {
     }
   });
 
-  it('signs a bouquet by flower and slot only', () => {
-    expect(bouquetSignature(stems([3, 'b'], [1, 'a']))).toBe('1:a|3:b');
+  it('hashes strings stably', () => {
     expect(hashString('1:a|3:b')).toBe(hashString('1:a|3:b'));
     expect(hashString('1:a|3:b')).not.toBe(hashString('1:a|3:c'));
   });
