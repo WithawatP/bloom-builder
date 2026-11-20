@@ -276,6 +276,9 @@
     "LOT_QUANTITY_BELOW_USED": "The quantity received is below what has already been sold",
     "DELIVERY_ZONE_EXISTS": "A delivery fee for this province already exists",
     "NETWORK_ERROR": "Can't reach the server",
-    "UNKNOWN": "An unknown error occurred"
+    "UNKNOWN": "An unknown error occurred",
+    "PRESET_LIMIT": "You already have 5 saved bouquets. Delete or overwrite one to save this one",
+    "PRESET_SLOT_TAKEN": "Two flowers are in the same spot",
+    "PRESET_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available"
   }
 }

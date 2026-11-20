@@ -46,6 +46,17 @@ export const ErrorCode = {
   LOT_QUANTITY_BELOW_USED: 'LOT_QUANTITY_BELOW_USED',
   /** A delivery zone for this province already exists (409). */
   DELIVERY_ZONE_EXISTS: 'DELIVERY_ZONE_EXISTS',
+
+  // Presets
+  /** The user already has MAX_PRESETS_PER_USER presets (409). */
+  PRESET_LIMIT: 'PRESET_LIMIT',
+  /** Two stems of a preset in the same slot (400, field-level). */
+  PRESET_SLOT_TAKEN: 'PRESET_SLOT_TAKEN',
+  /**
+   * A flower, paper or ribbon of the preset does not exist or is not sold (400). `details` is a
+   * ValidationIssue[] naming the fields (`stems.0.flowerId`, `paperId`, `ribbonId`).
+   */
+  PRESET_UNKNOWN_ITEM: 'PRESET_UNKNOWN_ITEM',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
