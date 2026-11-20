@@ -9,6 +9,7 @@ import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
 import { FlowersModule } from './flowers/flowers.module';
 import { HealthModule } from './health/health.module';
 import { OptionsModule } from './options/options.module';
+import { PresetsModule } from './presets/presets.module';
 import { StockModule } from './stock/stock.module';
 import { UsersModule } from './users/users.module';
 
@@ -25,6 +26,7 @@ import { UsersModule } from './users/users.module';
     OptionsModule,
     DeliveryZonesModule,
     CatalogModule,
+    PresetsModule,
   ],
 })
 export class AppModule {}
