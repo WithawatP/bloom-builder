@@ -98,7 +98,12 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   (`lib/builder/slots.ts`); the reference geometry — head positions, cone sizes, stem poses — is in
   `lib/builder/bouquet-layout.ts`, with unit tests that every stem stays inside the paper. 1–3
   stems render as the small wrap from the slots' reading order, so growing/shrinking never rewrites
-  state. Empty slots of the large bouquet show a low rosette of leaves.
+  state. Filler greenery (M6.4, `lib/builder/fillers.ts` → `scene/Fillers.tsx`) surrounds the heads
+  of every bouquet and fills each empty slot of a large one with 2–3 sprigs; an empty slot keeps an
+  invisible target at its head for taps and drops (the sprigs never take pointer events).
+- **Dome layout (M6.4)**: `LARGE_LAYOUT_VARIANT` = B: slot 1 is the crown — lower, brought forward
+  over the front V (its stem behind slot 5's head), slots 0/2 a little in. Variant A (slot 1
+  dropped into the old gap behind the middle row) stays for comparison; both pass every test.
 - **Heads in the mouth, stems out of sight (M3.2)**: positions are head bases. Front rows start
   just inside the paper edge, the top row at the edge, under a taller back sheet (`backdropY`).
   `STEM_LENGTH` is derived (shortest neck-to-head distance − margin, now 0.13), so every stem
@@ -150,3 +155,13 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   `pnpm models:compress` and `pnpm models:check`); they are preloaded so the 3 ↔ 4 stem swap never
   shows the procedural wrap, which remains the fallback for a size without a file. The optional
   `Stems` material (stem ends deep in the open bottom, seen only from below) keeps its colour.
+  Since M6.4 the paper and bow are faceted (`facet_sheet()` and `ribbon_strip(facet=…)` in
+  `build_wrap.py`): the same approved surfaces cut into big uneven triangles.
+- **Fillers**: `/models/filler_<kind>.glb` (eucalyptus, fern, dusty miller; `build_filler.py` →
+  `fillers.blend`), listed in `AVAILABLE_FILLER_MODELS`, preloaded, sharing geometry and materials
+  between sprigs (colours fixed from `sceneColors.filler`); a kind without a file gets a simple
+  procedural sprig.
+- **Review pack**: `pnpm shots` (`apps/web/scripts/shots.mjs`, Playwright) saves fixed shots to
+  `docs/review/<branch>/` (gitignored) with the api stubbed and the bouquet set through the
+  development-only `window.__bbDebug` (`scene/SceneDebug.tsx`); `--tag`, `--only`, `--query`
+  (e.g. `toneMapping=aces`). `pnpm --filter web montage` builds side-by-side sheets.

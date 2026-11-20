@@ -109,7 +109,7 @@
       "label": "Bouquet slots",
       "hint": "Press Enter on a flower, then on another flower or an empty slot to swap or move it",
       "item": "{position}: {name}",
-      "empty": "leaves (empty)",
+      "empty": "greenery (empty)",
       "position": {
         "large0": "top left",
         "large1": "top centre",
