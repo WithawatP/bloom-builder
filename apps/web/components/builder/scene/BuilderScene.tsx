@@ -12,7 +12,15 @@ import {
 import { ContactShadows } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type * as THREE from 'three';
 import { bouquetSize } from '@/lib/builder/slots';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
@@ -23,7 +31,15 @@ import { BouquetStems } from './BouquetStems';
 import { CAMERA_FOV, type CameraMode, cameraModeFor, FLOAT_HEIGHT } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
 import { CloudPedestal, PEDESTAL_TOP_Y } from './Props';
-import { DEBUG_ENABLED, isLightTest, LightTestSpheres, SceneDebug } from './SceneDebug';
+import {
+  DEBUG_ENABLED,
+  debugToneMapping,
+  isLightTest,
+  LightTestSpheres,
+  SceneDebug,
+  type ToneMappingName,
+  toneMappingOf,
+} from './SceneDebug';
 import { useBob } from './use-bob';
 import { BouquetWrap } from './wrap/BouquetWrap';
 
@@ -34,6 +50,21 @@ import { BouquetWrap } from './wrap/BouquetWrap';
 const LIGHT_UNIT_SCALE = 2.4;
 /** Height of the bottom of the bouquet: floating a little above the cloud. */
 const BOUQUET_Y = PEDESTAL_TOP_Y + FLOAT_HEIGHT;
+
+/**
+ * drei ContactShadows drawn as authored: the shadow is a 2D overlay, so it skips tone mapping
+ * (tone-mapped, its faint edges show as a grey rectangle round the cloud).
+ */
+function SoftShadow(props: ComponentProps<typeof ContactShadows>) {
+  const group = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    group.current?.traverse((node) => {
+      const material = (node as THREE.Mesh).material as THREE.Material | undefined;
+      if (material && 'toneMapped' in material) material.toneMapped = false;
+    });
+  }, []);
+  return <ContactShadows ref={group} {...props} />;
+}
 
 function Bouquet({
   catalog,
@@ -124,7 +155,7 @@ function Bouquet({
       </group>
       <CloudPedestal ref={pedestal} />
       {/* Soft shadow of the floating bouquet on the cloud top. */}
-      <ContactShadows
+      <SoftShadow
         position={[0, PEDESTAL_TOP_Y + 0.002, 0]}
         scale={sceneLighting.contactShadowScale}
         far={0.6}
@@ -134,7 +165,7 @@ function Bouquet({
         color={sceneColors.contactShadow}
       />
       {/* The cloud's own shadow (static: drawn once). */}
-      <ContactShadows
+      <SoftShadow
         position={[0, -0.062, 0]}
         scale={sceneLighting.pedestalShadowScale}
         far={0.1}
@@ -160,14 +191,21 @@ export default function BuilderScene({
   const mode: CameraMode = cameraModeFor(useLayoutMode());
   const selectStem = useBuilderUiStore((s) => s.selectStem);
   const [lightTest] = useState(isLightTest);
+  const [toneMapping] = useState(
+    () => debugToneMapping() ?? (sceneLighting.toneMapping satisfies ToneMappingName),
+  );
   return (
     <Canvas
       aria-label={label}
       role="img"
       dpr={[1, 2]}
       frameloop="demand"
-      flat
-      gl={{ antialias: true, powerPreference: 'default' }}
+      gl={{
+        antialias: true,
+        powerPreference: 'default',
+        toneMapping: toneMappingOf(toneMapping),
+        toneMappingExposure: sceneLighting.exposure,
+      }}
       camera={{ fov: CAMERA_FOV, near: 0.05, far: 20, position: [0, 0.4, fitDistance(1)] }}
       onCreated={({ gl }) => gl.setClearColor(sceneColors.clear)}
       onPointerMissed={() => selectStem(null)}

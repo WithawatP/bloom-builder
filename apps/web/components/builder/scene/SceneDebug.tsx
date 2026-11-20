@@ -21,6 +21,25 @@ export function isLightTest(): boolean {
   return new URLSearchParams(window.location.search).get('lightTest') === '1';
 }
 
+const TONE_MAPPINGS = {
+  none: THREE.NoToneMapping,
+  aces: THREE.ACESFilmicToneMapping,
+  agx: THREE.AgXToneMapping,
+  neutral: THREE.NeutralToneMapping,
+} as const;
+export type ToneMappingName = keyof typeof TONE_MAPPINGS;
+
+export function toneMappingOf(name: ToneMappingName): THREE.ToneMapping {
+  return TONE_MAPPINGS[name];
+}
+
+/** ?toneMapping=none|aces|agx|neutral overrides the token to compare them (development only). */
+export function debugToneMapping(): ToneMappingName | null {
+  if (!DEBUG_ENABLED || typeof window === 'undefined') return null;
+  const name = new URLSearchParams(window.location.search).get('toneMapping');
+  return name && name in TONE_MAPPINGS ? (name as ToneMappingName) : null;
+}
+
 /** The two test spheres, in world units (the cloud top is at y ≈ 0.016). */
 export const LIGHT_TEST_SPHERES = [
   { name: 'grey', color: '#bfbfbf', position: [-0.085, 0.2, 0] as const, radius: 0.07 },

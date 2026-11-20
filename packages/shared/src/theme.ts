@@ -45,13 +45,15 @@ export const sceneColors = {
   clear: themeColors.background,
   pedestalTop: '#fdfaf5',
   pedestalBottom: '#efe5d6',
-  hemisphereSky: '#fff6ea',
-  hemisphereGround: '#e3d6c3',
-  /** Key light: warm, from above the front-left. */
-  directional: '#fff1df',
-  /** Fill light: soft and neutral, from the other side, so the shaded faces never go black. */
-  fill: '#eee7df',
-  contactShadow: '#6e5030',
+  /** Hemisphere: a neutral white sky over a light warm-grey floor (studio bounce, never brown). */
+  hemisphereSky: '#f5f6f7',
+  hemisphereGround: '#dedad5',
+  /** Key light: almost white, a touch warm, from above the front-left. */
+  directional: '#fff6ee',
+  /** Fill light: soft and neutral, from the other side, so the shaded faces stay light grey. */
+  fill: '#f1f0ee',
+  /** Contact shadows: warm grey, faint and soft. */
+  contactShadow: '#7a6b5e',
   foliage: '#7d8f6e',
   foliageLight: '#8a9b7b',
   foliageShadow: '#6e8060',
@@ -59,18 +61,23 @@ export const sceneColors = {
 } as const;
 
 /**
- * Lights and contact shadows of the scene (DESIGN.md §7): a directional key light from above the
- * front-left so the low-poly facets step through clear tones, a soft fill from the back-right and
- * a low hemisphere so shaded faces stay readable. Positions are directions (scene units).
+ * Lights and contact shadows of the scene (DESIGN.md §7): soft studio light. A near-white key
+ * from above the front-left so the low-poly facets still step through clear tones, a strong
+ * neutral hemisphere (low contrast, light shadows) and a faint fill from the back-right.
+ * Rendered with Khronos PBR Neutral tone mapping: colours keep their hue (no orange drift as with
+ * ACES or clipping without tone mapping) and highlights roll off instead of burning to white.
+ * Positions are directions (scene units).
  */
 export const sceneLighting = {
-  hemisphereIntensity: 0.95,
-  keyIntensity: 1.75,
+  toneMapping: 'neutral',
+  exposure: 1.1,
+  hemisphereIntensity: 1.05,
+  keyIntensity: 0.9,
   keyPosition: [-1.4, 1.5, 1.5],
-  fillIntensity: 0.5,
+  fillIntensity: 0.18,
   fillPosition: [1.6, 0.6, -1.2],
-  contactShadowOpacity: 0.55,
-  contactShadowBlur: 3.5,
+  contactShadowOpacity: 0.36,
+  contactShadowBlur: 4.5,
   /** Width of the shadow under the bouquet (on the cloud) and under the cloud. */
   contactShadowScale: 0.44,
   pedestalShadowScale: 0.6,

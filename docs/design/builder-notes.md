@@ -118,16 +118,21 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   right), so both line up at any size; the row is `pointer-events-none` except the buttons.
 - **Floating bouquet**: 0.04 above the cloud. The slow drift runs on desktop only and stops in a
   hidden tab or after 8 s without interaction, so the demand-driven canvas stops drawing.
-- **Lights (M3.3)**: a directional key from above the front-left, a soft fill from the back-right
-  and a low hemisphere, so the facets step through 3–4 tones and the shaded side stays readable;
-  contact shadows 0.55 opacity, blur 3.5. Every value is a token (DESIGN.md §7 → `sceneLighting`,
-  `sceneColors`).
-- **Light units**: the DESIGN.md §7 intensities are in three's legacy
-  units. three.js r155+ uses physically based units (≈ π× darker), so the scene multiplies them by
-  `LIGHT_UNIT_SCALE = 2.4`. Rendering is `flat` (no tone mapping) so catalogue colours stay true to
-  their hex. Two compensations for the strong light: the cloud uses its colours at 78% (otherwise
-  the top burns to pure white), and the hydrangea florets get ×1.9 saturation (capped at 58%) so
-  the soft catalogue blue does not wash out to grey.
+- **Lights (M6.4, studio)**: a near-white key (`#fff6ee`) from above the front-left, a faint
+  neutral fill from the back-right and a strong neutral hemisphere (white sky, light warm-grey
+  ground), so contrast is low and shaded faces stay light grey while the facets still step
+  through 3–4 tones; contact shadows 0.36 opacity, blur 4.5, warm grey, drawn without tone
+  mapping. Every value is a token (DESIGN.md §7 → `sceneLighting`, `sceneColors`).
+- **Colour pipeline**: three's colour management is on (hex → linear, sRGB output). Rendering
+  uses **Khronos PBR Neutral** tone mapping (exposure 1.1): compared in `pnpm shots --query=toneMapping=…`,
+  no tone mapping clipped the lit side channel by channel (warm greys went yellow/orange, white
+  burnt out), ACES shifted hues and greyed the paper, AgX muddied everything; Neutral keeps each
+  `colorHex` hue and rolls highlights off. The light intensities are DESIGN.md's legacy units
+  × `LIGHT_UNIT_SCALE = 2.4` (three r155+ physical units). The M3 compensations are gone: the
+  cloud uses its colours as they are; the hydrangea keeps its saturation boost.
+- **Light test**: `?lightTest=1` (development builds) swaps the bouquet for a `#bfbfbf` and a
+  white sphere; `pnpm shots` measures them into `light-test.json` (grey lit side R−B ≤ 8, white
+  lit side below 255, its shaded side light grey).
 - **Framing**: the camera distance fits the floating bouquet + pedestal for the stage's aspect ratio
   and, on desktop, uses a view offset so the bouquet sits below the stem counter. The drag hint is below the
   canvas, never over the pedestal.
