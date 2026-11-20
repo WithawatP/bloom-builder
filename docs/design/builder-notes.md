@@ -101,9 +101,10 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   state. Filler greenery (M6.4, `lib/builder/fillers.ts` → `scene/Fillers.tsx`) surrounds the heads
   of every bouquet and fills each empty slot of a large one with 2–3 sprigs; an empty slot keeps an
   invisible target at its head for taps and drops (the sprigs never take pointer events).
-- **Dome layout (M6.4)**: `LARGE_LAYOUT_VARIANT` = B: slot 1 is the crown — lower, brought forward
-  over the front V (its stem behind slot 5's head), slots 0/2 a little in. Variant A (slot 1
-  dropped into the old gap behind the middle row) stays for comparison; both pass every test.
+- **2-3-1 layout (M6.4 round 2)**: two heads at the back (0, 1), three across the middle (2, 3, 4 —
+  3 level with its row, a hair behind), one in front (5); `FILL_ORDER` = [3, 0, 1, 5, 2, 4]. The
+  round-1 dome and variant A are gone. Filler sprigs are seeded per sprig from the flowers in the
+  spots next to it (`near`), so adding or removing a stem changes only the greenery beside it.
 - **Heads in the mouth, stems out of sight (M3.2)**: positions are head bases. Front rows start
   just inside the paper edge, the top row at the edge, under a taller back sheet (`backdropY`).
   `STEM_LENGTH` is derived (shortest neck-to-head distance − margin, now 0.13), so every stem
@@ -123,7 +124,7 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   right), so both line up at any size; the row is `pointer-events-none` except the buttons.
 - **Floating bouquet**: 0.04 above the cloud. The slow drift runs on desktop only and stops in a
   hidden tab or after 8 s without interaction, so the demand-driven canvas stops drawing.
-- **Lights (M6.4, studio)**: a near-white key (`#fff6ee`) from above the front-left, a faint
+- **Lights (M6.4, studio; round 2 more contrast)**: a near-white key (`#fff8f2`, 1.12; hemisphere 0.8) from above the front-left, a faint
   neutral fill from the back-right and a strong neutral hemisphere (white sky, light warm-grey
   ground), so contrast is low and shaded faces stay light grey while the facets still step
   through 3–4 tones; contact shadows 0.36 opacity, blur 4.5, warm grey, drawn without tone
@@ -135,6 +136,15 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   `colorHex` hue and rolls highlights off. The light intensities are DESIGN.md's legacy units
   × `LIGHT_UNIT_SCALE = 2.4` (three r155+ physical units). The M3 compensations are gone: the
   cloud uses its colours as they are; the hydrangea keeps its saturation boost.
+- **Real-time shadow (M6.4 round 2)**: the key light casts a shadow inside the bouquet only (an
+  orthographic shadow camera fitted round it, PCF with radius 4 — three removed PCFSoftShadowMap —
+  intensity 0.55, map 1024 / 512 in the mobile layout). Flowers and greenery cast and receive, the
+  paper receives. Measured with `pnpm shots -- --fps`: 60 fps desktop and mobile on an RTX 3060
+  (vsync); with SwiftShader (software, a weak-GPU stand-in) ~29 fps with shadows, ~37–38 without.
+- **Cloud (M6.4 round 2)**: `CloudModel.tsx` loads `/models/cloud.glb` (the M3 procedural pedestal
+  is the loading stand-in); the bouquet stands on its flat top and both drift together; a blob
+  ground shadow under it shrinks/fades with the drift. The inner floor of the wraps is at a third of
+  the bouquet's height (`floor_share`), so the leaves and greenery show.
 - **Light test**: `?lightTest=1` (development builds) swaps the bouquet for a `#bfbfbf` and a
   white sphere; `pnpm shots` measures them into `light-test.json` (grey lit side R−B ≤ 8, white
   lit side below 255, its shaded side light grey).
