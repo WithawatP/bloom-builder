@@ -61,6 +61,8 @@ export function GltfWrap({
         }
         if (material instanceof THREE.MeshStandardMaterial && isWrapMaterial(material.name)) {
           found.push({ role: material.name, material });
+          // The paper takes the flowers' real-time shadow (the ribbon and stems do not).
+          if (material.name !== 'Ribbon') mesh.receiveShadow = true;
         }
       }
     });

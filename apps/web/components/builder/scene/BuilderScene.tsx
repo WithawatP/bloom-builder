@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { bouquetSize } from '@/lib/builder/slots';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -179,6 +179,58 @@ function Bouquet({
   );
 }
 
+/** Where the key light aims and its shadow camera centres: the middle of the floating bouquet. */
+const SHADOW_CENTRE = new THREE.Vector3(0, BOUQUET_Y + 0.24, 0);
+/** How far up the key direction the light (and its shadow camera) sits from that centre. */
+const KEY_DISTANCE = 1.2;
+
+/**
+ * Key light (DESIGN.md §7) with the real-time shadow of the bouquet: an orthographic shadow camera
+ * just big enough for the bouquet, so 1024² texels go a long way.
+ */
+function KeyLight({ mode }: { mode: CameraMode }) {
+  const light = useRef<THREE.DirectionalLight>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const { shadow } = sceneLighting;
+  const mapSize = mode === 'desktop' ? shadow.mapSize : shadow.mapSizeMobile;
+  const position = useMemo(() => {
+    const dir = new THREE.Vector3(...sceneLighting.keyPosition).normalize();
+    return SHADOW_CENTRE.clone().addScaledVector(dir, KEY_DISTANCE);
+  }, []);
+
+  useLayoutEffect(() => {
+    const l = light.current;
+    if (!l) return;
+    l.target.position.copy(SHADOW_CENTRE);
+    l.target.updateMatrixWorld();
+    const cam = l.shadow.camera;
+    cam.left = cam.bottom = -shadow.extent;
+    cam.right = cam.top = shadow.extent;
+    cam.near = KEY_DISTANCE - 0.5;
+    cam.far = KEY_DISTANCE + 0.5;
+    cam.updateProjectionMatrix();
+    l.shadow.mapSize.set(mapSize, mapSize);
+    l.shadow.map?.dispose();
+    l.shadow.map = null;
+    l.shadow.radius = shadow.radius;
+    l.shadow.intensity = shadow.intensity;
+    l.shadow.bias = shadow.bias;
+    l.shadow.normalBias = shadow.normalBias;
+    l.shadow.needsUpdate = true;
+    invalidate();
+  }, [mapSize, shadow, invalidate]);
+
+  return (
+    <directionalLight
+      ref={light}
+      position={position}
+      color={sceneColors.directional}
+      intensity={sceneLighting.keyIntensity * LIGHT_UNIT_SCALE}
+      castShadow
+    />
+  );
+}
+
 export default function BuilderScene({
   catalog,
   label,
@@ -200,6 +252,7 @@ export default function BuilderScene({
       role="img"
       dpr={[1, 2]}
       frameloop="demand"
+      shadows={{ type: THREE.PCFShadowMap }}
       gl={{
         antialias: true,
         powerPreference: 'default',
@@ -218,11 +271,7 @@ export default function BuilderScene({
           sceneLighting.hemisphereIntensity * LIGHT_UNIT_SCALE,
         ]}
       />
-      <directionalLight
-        position={[...sceneLighting.keyPosition]}
-        color={sceneColors.directional}
-        intensity={sceneLighting.keyIntensity * LIGHT_UNIT_SCALE}
-      />
+      <KeyLight mode={mode} />
       <directionalLight
         position={[...sceneLighting.fillPosition]}
         color={sceneColors.fill}

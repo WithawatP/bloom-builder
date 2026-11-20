@@ -70,6 +70,8 @@ export interface BuilderDebugApi {
   project: (point: [number, number, number]) => { x: number; y: number };
   invalidate: () => void;
   lightTestSpheres: typeof LIGHT_TEST_SPHERES;
+  /** Frames per second while the canvas is kept drawing for `ms`, and the GPU it ran on. */
+  measureFps: (ms: number) => Promise<{ fps: number; renderer: string }>;
   /** Triangles of every visible mesh in the scene, and of the last frame drawn. */
   triangles: () => { scene: number; lastFrame: number };
 }
@@ -116,6 +118,29 @@ export function SceneDebug() {
       },
       invalidate,
       lightTestSpheres: LIGHT_TEST_SPHERES,
+      measureFps(ms) {
+        return new Promise((resolve) => {
+          const start = performance.now();
+          const first = frames.current;
+          const tick = () => {
+            if (performance.now() - start < ms) {
+              invalidate();
+              requestAnimationFrame(tick);
+              return;
+            }
+            const ctx = gl.getContext();
+            const info = ctx.getExtension('WEBGL_debug_renderer_info');
+            const renderer = String(
+              info
+                ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL)
+                : ctx.getParameter(ctx.RENDERER),
+            );
+            const seconds = (performance.now() - start) / 1000;
+            resolve({ fps: Math.round(((frames.current - first) / seconds) * 10) / 10, renderer });
+          };
+          requestAnimationFrame(tick);
+        });
+      },
       triangles() {
         let count = 0;
         scene.traverseVisible((node) => {

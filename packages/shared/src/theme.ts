@@ -49,7 +49,7 @@ export const sceneColors = {
   hemisphereSky: '#f5f6f7',
   hemisphereGround: '#dedad5',
   /** Key light: almost white, a touch warm, from above the front-left. */
-  directional: '#fff6ee',
+  directional: '#fff8f2',
   /** Fill light: soft and neutral, from the other side, so the shaded faces stay light grey. */
   fill: '#f1f0ee',
   /** Contact shadows: warm grey, faint and soft. */
@@ -83,11 +83,28 @@ export const sceneColors = {
 export const sceneLighting = {
   toneMapping: 'neutral',
   exposure: 1.1,
-  hemisphereIntensity: 1.05,
-  keyIntensity: 0.9,
+  hemisphereIntensity: 0.8,
+  keyIntensity: 1.12,
   keyPosition: [-1.4, 1.5, 1.5],
   fillIntensity: 0.18,
   fillPosition: [1.6, 0.6, -1.2],
+  /**
+   * Real-time shadow of the key light, on the bouquet only (the flowers and greenery cast; they and
+   * the paper receive): its camera fits the bouquet, PCF filtered with a radius for soft edges,
+   * and only `intensity` of the key light is taken away, so a shadow stays a see-through warm grey
+   * (the hemisphere and fill still light it), never black.
+   */
+  shadow: {
+    mapSize: 1024,
+    /** The mobile layout's map (the same unless phones run under 50 fps). */
+    mapSizeMobile: 512,
+    radius: 4,
+    intensity: 0.55,
+    bias: -0.0004,
+    normalBias: 0.0015,
+    /** Half the width/height of the shadow camera round the bouquet (scene units). */
+    extent: 0.34,
+  },
   contactShadowOpacity: 0.36,
   contactShadowBlur: 4.5,
   /** Width of the shadow under the bouquet (on the cloud) and under the cloud. */

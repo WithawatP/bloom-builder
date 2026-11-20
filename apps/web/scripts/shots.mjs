@@ -7,6 +7,7 @@
 //   pnpm shots -- --url=http://localhost:3000
 //   pnpm shots -- --query=toneMapping=aces   extra query for every shot (debug flags)
 //   pnpm shots -- --ribbons            ribbon colour candidates on white, pink and black paper
+//   pnpm shots -- --fps                frames per second, desktop and mobile (fps.json)
 //
 // Uses the running web dev server (SHOTS_URL / --url, default http://localhost:3000) or starts
 // `next dev` on port 3100 for the run. The api is not needed: requests to it are answered here
@@ -389,6 +390,57 @@ const only = args.only ? new Set(args.only.split(',')) : null;
 const selected = args.ribbons ? RIBBON_SHOTS : SHOTS.filter((s) => !only || only.has(s.name));
 
 const server = await startServer();
+
+// --fps: frames per second with six stems (shadows on), desktop and mobile viewports, drawing
+// continuously for 4 s each, on the GPU when Chromium gets one (the renderer is reported).
+if (args.fps) {
+  // The GPU, and SwiftShader (software rendering) as a stand-in for a weak phone GPU.
+  const browsers = {
+    gpu: await chromium.launch({
+      args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+    }),
+    software: await chromium.launch({
+      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    }),
+  };
+  const out = {};
+  for (const [name, viewport, gpu] of [
+    ['desktop', DESKTOP, browsers.gpu],
+    ['mobile', MOBILE, browsers.gpu],
+    ['desktop-software', DESKTOP, browsers.software],
+    ['mobile-software', MOBILE, browsers.software],
+  ]) {
+    const context = await gpu.newContext({
+      viewport,
+      deviceScaleFactor: name.startsWith('mobile') ? 3 : 1,
+      reducedMotion: 'reduce',
+    });
+    await context.addInitScript(() => window.localStorage.setItem('bb_has_session', '1'));
+    const page = await context.newPage();
+    await mockApi(page, server.base);
+    await page.goto(`${server.base}/th/builder`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.__bbDebug), null, { timeout: 120_000 });
+    await page.evaluate(
+      ({ stems, paperId, ribbonId }) =>
+        window.__bbDebug.builder.setState({ stems, paperId, ribbonId, history: [] }),
+      { stems: SIX, paperId: PAPERS.blush.id, ribbonId: RIBBONS.green.id },
+    );
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1500);
+    out[name] = await page.evaluate(() => window.__bbDebug.measureFps(4000));
+    console.log(`  fps ${name}:`, JSON.stringify(out[name]));
+    await context.close();
+  }
+  for (const b of Object.values(browsers)) await b.close();
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(
+    join(outDir, 'fps.json'),
+    `${JSON.stringify(out, null, 2)}
+`,
+  );
+  server.stop();
+  process.exit(0);
+}
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });

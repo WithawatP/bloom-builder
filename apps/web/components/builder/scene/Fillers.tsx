@@ -64,6 +64,9 @@ function GltfFiller({ kind }: { kind: FillerKind }) {
     const copy = scene.clone(true);
     copy.traverse((node) => {
       node.raycast = noRaycast;
+      // The bouquet's real-time shadow: greenery casts and receives.
+      node.castShadow = true;
+      node.receiveShadow = true;
     });
     return copy;
   }, [scene, kind]);
@@ -92,7 +95,7 @@ function ProceduralFiller({ kind }: { kind: FillerKind }) {
   const colors = sceneColors.filler[kind];
   return (
     <group>
-      <mesh geometry={fallbackStem} raycast={noRaycast}>
+      <mesh geometry={fallbackStem} raycast={noRaycast} castShadow receiveShadow>
         <meshStandardMaterial color={colors.stem} flatShading roughness={0.9} />
       </mesh>
       {[0, 1, 2].map((i) => (
@@ -102,6 +105,8 @@ function ProceduralFiller({ kind }: { kind: FillerKind }) {
           position={[0, FILLER_LENGTH * (FILLER_LEAF_START + i * 0.17), 0]}
           rotation={[0.5, (i * Math.PI * 2) / 3, 0, 'YXZ']}
           raycast={noRaycast}
+          castShadow
+          receiveShadow
         >
           <meshStandardMaterial color={colors.leaf} flatShading roughness={0.9} />
         </mesh>

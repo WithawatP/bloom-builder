@@ -263,7 +263,14 @@ function Head({ variant, color }: { variant: ProceduralVariant; color: string })
   return (
     <group>
       {parts.map((part, i) => (
-        <mesh key={i} geometry={part.geometry} matrix={part.matrix} matrixAutoUpdate={false}>
+        <mesh
+          key={i}
+          geometry={part.geometry}
+          matrix={part.matrix}
+          matrixAutoUpdate={false}
+          castShadow
+          receiveShadow
+        >
           <Material color={part.color} side={part.side} />
         </mesh>
       ))}
@@ -295,7 +302,7 @@ export function ProceduralFlower({
   );
   return (
     <group>
-      <mesh geometry={geo.stem} position={[0, STEM_LENGTH / 2, 0]}>
+      <mesh geometry={geo.stem} position={[0, STEM_LENGTH / 2, 0]} castShadow receiveShadow>
         <Material color={sceneColors.foliageShadow} />
       </mesh>
       {leaves.map((leaf, i) => (
@@ -305,6 +312,8 @@ export function ProceduralFlower({
           position={[0, leaf.y, 0]}
           rotation={[...leaf.rot]}
           scale={0.5}
+          castShadow
+          receiveShadow
         >
           <Material color={leaf.color} />
         </mesh>
