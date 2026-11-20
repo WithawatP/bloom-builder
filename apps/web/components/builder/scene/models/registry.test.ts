@@ -17,6 +17,23 @@ describe('flower model registry', () => {
     });
   });
 
+  it('loads an alias from the model it shares (one .glb, recoloured)', () => {
+    const available = new Set(['tulip']);
+    expect(resolveFlowerModel({ modelKey: 'tulip_white' }, available)).toEqual({
+      kind: 'gltf',
+      url: '/models/flower_tulip.glb',
+    });
+    expect(resolveFlowerModel({ modelKey: 'tulip' }, available)).toEqual({
+      kind: 'gltf',
+      url: '/models/flower_tulip.glb',
+    });
+    // Without the shared model, the alias still gets its own placeholder shape.
+    expect(resolveFlowerModel({ modelKey: 'tulip_white' }, new Set())).toEqual({
+      kind: 'procedural',
+      variant: 'tulip',
+    });
+  });
+
   it('picks a placeholder shape from the model key', () => {
     expect(proceduralVariant('rose_pink')).toBe('rose');
     expect(proceduralVariant('tulip_white')).toBe('tulip');
