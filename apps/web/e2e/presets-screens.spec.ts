@@ -2,18 +2,17 @@ import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Review screenshots of the presets UI (SCREENS=1 pnpm --filter web e2e presets-screens), saved to
 // docs/review/<branch>/presets/<project>-*.png (gitignored). Thai, desktop and mobile.
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const repo = join(__dirname, '..', '..', '..');
 const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: repo }).toString().trim();
 const out = join(repo, 'docs', 'review', branch, 'presets');
 
 test.skip(!process.env.SCREENS, 'review screenshots only (SCREENS=1)');
 
-test('presets review screens', async ({ page, request }, info) => {
+test('presets review screens', async ({ page, request, api: API }, info) => {
   mkdirSync(out, { recursive: true });
   const shot = (name: string) =>
     page.screenshot({ path: join(out, `${info.project.name}-${name}.png`) });

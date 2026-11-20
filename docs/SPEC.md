@@ -56,7 +56,6 @@ bloom-builder/
 │  └─ blender/      # .blend ต้นฉบับ + export script → ส่งออก .glb ไป apps/web/public/models
 ├─ docs/
 │  └─ SPEC.md
-├─ docker-compose.yml   # MongoDB แบบ replica set (จำเป็นสำหรับ transaction)
 ├─ CLAUDE.md
 └─ turbo.json / pnpm-workspace.yaml
 ```
@@ -67,7 +66,7 @@ bloom-builder/
 | Web | Next.js, Tailwind CSS, next-intl (th/en), TanStack Query, Zustand (state ของ builder), react-hook-form + zod |
 | 3D | three.js, @react-three/fiber, @react-three/drei, GSAP (animation เด้ง) |
 | API | NestJS, Mongoose, Passport-JWT, class-validator, @nestjs/schedule (cron), Stripe Node SDK |
-| DB | MongoDB (Atlas ตอน deploy; local ใช้ docker replica set) |
+| DB | MongoDB Atlas ทั้ง dev และ production (cluster เดียว แยก database: `bloom-builder-dev` / `bloom-builder-test` / `bloom-builder-prod`) — ไม่ใช้ Docker |
 | รูป snapshot | Cloudinary (free tier) — สำรอง: MongoDB GridFS |
 | Test | Jest (api), Playwright (e2e flow สั่งซื้อ) |
 
@@ -186,7 +185,7 @@ export const CARD_MESSAGE_MAX = 150;
 
 **ล็อตหมดอายุ**: cron รายวันสรุปล็อตที่หมดอายุแล้วยังเหลือ (ของเสีย) ไปแสดงใน dashboard
 
-> ⚠️ Transaction ต้องใช้ replica set — Atlas รองรับอยู่แล้ว ส่วน local ให้ docker-compose รัน `mongod --replSet rs0` + init script
+> ⚠️ Transaction ต้องใช้ replica set — Atlas เป็น replica set อยู่แล้ว (ทั้ง dev และ prod) · unit/e2e test ของ api ใช้ `mongodb-memory-server` แบบ replica set
 
 **Unit test ที่ต้องมี**: ตัดข้ามหลายล็อต, ข้ามล็อตหมดอายุ, สองคนซื้อดอกสุดท้ายพร้อมกัน (ต้องสำเร็จแค่คนเดียว), คืนสต็อกเข้าล็อตเดิม
 
@@ -439,14 +438,14 @@ CRUD   /admin/delivery-zones
 
 | # | งาน | วิธีทำ | สถานะ |
 |---|---|---|---|
-| M0 | Monorepo, shared package, docker Mongo replica set, ESLint/Prettier, CLAUDE.md | session เดียว | ✅ เสร็จ |
+| M0 | Monorepo, shared package, docker Mongo replica set (เลิกใช้แล้ว → Atlas), ESLint/Prettier, CLAUDE.md | session เดียว | ✅ เสร็จ |
 | M1 | Auth, users/addresses, flowers/lots/options, catalog, pricing, **API contract ครบใน shared** | session เดียว | ✅ เสร็จ |
 | M2 | Web shell: i18n, layout mobile-first, auth pages, profile, addresses | ── แยกทีมได้ ── | ✅ เสร็จ |
 | M3 | 3D Builder (placeholder ก่อน) + presets | ทีม 3D | ✅ เสร็จ (preset ใน M3.4) |
 | M3.1 | ปรับ builder ตามการทดสอบจริง: ช่องวางตายตัว + สลับ, กรวยกระดาษ 2 ขนาด, กล้องแยกตามจอ, ช่อลอย, total bar | ทีม 3D | ✅ เสร็จ |
 | M3.2 | แก้จากการทดสอบ M3.1: หัวดอกในปากกระดาษ + ก้านยาวจาก layout, wrap registry (.glb + procedural fallback), `bouquet-layout.json` ให้ Blender, แสงนุ่ม, ตัวนับก้านแบบแคปซูล, layout ตามแนวจอ | ทีม 3D | ✅ เสร็จ |
 | M3.3 | ตัวนับก้านแถวเดียวกับปุ่มเครื่องมือ, ตัด layout แท็บเล็ต (iPad แนวตั้งใช้ layout มือถือ), แสงหลัก + แสงรองให้เห็นมิติ | ทีม 3D | ✅ เสร็จ |
-| M3.4 | Presets: `/me/presets` (CRUD, ครบ 5 = 409, สถานะดอกหมด/เลิกขาย + ราคาวันนี้), บันทึก + chip ใน builder, แท็บ Preset, /account/presets, ช่อค้างใน sessionStorage, Playwright flow | API + Web | 🟡 รอรีวิว (branch `feat/m3.4-presets`) |
+| M3.4 | Presets: `/me/presets` (CRUD, ครบ 5 = 409, สถานะดอกหมด/เลิกขาย + ราคาวันนี้), บันทึก + chip ใน builder, แท็บ Preset, /account/presets, ช่อค้างใน sessionStorage, Playwright flow | API + Web | ✅ เสร็จ (merge แล้ว) |
 | M4 | Checkout + Stripe + FIFO allocation + orders + snapshot | ทีม API + Web | ⬜ ยังไม่เริ่ม |
 | M5 | Admin ทั้งหมด + dashboard | ทีม Admin | ⬜ ยังไม่เริ่ม |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
@@ -463,12 +462,12 @@ CRUD   /admin/delivery-zones
 |---|---|---|
 | web | Vercel | |
 | api | Railway หรือ Render | webhook ต้องมี URL สาธารณะ; Render แผนฟรีมี cold start (Stripe retry webhook ให้อยู่แล้ว) |
-| db | MongoDB Atlas | รองรับ transaction |
+| db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
 | รูป | Cloudinary | |
 
 ```
-# api
-MONGODB_URI=
+# api — Atlas, database ตาม environment (dev: bloom-builder-dev · prod: bloom-builder-prod)
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/bloom-builder-dev?retryWrites=true&w=majority
 JWT_ACCESS_SECRET=          JWT_REFRESH_SECRET=
 STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock

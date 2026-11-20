@@ -14,14 +14,16 @@ Portfolio e-commerce app: customers build flower bouquets in a low-poly 3D scene
 ## Commands
 ```bash
 pnpm install
-docker compose up -d --wait   # MongoDB replica set rs0 (required for transactions)
+cp apps/api/.env.example apps/api/.env   # set MONGODB_URI to the Atlas dev database
 pnpm dev                      # web :3000, api :4000
-pnpm test                     # all unit tests
-pnpm --filter web e2e         # Playwright
+pnpm test                     # all unit tests (api: in-memory MongoDB, no network)
+pnpm --filter web e2e         # Playwright (own api on :4200 + the Atlas test database)
 pnpm lint && pnpm typecheck
 pnpm format                   # prettier (format:check in CI)
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
+
+**Database:** MongoDB Atlas for dev and production — no Docker. One cluster, one database per environment: `bloom-builder-dev` (`pnpm dev`, seed), `bloom-builder-test` (Playwright), `bloom-builder-prod` (production). Set `MONGODB_URI` in `apps/api/.env`; Atlas is a replica set, so transactions work as-is. Playwright derives the test database from the dev URI (`-dev` → `-test`, see `apps/web/e2e/e2e-env.ts`) and refuses to run on the dev database. Jest api tests use `mongodb-memory-server`.
 
 ## Non-negotiable rules
 1. **Money is integer satang everywhere** (100 THB = 10000). Never use floats for money.

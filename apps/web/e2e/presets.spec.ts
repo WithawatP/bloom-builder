@@ -1,9 +1,8 @@
 import type { CatalogResponse } from '@bloom-builder/shared';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './fixtures';
 
 // Presets end to end (SPEC §6, M3.4): sign in → arrange → save → clear → load back → delete.
-// Runs against the dev servers; every run registers its own customer through the api.
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+// Runs on the e2e api and test database (fixtures.ts); every run registers its own customer.
 
 async function stemCount(page: Page): Promise<string> {
   // Desktop dots "2 / 6 stems" or the mobile capsule, both labelled "2 of 6 stems".
@@ -15,7 +14,11 @@ async function stemCount(page: Page): Promise<string> {
   );
 }
 
-test('save a bouquet, clear it, load it back, delete it', async ({ page, request }, info) => {
+test('save a bouquet, clear it, load it back, delete it', async ({
+  page,
+  request,
+  api: API,
+}, info) => {
   const email = `presets-e2e-${info.project.name}-${Date.now()}@example.com`;
   const password = 'presets-e2e-password';
   await request
