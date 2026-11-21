@@ -5,7 +5,7 @@
 // next/dynamic (ssr: false) once the page is idle; a pre-rendered still stands in until then.
 // Budget: dpr ≤ 1.5; it draws 30 frames a second only while it turns by itself (on screen, tab
 // open, no reduced motion), on demand otherwise (a drag), and not at all off screen. Drag turns the
-// camera round (no zoom, no pan, no tilt) and pauses the slow turn; reduced motion: no turn, drag
+// camera up to ±35° (no zoom, no pan, no tilt) and pauses the slow turn; reduced motion: no turn, drag
 // still works.
 import { sceneColors, sceneLighting } from '@bloom-builder/shared';
 import { OrbitControls, useProgress } from '@react-three/drei';
@@ -27,8 +27,13 @@ import { BOUQUET_Y, SceneLights } from './SceneLights';
 import { toneMappingOf } from './SceneDebug';
 import { BouquetWrap } from './wrap/BouquetWrap';
 
-/** The slow turn sways ±30° and back every 14 s. */
-const SWAY_RADIANS = (30 * Math.PI) / 180;
+/** The slow turn sways ±25° and back every 14 s. */
+const SWAY_RADIANS = (25 * Math.PI) / 180;
+/**
+ * A drag turns the camera up to ±35° from the front (with the sway, at most 60°): the wrap is open
+ * at the front only, so the back is never the picture (like the builder's phone diorama view).
+ */
+const DRAG_RADIANS = (35 * Math.PI) / 180;
 const SWAY_SECONDS = 14;
 /** The slow turn is drawn at this rate: smooth enough, and half the work of 60 fps. */
 const TURN_FPS = 30;
@@ -273,6 +278,8 @@ export default function HeroScene({
         rotateSpeed={0.6}
         minPolarAngle={BASE_POLAR}
         maxPolarAngle={BASE_POLAR}
+        minAzimuthAngle={-DRAG_RADIANS}
+        maxAzimuthAngle={DRAG_RADIANS}
         onStart={() => {
           if (resume.current) clearTimeout(resume.current);
           setDragging(true);
