@@ -50,6 +50,42 @@ describe('builder store', () => {
     expect(state().addStem(peony)).toEqual({ ok: false, reason: 'not_enough_stock' });
   });
 
+  it('adds in a chosen free slot, or the next free one when it is taken (card drop)', () => {
+    expect(state().addStem(rose, 4)).toEqual({
+      ok: true,
+      stem: { id: 's1', flowerId: 'rose', slot: 4 },
+    });
+    // Slot 4 is taken now: the fill order decides.
+    expect(state().addStem(rose, 4)).toMatchObject({ ok: true, stem: { slot: 3 } });
+    for (let i = 0; i < MAX_STEMS_PER_BOUQUET - 2; i++) state().addStem(rose);
+    expect(state().addStem(rose, 2)).toEqual({ ok: false, reason: 'bouquet_full' });
+  });
+
+  it('replaces a stem in its slot as one undo step, within the stock', () => {
+    state().addStem(rose); // s1, slot 3
+    state().addStem(rose); // s2, slot 0
+    const result = state().replaceStem('s1', peony);
+    expect(result).toEqual({ ok: true, stem: { id: 's3', flowerId: 'peony', slot: 3 } });
+    expect(state().stems).toEqual([
+      { id: 's2', flowerId: 'rose', slot: 0 },
+      { id: 's3', flowerId: 'peony', slot: 3 },
+    ]);
+    // The last peony is in the bouquet: it cannot replace another stem too.
+    expect(state().replaceStem('s2', peony)).toEqual({ ok: false, reason: 'not_enough_stock' });
+    expect(state().replaceStem('s2', lily)).toEqual({ ok: false, reason: 'sold_out' });
+    state().undo();
+    expect(state().stems).toEqual([
+      { id: 's1', flowerId: 'rose', slot: 3 },
+      { id: 's2', flowerId: 'rose', slot: 0 },
+    ]);
+  });
+
+  it('replacing works on a full bouquet', () => {
+    for (let i = 0; i < MAX_STEMS_PER_BOUQUET; i++) state().addStem(rose);
+    expect(state().replaceStem('s4', peony)).toMatchObject({ ok: true, stem: { slot: 5 } });
+    expect(state().stems).toHaveLength(MAX_STEMS_PER_BOUQUET);
+  });
+
   it('a removed slot is the next one filled', () => {
     for (let i = 0; i < 5; i++) state().addStem(rose);
     state().removeStem('s2'); // slot 0

@@ -88,6 +88,8 @@
   --animate-soft-pulse: soft-pulse 1.6s ease-in-out infinite;
   /* Stem counter when the bouquet is full: shakes twice, 200ms each (DESIGN.md §6). */
   --animate-shake: shake 200ms cubic-bezier(0.2, 0.8, 0.2, 1) 2;
+  /* A dragged flower card (desktop): its copy under the pointer shrinks in (DESIGN.md §8). */
+  --animate-card-lift: card-lift 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* "More to the right" arrow on a sideways card row: a soft 4px nudge (DESIGN.md §8). */
   --animate-nudge-x: nudge-x 1.4s ease-in-out infinite;
 
@@ -114,6 +116,11 @@
     }
     75% {
       transform: translateX(4px);
+    }
+  }
+  @keyframes card-lift {
+    from {
+      scale: 1.35;
     }
   }
   @keyframes nudge-x {

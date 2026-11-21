@@ -8,7 +8,7 @@ import {
   type Preset,
 } from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import { buttonClasses } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import type { BuilderCategory } from '@/lib/builder/types';
@@ -28,6 +28,12 @@ export interface OptionPanelProps {
   paperId: string | null;
   ribbonId: string | null;
   onAddFlower: (flower: CatalogFlower, event: MouseEvent<HTMLButtonElement>) => void;
+  /** Desktop drag onto the bouquet (M4.3): press start, "was that click a drag", card to shake. */
+  flowerDrag?: {
+    onPressStart: (flower: CatalogFlower, event: PointerEvent<HTMLButtonElement>) => void;
+    isDragClick: () => boolean;
+    shake: { flowerId: string; nonce: number } | null;
+  };
   onSelectPaper: (option: CatalogOption) => void;
   onSelectRibbon: (option: CatalogOption) => void;
   /** Load a saved bouquet (asks first when the bouquet is not empty). */
@@ -48,6 +54,7 @@ export function OptionPanel({
   paperId,
   ribbonId,
   onAddFlower,
+  flowerDrag,
   onSelectPaper,
   onSelectRibbon,
   onOpenPreset,
@@ -74,6 +81,11 @@ export function OptionPanel({
                 flower={flower}
                 inBouquet={stemCounts.get(flower.id) ?? 0}
                 onAdd={onAddFlower}
+                onPressStart={flowerDrag?.onPressStart}
+                isDragClick={flowerDrag?.isDragClick}
+                shakeNonce={
+                  flowerDrag?.shake?.flowerId === flower.id ? flowerDrag.shake.nonce : undefined
+                }
               />
             ))}
           </TileList>

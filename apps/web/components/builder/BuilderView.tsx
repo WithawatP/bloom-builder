@@ -12,6 +12,7 @@ import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } fr
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
+import { type CardDropTarget, planCardDrop } from '@/lib/builder/card-drop';
 import { previewPrice } from '@/lib/builder/price';
 import { heroBouquet, heroToPreset, isHeroKey } from '@/lib/hero/bouquets';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
@@ -19,7 +20,7 @@ import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
-import { useBuilderUiStore } from '@/stores/builder-ui-store';
+import { type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BuilderHeader } from './BuilderHeader';
 import { CategoryRail } from './CategoryRail';
 import { OptionPanel } from './OptionPanel';
@@ -30,6 +31,7 @@ import { ArrangeAnnouncer, SlotPicker } from './SlotPicker';
 import { StemCounter } from './StemCounter';
 import { ToolButtons } from './ToolButtons';
 import { TotalBar } from './TotalBar';
+import { useCardDrag } from './useCardDrag';
 
 /** The /builder page (docs/SPEC.md §6, DESIGN.md §9, Figma builder frames). */
 export function BuilderView() {
@@ -93,6 +95,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const paperId = useBuilderStore((s) => s.paperId);
   const ribbonId = useBuilderStore((s) => s.ribbonId);
   const addStem = useBuilderStore((s) => s.addStem);
+  const replaceStem = useBuilderStore((s) => s.replaceStem);
   const removeStem = useBuilderStore((s) => s.removeStem);
   const undo = useBuilderStore((s) => s.undo);
   const setPaper = useBuilderStore((s) => s.setPaper);
@@ -163,27 +166,58 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
     ribbon: catalog.ribbons.find((r) => r.id === ribbonId),
   });
 
+  /** Says why a stem could not go in (the same for a click and a drop). */
+  const explainBlocked = useCallback(
+    (flower: CatalogFlower, reason: 'bouquet_full' | 'not_enough_stock' | 'sold_out') => {
+      const name = flower.name[locale];
+      if (reason === 'bouquet_full') {
+        shake();
+        toast(t('toast.bouquetFull', { max: MAX_STEMS_PER_BOUQUET }));
+      } else if (reason === 'not_enough_stock') {
+        toast(t('toast.notEnoughStock', { name, count: flower.sellableStock }));
+      } else {
+        toast(t('toast.soldOut', { name }));
+      }
+    },
+    [locale, shake, toast, t],
+  );
+
   const onAddFlower = useCallback(
     (flower: CatalogFlower, event: MouseEvent<HTMLButtonElement>) => {
       const result = addStem(flower);
-      const name = flower.name[locale];
       if (result.ok) {
         const rect = event.currentTarget.getBoundingClientRect();
         setSpawnOrigin(result.stem.id, {
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,
         });
-      } else if (result.reason === 'bouquet_full') {
-        shake();
-        toast(t('toast.bouquetFull', { max: MAX_STEMS_PER_BOUQUET }));
-      } else if (result.reason === 'not_enough_stock') {
-        toast(t('toast.notEnoughStock', { name, count: flower.sellableStock }));
       } else {
-        toast(t('toast.soldOut', { name }));
+        explainBlocked(flower, result.reason);
       }
     },
-    [addStem, locale, setSpawnOrigin, shake, toast, t],
+    [addStem, setSpawnOrigin, explainBlocked],
   );
+
+  // Desktop: drag a card onto the bouquet (M4.3). The new stem flies in from where it was let go.
+  const [tileShake, setTileShake] = useState<{ flowerId: string; nonce: number } | null>(null);
+  const onDropFlower = useCallback(
+    (flower: CatalogFlower, target: CardDropTarget | null, point: ScreenPoint) => {
+      const plan = planCardDrop(stems, flower, target);
+      if (plan.kind === 'cancel') return;
+      if (plan.kind === 'blocked') {
+        // The card that cannot go in shakes too.
+        setTileShake((s) => ({ flowerId: flower.id, nonce: (s?.nonce ?? 0) + 1 }));
+        explainBlocked(flower, plan.reason);
+        return;
+      }
+      const result =
+        plan.kind === 'add' ? addStem(flower, plan.slot) : replaceStem(plan.stemId, flower);
+      if (result.ok) setSpawnOrigin(result.stem.id, point);
+      else explainBlocked(flower, result.reason);
+    },
+    [stems, addStem, replaceStem, setSpawnOrigin, explainBlocked],
+  );
+  const cardDrag = useCardDrag({ enabled: layout === 'desktop', onDrop: onDropFlower });
 
   const removeSelected = useCallback(() => {
     if (!selectedStemId) return;
@@ -263,7 +297,9 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           </div>
         )}
         {/* Below the canvas (not over it), so it can never cover the pedestal. */}
-        <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">{t('dragHint')}</p>
+        <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">
+          {t(layout === 'desktop' ? 'dragHintDesktop' : 'dragHint')}
+        </p>
         <p className="sr-only">{summary}</p>
         <SlotPicker flowersById={flowersById} />
         <ArrangeAnnouncer flowersById={flowersById} />
@@ -284,12 +320,22 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           paperId={paperId}
           ribbonId={ribbonId}
           onAddFlower={onAddFlower}
+          flowerDrag={
+            layout === 'desktop'
+              ? {
+                  onPressStart: cardDrag.start,
+                  isDragClick: cardDrag.consumeClick,
+                  shake: tileShake,
+                }
+              : undefined
+          }
           onSelectPaper={(option) => setPaper(option.id)}
           onSelectRibbon={(option) => setRibbon(option.id)}
           onOpenPreset={loader.request}
           onOrderPreset={orderPreset}
         />
         {loader.dialog}
+        {cardDrag.ghost}
       </div>
 
       <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:px-6 desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">

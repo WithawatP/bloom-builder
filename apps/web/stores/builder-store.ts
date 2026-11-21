@@ -27,8 +27,16 @@ export interface CatalogIds {
 
 export interface BuilderState extends BouquetSnapshot {
   history: BouquetSnapshot[];
-  /** Adds one stem in the first free slot (slots.ts FILL_ORDER), unless a limit blocks it. */
-  addStem: (flower: StockedFlower) => AddStemResult;
+  /**
+   * Adds one stem in the first free slot (slots.ts FILL_ORDER), or in `slot` when it is given and
+   * free (a card dropped on an empty slot, M4.3), unless a limit blocks it.
+   */
+  addStem: (flower: StockedFlower, slot?: SlotIndex) => AddStemResult;
+  /**
+   * A stem of `flower` takes the slot of `stemId` (a card dropped on a stem, M4.3): one undo step.
+   * Stock as for adding (the replaced stem does not count against the bouquet size).
+   */
+  replaceStem: (stemId: string, flower: StockedFlower) => AddStemResult;
   removeStem: (stemId: string) => void;
   /** Swaps the slots of two stems (one undo step). */
   swapStems: (stemId: string, otherStemId: string) => void;
@@ -89,14 +97,27 @@ export function createBuilderStore({
       ribbonId: null,
       history: [],
 
-      addStem(flower) {
+      addStem(flower, wanted) {
         const { stems } = get();
         const check = canAddStem(stems, flower);
         if (!check.ok) return check;
-        const slot = nextFreeSlot(stems);
+        const free = wanted !== undefined && !stems.some((s) => s.slot === wanted);
+        const slot = free ? wanted : nextFreeSlot(stems);
         if (slot === null) return { ok: false, reason: 'bouquet_full' };
         const stem: BouquetStem = { id: createId(), flowerId: flower.id, slot };
         commit({ stems: [...stems, stem] });
+        return { ok: true, stem };
+      },
+
+      replaceStem(stemId, flower) {
+        const { stems } = get();
+        const old = stems.find((s) => s.id === stemId);
+        if (!old) return get().addStem(flower);
+        const rest = stems.filter((s) => s !== old);
+        const check = canAddStem(rest, flower);
+        if (!check.ok) return check;
+        const stem: BouquetStem = { id: createId(), flowerId: flower.id, slot: old.slot };
+        commit({ stems: [...rest, stem] });
         return { ok: true, stem };
       },
 

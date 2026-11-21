@@ -163,7 +163,8 @@
       "loading": "Loading the 3D scene",
       "noWebgl": "This device can't show the 3D scene, but you can still pick flowers and see the price from the panel"
     },
-    "seePresets": "Manage on my account page"
+    "seePresets": "Manage on my account page",
+    "dragHintDesktop": "Drag a flower card onto the bouquet, or a flower onto another to swap them · tap one, then the bin, to remove it"
   },
   "Orders": {
     "title": "Orders",
