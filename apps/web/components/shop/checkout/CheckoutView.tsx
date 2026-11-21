@@ -143,6 +143,8 @@ function CheckoutForm({
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
   const [timeSheet, setTimeSheet] = useState(false);
+  const [sheetKey, setSheetKey] = useState(0);
+  const whenErrorId = useId();
   const cardId = useId();
   const cardHintId = useId();
 
@@ -171,8 +173,8 @@ function CheckoutForm({
     ? t('price.delivery', { province: tProvince(selected.province) })
     : null;
 
-  // "Pink rose ×2 · ฿90", then paper and ribbon.
-  const lines = useMemo<BouquetLine[]>(() => {
+  // "Pink rose ×2 · ฿90", then paper and ribbon (the React compiler memoizes this).
+  const lines: BouquetLine[] = (() => {
     const counts = new Map<string, number>();
     for (const s of stems) counts.set(s.flowerId, (counts.get(s.flowerId) ?? 0) + 1);
     const out: BouquetLine[] = [...counts].map(([id, count]) => {
@@ -204,7 +206,7 @@ function CheckoutForm({
       });
     }
     return out;
-  }, [stems, flowers, paper, ribbon, locale, t]);
+  })();
 
   // What still has to be filled in, in page order (shown once Pay has been pressed).
   const missing: { field: FieldName; text: string }[] = attempted
@@ -427,8 +429,11 @@ function CheckoutForm({
                 type="button"
                 data-field="deliverySlot"
                 aria-haspopup="dialog"
-                aria-invalid={slotError || dateError ? true : undefined}
-                onClick={() => setTimeSheet(true)}
+                aria-describedby={slotError || dateError ? whenErrorId : undefined}
+                onClick={() => {
+                  setSheetKey((k) => k + 1); // a fresh sheet starts from the current choice
+                  setTimeSheet(true);
+                }}
                 className={cn(
                   'flex min-h-14 w-full items-center gap-3 rounded-field bg-cloud-2 px-4 py-2 text-left transition-[translate] active:translate-y-px',
                   (slotError || dateError) && 'ring-2 ring-danger',
@@ -457,7 +462,9 @@ function CheckoutForm({
                   className="size-5 shrink-0 text-muted"
                 />
               </button>
-              {(slotError || dateError) && <FieldError message={(dateError ?? slotError)!} />}
+              {(slotError || dateError) && (
+                <FieldError id={whenErrorId} message={(dateError ?? slotError)!} />
+              )}
             </div>
           </Section>
         </div>
@@ -575,6 +582,7 @@ function CheckoutForm({
         }}
       />
       <DeliveryTimeSheet
+        key={sheetKey}
         open={timeSheet}
         dates={dates}
         date={date}

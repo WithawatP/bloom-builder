@@ -17,7 +17,8 @@ import { formatShortDate, formatSlot } from '@/lib/format-date';
 /**
  * Phones: delivery date and time slot in a bottom sheet (the same Modal as the "open preset"
  * confirmation): the 14 days as a sideways row of chips, the three slots as buttons, then Confirm.
- * Changes apply on Confirm only; closing the sheet keeps the previous choice.
+ * Changes apply on Confirm only; closing the sheet keeps the previous choice. Give it a new `key`
+ * each time it opens.
  */
 export function DeliveryTimeSheet({
   open,
@@ -42,18 +43,16 @@ export function DeliveryTimeSheet({
   const [needSlot, setNeedSlot] = useState(false);
   const row = useRef<HTMLDivElement>(null);
 
-  // Start from the current choice each time the sheet opens, with the chosen day in view.
+  // The parent remounts the sheet (new key) each time it opens, so the drafts above start from the
+  // current choice. Bring the chosen day into view.
   useEffect(() => {
     if (!open) return;
-    setDraftDate(date);
-    setDraftSlot(slot);
-    setNeedSlot(false);
     requestAnimationFrame(() => {
       row.current
         ?.querySelector<HTMLElement>('[aria-checked="true"]')
         ?.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
-  }, [open, date, slot]);
+  }, [open]);
 
   return (
     <Modal
