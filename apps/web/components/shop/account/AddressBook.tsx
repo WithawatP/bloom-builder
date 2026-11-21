@@ -154,10 +154,15 @@ function AddressCard({
 
   return (
     <Panel as="article" aria-label={address.label} className="flex h-full flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <MapPin aria-hidden strokeWidth={1.8} className="size-5 text-muted" />
-        <h3 className="font-medium text-ink">{address.label}</h3>
-        {address.isDefault && <Chip dot="olive">{t('default')}</Chip>}
+      {/* Name row: the default badge sits at its right end. */}
+      <div className="flex min-h-7 items-center gap-2">
+        <MapPin aria-hidden strokeWidth={1.8} className="size-5 shrink-0 text-muted" />
+        <h3 className="min-w-0 flex-1 font-medium wrap-anywhere text-ink">{address.label}</h3>
+        {address.isDefault && (
+          <Chip dot="olive" className="shrink-0">
+            {t('default')}
+          </Chip>
+        )}
       </div>
       <div className="flex flex-col gap-1 text-sm">
         <p className="text-ink">
