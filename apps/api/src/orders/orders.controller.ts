@@ -20,8 +20,10 @@ import {
   checkoutResponseSchema,
   ErrorCode,
   type Order as OrderDto,
+  orderListQuerySchema,
   orderListSchema,
   orderSchema,
+  type OrderSort,
   type OrderSummary,
 } from '@bloom-builder/shared';
 import type { Request } from 'express';
@@ -33,7 +35,7 @@ import { type AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { ApiException } from '../common/api-exception';
 import { notFound } from '../common/errors';
 import { ParseObjectIdPipe } from '../common/parse-object-id.pipe';
-import { ApiErrorResponse, ApiZodResponse, ZodBody } from '../common/zod-openapi';
+import { ApiErrorResponse, ApiZodResponse, ZodBody, ZodQuery } from '../common/zod-openapi';
 import type { Env } from '../config/env';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
 import { CheckoutService } from './checkout.service';
@@ -68,6 +70,14 @@ export class CheckoutController {
   }
 }
 
+/** Mongo sort per `?sort=`; ties (same instant or total) fall back to newest first, then the id. */
+const ORDER_SORT: Record<OrderSort, Record<string, 1 | -1>> = {
+  newest: { createdAt: -1, _id: -1 },
+  oldest: { createdAt: 1, _id: 1 },
+  price_desc: { 'pricing.totalSatang': -1, createdAt: -1, _id: -1 },
+  price_asc: { 'pricing.totalSatang': 1, createdAt: -1, _id: -1 },
+};
+
 /** The signed-in customer's orders. Another user's order is 404. */
 @ApiTags('me/orders')
 @Auth()
@@ -75,13 +85,20 @@ export class CheckoutController {
 export class MeOrdersController {
   constructor(@InjectModel(Order.name) private readonly orders: Model<Order>) {}
 
-  /** Paid and later only: pending reservations and expired checkouts are not orders yet. */
+  /**
+   * Paid and later only: pending reservations and expired checkouts are not orders yet. Sorted by
+   * `?sort=` (newest by default; an unknown value is 400 VALIDATION_ERROR).
+   */
   @Get()
   @ApiZodResponse(HttpStatus.OK, orderListSchema)
-  async list(@CurrentUser() user: AuthUser): Promise<OrderSummary[]> {
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR)
+  async list(
+    @CurrentUser() user: AuthUser,
+    @ZodQuery(orderListQuerySchema) query: z.output<typeof orderListQuerySchema>,
+  ): Promise<OrderSummary[]> {
     const rows = await this.orders
       .find({ userId: new Types.ObjectId(user.id), status: { $in: CUSTOMER_ORDER_STATUSES } })
-      .sort({ createdAt: -1, _id: -1 })
+      .sort(ORDER_SORT[query.sort])
       .lean<LeanOrder[]>();
     return rows.map(toOrderSummary);
   }

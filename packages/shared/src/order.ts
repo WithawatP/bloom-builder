@@ -254,5 +254,16 @@ export const orderSummarySchema = z.object({
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 
-/** GET /me/orders — paid and later only, newest first. */
+/** GET /me/orders — paid and later only, in the order of `?sort=` (newest first by default). */
 export const orderListSchema = z.array(orderSummarySchema);
+
+/** Order history sort (M4.3): placed date, newest/oldest first, or total, highest/lowest first. */
+export const ORDER_SORTS = ['newest', 'oldest', 'price_desc', 'price_asc'] as const;
+export type OrderSort = (typeof ORDER_SORTS)[number];
+export const DEFAULT_ORDER_SORT: OrderSort = 'newest';
+
+/** GET /me/orders?sort=newest|oldest|price_desc|price_asc (default newest). */
+export const orderListQuerySchema = z.object({
+  sort: z.enum(ORDER_SORTS).default(DEFAULT_ORDER_SORT),
+});
+export type OrderListQuery = z.input<typeof orderListQuerySchema>;

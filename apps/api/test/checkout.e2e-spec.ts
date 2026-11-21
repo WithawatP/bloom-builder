@@ -298,6 +298,44 @@ describe('checkout, payments and orders (e2e)', () => {
     expect(await lotState('tulip')).toEqual(tulipAfter);
   });
 
+  it('GET /me/orders sorts by date or total (?sort=, newest by default) and rejects other values', async () => {
+    const pay = async (stems: CheckoutRequest['stems']) => {
+      const created = (await checkout(bob, { stems }).then((r) => r.body)) as CheckoutResponse;
+      await as(bob).post(`/payments/mock/${created.mockPaymentId}/succeed`).expect(200);
+      return created;
+    };
+    // Oldest → newest: three stems, one stem, two stems.
+    const three = await pay([
+      { flowerId: flower('tulip').id, slot: 3 },
+      { flowerId: flower('tulip').id, slot: 0 },
+      { flowerId: flower('rose-pink').id, slot: 1 },
+    ]);
+    const one = await pay([{ flowerId: flower('tulip').id, slot: 3 }]);
+    const two = await pay([
+      { flowerId: flower('tulip').id, slot: 3 },
+      { flowerId: flower('tulip').id, slot: 0 },
+    ]);
+    const ids = async (query: string) =>
+      ((await as(bob).get(`/me/orders${query}`).expect(200)).body as OrderSummary[]).map(
+        (o) => o.id,
+      );
+    const mine = (list: string[]) =>
+      list.filter((id) => [three.orderId, one.orderId, two.orderId].includes(id));
+
+    expect(mine(await ids(''))).toEqual([two.orderId, one.orderId, three.orderId]);
+    expect(mine(await ids('?sort=newest'))).toEqual([two.orderId, one.orderId, three.orderId]);
+    expect(mine(await ids('?sort=oldest'))).toEqual([three.orderId, one.orderId, two.orderId]);
+    expect(mine(await ids('?sort=price_desc'))).toEqual([three.orderId, two.orderId, one.orderId]);
+    expect(mine(await ids('?sort=price_asc'))).toEqual([one.orderId, two.orderId, three.orderId]);
+    const totals = (
+      (await as(bob).get('/me/orders?sort=price_desc').expect(200)).body as OrderSummary[]
+    ).map((o) => o.totalSatang);
+    expect(totals).toEqual([...totals].sort((a, b) => b - a));
+
+    const bad = await as(bob).get('/me/orders?sort=cheapest').expect(400);
+    expect(bad.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
   it('a mock failure expires the order and returns the stems to their lots', async () => {
     const before = { tulip: await lotState('tulip'), rose: await lotState('rose-pink') };
     const created = (await checkout()).body as CheckoutResponse;
