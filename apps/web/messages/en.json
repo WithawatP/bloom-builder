@@ -209,7 +209,18 @@
     "notFound": "That preset no longer exists",
     "loadError": "Couldn't load your presets",
     "orderThis": "Order",
-    "orderThisLabel": "Order “{name}”"
+    "orderThisLabel": "Order “{name}”",
+    "priceToday": "Today",
+    "savedAgo": {
+      "now": "Saved just now",
+      "minute": "Saved {n, plural, one {# minute} other {# minutes}} ago",
+      "hour": "Saved {n, plural, one {# hour} other {# hours}} ago",
+      "yesterday": "Saved yesterday",
+      "day": "Saved {n, plural, one {# day} other {# days}} ago",
+      "week": "Saved {n, plural, one {# week} other {# weeks}} ago",
+      "month": "Saved {n, plural, one {# month} other {# months}} ago",
+      "year": "Saved {n, plural, one {# year} other {# years}} ago"
+    }
   },
   "Validation": {
     "required": "Please fill in this field",
