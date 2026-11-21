@@ -48,6 +48,18 @@ async function register(request: APIRequestContext, api: string, email: string, 
   return { headers, addressId: addresses[0]!.id };
 }
 
+/** Time slot: a dropdown on desktop, the date-and-time sheet on phones (M4.1). */
+async function pickSlot(page: Page, label: string, mobile: boolean) {
+  if (mobile) {
+    await page.getByRole('button', { name: /เลือกวันและเวลาจัดส่ง|วันและเวลาจัดส่ง/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'วันและเวลาจัดส่ง' });
+    await sheet.getByRole('radio', { name: label }).click();
+    await sheet.getByRole('button', { name: 'ยืนยัน' }).click();
+  } else {
+    await page.getByRole('combobox', { name: 'ช่วงเวลา' }).selectOption({ label });
+  }
+}
+
 async function signIn(page: Page, email: string, password: string, next = '/builder') {
   await page.goto(`/th/login?next=${next}`);
   await page.getByLabel('อีเมล').fill(email);
@@ -91,7 +103,7 @@ test('checkout review screens', async ({ page, request, api }, info) => {
   await page.waitForTimeout(1800); // flights land
   await page.getByRole('button', { name: /^สั่งซื้อ ราคารวม/ }).click();
   await expect(page).toHaveURL(/\/th\/checkout/);
-  await page.getByRole('radio', { name: '12:00–15:00' }).click();
+  await pickSlot(page, '12:00–15:00', info.project.name === 'mobile');
   await page.getByLabel('ข้อความบนการ์ด').fill('สุขสันต์วันเกิดนะคะแม่ รักแม่ที่สุด');
   await page.waitForTimeout(400);
   await shot('1-checkout');
@@ -114,7 +126,7 @@ test('checkout review screens', async ({ page, request, api }, info) => {
   await page.getByRole('button', { name: /^เพิ่มทิวลิป ฿/ }).click();
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /^สั่งซื้อ ราคารวม/ }).click();
-  await page.getByRole('radio', { name: '09:00–12:00' }).click();
+  await pickSlot(page, '09:00–12:00', info.project.name === 'mobile');
   await page
     .getByRole('button', { name: /^ชำระเงิน ฿/ })
     .first()
@@ -135,7 +147,7 @@ test('checkout review screens', async ({ page, request, api }, info) => {
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /^สั่งซื้อ ราคารวม/ }).click();
   await expect(page).toHaveURL(/\/th\/checkout/);
-  await page.getByRole('radio', { name: '15:00–18:00' }).click();
+  await pickSlot(page, '15:00–18:00', info.project.name === 'mobile');
 
   const rival = await register(request, api, `checkout-rival-${stamp}@example.com`, password);
   const rivalOrders: string[] = [];

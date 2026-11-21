@@ -77,6 +77,14 @@ test('M4.1 review screens', async ({ page, request, api }, info) => {
   mkdirSync(out, { recursive: true });
   const mobile = info.project.name === 'mobile';
   if (mobile) await page.setViewportSize({ width: 375, height: 812 });
+  // The Next.js dev badge sits over the header's top-left corner (the ← button): hide it here.
+  await page.context().addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = 'nextjs-portal { display: none !important; }';
+      document.head.append(style);
+    });
+  });
   const shot = (name: string, fullPage = false) =>
     page.screenshot({ path: join(out, `${info.project.name}-${name}.png`), fullPage });
   const stamp = `${info.project.name}-${Date.now()}`;
@@ -294,6 +302,27 @@ test('M4.1 review screens', async ({ page, request, api }, info) => {
     await page.waitForTimeout(300);
     await shot('5-order-detail-expanded', true);
   });
+
+  // ---- 7. ← without in-app history (a fresh tab): order → /orders → /builder ----
+  if (mobile) {
+    await soft('back fallback', async () => {
+      const tab = await page.context().newPage();
+      await tab.setViewportSize({ width: 375, height: 812 });
+      await tab.goto(paidUrl);
+      await expect(tab.getByRole('heading', { name: /BB-/ }).first()).toBeVisible();
+      await tab.getByRole('button', { name: 'ย้อนกลับ' }).click({ timeout: 10_000 });
+      await expect(tab).toHaveURL(/\/th\/orders$/);
+      await tab.getByRole('button', { name: 'ย้อนกลับ' }).click({ timeout: 10_000 });
+      await expect(tab).toHaveURL(/\/th\/builder$/);
+      await tab.waitForTimeout(1500);
+      await tab.screenshot({
+        path: join(out, `${info.project.name}-7-back-button-builder.png`),
+        clip: { x: 0, y: 0, width: 375, height: 140 },
+      });
+      console.log(`[${tag}] back fallback ok: order → /orders → /builder`);
+      await tab.close();
+    });
+  }
 
   // ---- 8. profile ----
   await page.goto('/th/account/profile');
