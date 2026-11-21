@@ -105,7 +105,8 @@ function MockPayment({
   };
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
+    // The QR code sits in the vertical middle of the row it shares with the amount and buttons.
+    <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
       <FakeQr seed={orderNo} label={t('mock.qrLabel')} />
       <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
         {summary}
