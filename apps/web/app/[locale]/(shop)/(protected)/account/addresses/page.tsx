@@ -10,10 +10,6 @@ export function generateMetadata({ params }: PageProps<'/[locale]/account/addres
 
 export default function AddressesPage({ params }: PageProps<'/[locale]/account/addresses'>) {
   setRequestLocale(use(params).locale as Locale);
-  // The address cards stay in the 720px column on wide screens.
-  return (
-    <div className="lg:max-w-[720px]">
-      <AddressBook />
-    </div>
-  );
+  // Same container as the profile and preset pages (the account layout); two cards per row on desktop.
+  return <AddressBook />;
 }

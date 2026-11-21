@@ -65,7 +65,7 @@ export function AddressBook() {
       </div>
 
       {addresses.isPending && (
-        <div role="status" className="flex flex-col gap-4">
+        <div role="status" className="grid gap-4 lg:grid-cols-2 lg:gap-6">
           <span className="sr-only">{tCommon('loading')}</span>
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-40 rounded-card" />
@@ -98,7 +98,7 @@ export function AddressBook() {
       )}
 
       {addresses.isSuccess && list.length > 0 && (
-        <ul className="flex flex-col gap-4">
+        <ul className="grid gap-4 lg:grid-cols-2 lg:gap-6">
           {list.map((address) => (
             <li key={address.id}>
               <AddressCard
@@ -153,7 +153,7 @@ function AddressCard({
   }
 
   return (
-    <Panel as="article" aria-label={address.label} className="flex flex-col gap-4">
+    <Panel as="article" aria-label={address.label} className="flex h-full flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <MapPin aria-hidden strokeWidth={1.8} className="size-5 text-muted" />
         <h3 className="font-medium text-ink">{address.label}</h3>
@@ -167,7 +167,7 @@ function AddressCard({
         <p className="text-muted">{formatAddressLine(address, locale)}</p>
         {address.note && <p className="text-muted">{t('noteValue', { note: address.note })}</p>}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-auto flex flex-wrap gap-2">
         <Button
           variant="secondary"
           size="sm"
