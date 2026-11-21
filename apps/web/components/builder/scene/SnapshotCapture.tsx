@@ -7,7 +7,7 @@ import { SNAPSHOT_SIZE_PX } from '@bloom-builder/shared';
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import * as THREE from 'three';
-import { registerSnapshotCapture } from '@/lib/builder/snapshot';
+import { encodeSnapshot, registerSnapshotCapture } from '@/lib/builder/snapshot';
 import { BASE_POLAR, CAMERA_FOV } from './camera-config';
 import { fitDistance, TARGET } from './CameraRig';
 
@@ -31,7 +31,7 @@ export function SnapshotCapture() {
           gl.setPixelRatio(1);
           gl.setSize(SNAPSHOT_SIZE_PX, SNAPSHOT_SIZE_PX, false); // CSS size untouched
           gl.render(scene, camera);
-          return gl.domElement.toDataURL('image/png');
+          return encodeSnapshot(gl.domElement); // WebP, read back in the same task
         } finally {
           gl.setPixelRatio(ratio);
           gl.setSize(size.x, size.y, false);

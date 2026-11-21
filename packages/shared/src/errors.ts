@@ -73,7 +73,7 @@ export const ErrorCode = {
    * flowers, how many the bouquet needs and how many are left. Nothing was reserved.
    */
   CHECKOUT_OUT_OF_STOCK: 'CHECKOUT_OUT_OF_STOCK',
-  /** The snapshot is not a PNG data URL of at most SNAPSHOT_SIZE_PX² / SNAPSHOT_MAX_BYTES (400). */
+  /** The snapshot is not a WebP/PNG data URL of at most SNAPSHOT_SIZE_PX² / SNAPSHOT_MAX_BYTES (400). */
   SNAPSHOT_INVALID: 'SNAPSHOT_INVALID',
   /** The payment provider (Stripe) failed; nothing was reserved (502). */
   PAYMENT_PROVIDER_ERROR: 'PAYMENT_PROVIDER_ERROR',

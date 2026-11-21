@@ -7,7 +7,7 @@ const CHECKOUT_KEY = 'bb_checkout';
 const PAYMENT_KEY = 'bb_payment';
 
 export interface CheckoutDraft {
-  /** 800×800 PNG data URL of the bouquet (lib/builder/snapshot.ts). */
+  /** 800×800 WebP (or PNG) data URL of the bouquet (lib/builder/snapshot.ts). */
   snapshot: string;
   /** Set when the bouquet was ordered straight from a preset ("order this bouquet"). */
   sourcePresetId?: string;

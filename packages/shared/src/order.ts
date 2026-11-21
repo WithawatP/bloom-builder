@@ -1,7 +1,7 @@
 // Checkout and orders (M4). Source: docs/SPEC.md §2 `orders`, §3 FIFO, §4 pricing, §5 payment, §9.
 //
 // The web sends the bouquet as the builder holds it (stems with slots, paper, ribbon) plus the
-// delivery details and a PNG snapshot. The api re-validates everything, recomputes the price with
+// delivery details and a WebP (or PNG) snapshot. The api re-validates everything, recomputes the price with
 // the shared pricing function (CLAUDE.md rule 2), reserves stems FIFO by lot and creates a
 // `pending_payment` order that lives RESERVATION_TTL_MINUTES unless it is paid.
 import { z } from 'zod';
@@ -107,17 +107,17 @@ export const ORDER_NO_PATTERN = /^BB-\d{8}-\d{4}$/;
 
 // ---------- snapshot ----------
 
-const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+const SNAPSHOT_DATA_URL = /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 
-/** Longest base64 data URL whose decoded PNG fits SNAPSHOT_MAX_BYTES. */
+/** Longest base64 data URL whose decoded image fits SNAPSHOT_MAX_BYTES. */
 export const SNAPSHOT_MAX_DATA_URL_LENGTH =
-  'data:image/png;base64,'.length + Math.ceil(SNAPSHOT_MAX_BYTES / 3) * 4;
+  'data:image/webp;base64,'.length + Math.ceil(SNAPSHOT_MAX_BYTES / 3) * 4;
 
-/** PNG data URL. Size and dimensions (≤ SNAPSHOT_SIZE_PX) are checked by the api. */
+/** WebP or PNG data URL. Size and dimensions (≤ SNAPSHOT_SIZE_PX) are checked by the api. */
 export const snapshotImageSchema = z
   .string()
   .max(SNAPSHOT_MAX_DATA_URL_LENGTH)
-  .regex(PNG_DATA_URL, 'Expected a PNG data URL');
+  .regex(SNAPSHOT_DATA_URL, 'Expected a WebP or PNG data URL');
 
 // ---------- checkout ----------
 

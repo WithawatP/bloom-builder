@@ -21,8 +21,8 @@ export interface Env {
   STRIPE_SECRET_KEY: string;
   /** '' when unset — POST /webhooks/stripe then answers 404. */
   STRIPE_WEBHOOK_SECRET: string;
-  /** `cloudinary://<key>:<secret>@<cloud>`; '' = snapshots on local disk (non-production only). */
-  CLOUDINARY_URL: string;
+  /** Vercel Blob read-write token (`vercel_blob_rw_…`); '' = snapshots on local disk (non-production only). */
+  BLOB_READ_WRITE_TOKEN: string;
   /** Public base URL of this api, for links to locally stored snapshots. */
   API_PUBLIC_URL: string;
   /** Where local snapshots are written (gitignored). */
@@ -117,12 +117,14 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('PAYMENT_PROVIDER=mock is for development only; use stripe in production');
   }
 
-  const cloudinaryUrl = str(raw, 'CLOUDINARY_URL');
-  if (cloudinaryUrl !== '' && !/^cloudinary:\/\/[^:@\s]+:[^@\s]+@[\w-]+$/.test(cloudinaryUrl)) {
-    errors.push('CLOUDINARY_URL must look like cloudinary://<api_key>:<api_secret>@<cloud_name>');
+  const blobToken = str(raw, 'BLOB_READ_WRITE_TOKEN');
+  if (blobToken !== '' && !/^vercel_blob_rw_[A-Za-z\d]+_[A-Za-z\d]+$/.test(blobToken)) {
+    errors.push('BLOB_READ_WRITE_TOKEN must look like vercel_blob_rw_<store>_<secret>');
   }
-  if (isProduction && cloudinaryUrl === '') {
-    errors.push('CLOUDINARY_URL is required in production (local snapshot storage is dev-only)');
+  if (isProduction && blobToken === '') {
+    errors.push(
+      'BLOB_READ_WRITE_TOKEN is required in production (local snapshot storage is dev-only)',
+    );
   }
   const apiPublicUrl = (str(raw, 'API_PUBLIC_URL') || `http://localhost:${port}`).replace(
     /\/+$/,
@@ -148,7 +150,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PAYMENT_PROVIDER: provider as PaymentProviderName,
     STRIPE_SECRET_KEY: stripeKey,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
-    CLOUDINARY_URL: cloudinaryUrl,
+    BLOB_READ_WRITE_TOKEN: blobToken,
     API_PUBLIC_URL: apiPublicUrl,
     SNAPSHOT_DIR: snapshotDir,
   };

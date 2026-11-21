@@ -1,8 +1,14 @@
-// Bouquet snapshot for checkout (docs/SPEC.md §6 Snapshot): an 800×800 PNG of the bouquet from the
-// standard front view. The 3D scene registers a capture function while it is mounted
+// Bouquet snapshot for checkout (docs/SPEC.md §6 Snapshot): an 800×800 WebP (PNG where the browser
+// cannot encode WebP) of the bouquet from the standard front view. The 3D scene registers a capture function while it is mounted
 // (SnapshotCapture in BuilderScene); without WebGL a flat 2D picture stands in, so checkout always
 // has an image.
-import { sceneColors, SNAPSHOT_SIZE_PX } from '@bloom-builder/shared';
+import {
+  sceneColors,
+  SNAPSHOT_MAX_BYTES,
+  SNAPSHOT_SIZE_PX,
+  SNAPSHOT_TARGET_BYTES,
+  SNAPSHOT_WEBP_QUALITY,
+} from '@bloom-builder/shared';
 
 /** Slot centres in a 100×100 box, the 2-3-1 layout of slots.ts (0/1 back, 2/3/4 middle, 5 front). */
 const PREVIEW_AT: Record<number, readonly [number, number]> = {
@@ -15,6 +21,37 @@ const PREVIEW_AT: Record<number, readonly [number, number]> = {
 };
 
 type Capture = () => string | null;
+
+/** Decoded size of a base64 data URL. */
+export function dataUrlBytes(url: string): number {
+  const base64 = url.slice(url.indexOf(',') + 1);
+  return (
+    Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0)
+  );
+}
+
+/** WebP qualities tried in turn until the file fits SNAPSHOT_TARGET_BYTES. */
+const WEBP_QUALITIES = [SNAPSHOT_WEBP_QUALITY, 0.75, 0.65, 0.5];
+
+/**
+ * The canvas as a WebP data URL at SNAPSHOT_WEBP_QUALITY, stepping the quality down until it is at
+ * most SNAPSHOT_TARGET_BYTES (the smallest one if none is, as long as it is within the api's
+ * SNAPSHOT_MAX_BYTES). Browsers without a WebP encoder hand back PNG from toDataURL('image/webp');
+ * then it is a PNG.
+ */
+export function encodeSnapshot(canvas: Pick<HTMLCanvasElement, 'toDataURL'>): string {
+  let smallest: string | null = null;
+  for (const quality of WEBP_QUALITIES) {
+    const url = canvas.toDataURL('image/webp', quality);
+    if (!url.startsWith('data:image/webp')) break;
+    if (dataUrlBytes(url) <= SNAPSHOT_TARGET_BYTES) return url;
+    smallest = url;
+  }
+  if (smallest && dataUrlBytes(smallest) <= SNAPSHOT_MAX_BYTES) return smallest;
+  return canvas.toDataURL('image/png');
+}
+
+const SNAPSHOT_DATA_URL = /^data:image\/(?:webp|png);base64,/;
 
 let capture: Capture | null = null;
 
@@ -49,7 +86,7 @@ export function captureBouquetSnapshot(fallback: {
 }): string {
   try {
     const url = capture?.();
-    if (url && url.startsWith('data:image/png')) return url;
+    if (url && SNAPSHOT_DATA_URL.test(url)) return url;
   } catch {
     // fall through to the 2D picture
   }
@@ -83,5 +120,5 @@ function flatSnapshot(stems: readonly FallbackStem[], paperHex: string): string 
     ctx.arc(at[0] * s, at[1] * s, 11 * s, 0, Math.PI * 2);
     ctx.fill();
   }
-  return canvas.toDataURL('image/png');
+  return encodeSnapshot(canvas);
 }

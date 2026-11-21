@@ -98,8 +98,9 @@ describe('checkout request', () => {
     expect(checkoutRequestSchema.parse({ ...body, cardMessage: '  hi  ' }).cardMessage).toBe('hi');
   });
 
-  it('accepts only PNG data URLs within the size limit', () => {
+  it('accepts only WebP and PNG data URLs within the size limit', () => {
     expect(snapshotImageSchema.safeParse(png).success).toBe(true);
+    expect(snapshotImageSchema.safeParse('data:image/webp;base64,UklGRg==').success).toBe(true);
     expect(snapshotImageSchema.safeParse('data:image/jpeg;base64,AAAA').success).toBe(false);
     expect(snapshotImageSchema.safeParse('https://example.com/a.png').success).toBe(false);
     const huge = 'data:image/png;base64,' + 'A'.repeat(SNAPSHOT_MAX_DATA_URL_LENGTH);

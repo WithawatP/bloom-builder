@@ -19,7 +19,7 @@ describe('validateEnv', () => {
       PAYMENT_PROVIDER: 'mock',
       STRIPE_SECRET_KEY: '',
       STRIPE_WEBHOOK_SECRET: '',
-      CLOUDINARY_URL: '',
+      BLOB_READ_WRITE_TOKEN: '',
       API_PUBLIC_URL: 'http://localhost:4000',
       SNAPSHOT_DIR: expect.stringMatching(/storage[\\/]snapshots$/),
     });
@@ -66,15 +66,17 @@ describe('validateEnv', () => {
     });
 
     it('allows neither the mock provider nor local snapshots in production', () => {
-      const cloudinary = { CLOUDINARY_URL: 'cloudinary://123:abc@demo-cloud' };
-      expect(() => validateEnv({ ...prod, ...cloudinary })).toThrow(/PAYMENT_PROVIDER=mock/);
-      expect(() => validateEnv({ ...prod, ...stripe })).toThrow(/CLOUDINARY_URL is required/);
-      expect(validateEnv({ ...prod, ...stripe, ...cloudinary })).toMatchObject(cloudinary);
+      const blob = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456' };
+      expect(() => validateEnv({ ...prod, ...blob })).toThrow(/PAYMENT_PROVIDER=mock/);
+      expect(() => validateEnv({ ...prod, ...stripe })).toThrow(
+        /BLOB_READ_WRITE_TOKEN is required/,
+      );
+      expect(validateEnv({ ...prod, ...stripe, ...blob })).toMatchObject(blob);
     });
 
-    it('checks the CLOUDINARY_URL format and trims API_PUBLIC_URL', () => {
-      expect(() => validateEnv({ MONGODB_URI: uri, CLOUDINARY_URL: 'https://x' })).toThrow(
-        /CLOUDINARY_URL/,
+    it('checks the BLOB_READ_WRITE_TOKEN format and trims API_PUBLIC_URL', () => {
+      expect(() => validateEnv({ MONGODB_URI: uri, BLOB_READ_WRITE_TOKEN: 'abc' })).toThrow(
+        /BLOB_READ_WRITE_TOKEN/,
       );
       expect(
         validateEnv({ MONGODB_URI: uri, API_PUBLIC_URL: 'https://api.example.com/' })
@@ -119,7 +121,7 @@ describe('validateEnv', () => {
         PAYMENT_PROVIDER: 'stripe',
         STRIPE_SECRET_KEY: 'sk_test_abc123',
         STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
-        CLOUDINARY_URL: 'cloudinary://123:abc@demo-cloud',
+        BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
       }).JWT_ACCESS_SECRET,
     ).toBe(accessSecret);
   });

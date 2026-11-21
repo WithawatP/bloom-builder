@@ -18,7 +18,7 @@ import { DeliveryZone, type LeanDeliveryZone } from '../delivery-zones/delivery-
 import { Flower, type LeanFlower } from '../flowers/flower.schema';
 import { type LeanOption, Option } from '../options/option.schema';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
-import { decodeSnapshot } from '../snapshots/png';
+import { decodeSnapshot } from '../snapshots/image';
 import {
   SNAPSHOT_STORAGE,
   type SnapshotStorage,
@@ -98,11 +98,11 @@ export class CheckoutService {
       ]);
     }
     const { flowers, paper, ribbon } = await this.loadItems(input);
-    const png = decodeSnapshot(input.snapshotImage);
-    if (!png) {
+    const image = decodeSnapshot(input.snapshotImage);
+    if (!image) {
       throw badRequest(
         ErrorCode.SNAPSHOT_INVALID,
-        'The snapshot must be a PNG of at most 800×800',
+        'The snapshot must be a WebP or PNG of at most 800×800',
         [{ path: 'snapshotImage', message: 'Invalid snapshot', code: ErrorCode.SNAPSHOT_INVALID }],
       );
     }
@@ -116,7 +116,7 @@ export class CheckoutService {
     const orderNo = await this.orderNumbers.next(now);
     const snapshot: StoredSnapshot = await this.snapshots.savePending(
       `${orderId.toHexString()}-${randomBytes(8).toString('hex')}`,
-      png.bytes,
+      image,
     );
     const needs = new Map<string, number>();
     for (const s of input.stems) needs.set(s.flowerId, (needs.get(s.flowerId) ?? 0) + 1);

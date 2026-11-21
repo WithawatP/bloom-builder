@@ -4,11 +4,11 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { notFound } from '../common/errors';
 import type { Env } from '../config/env';
-import { CloudinarySnapshotStorage } from './cloudinary-snapshot.storage';
+import { BlobSnapshotStorage } from './blob-snapshot.storage';
 import { LocalSnapshotStorage } from './local-snapshot.storage';
 import { SNAPSHOT_STORAGE, type SnapshotStorage } from './snapshot-storage';
 
-/** Serves locally stored snapshots (development). With Cloudinary, every path is 404. */
+/** Serves locally stored snapshots (development). With Vercel Blob, every path is 404. */
 @ApiExcludeController()
 @Controller('snapshots')
 export class SnapshotsController {
@@ -19,7 +19,8 @@ export class SnapshotsController {
     const path =
       this.storage instanceof LocalSnapshotStorage ? this.storage.pathOf(folder, file) : null;
     if (!path) throw notFound('Snapshot');
-    res.type('png').setHeader('Cache-Control', 'private, max-age=86400');
+    res.type(file.endsWith('.webp') ? 'webp' : 'png');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     res.sendFile(path, (err) => {
       if (err && !res.headersSent) res.status(404).end();
     });
@@ -33,9 +34,9 @@ export class SnapshotsController {
       provide: SNAPSHOT_STORAGE,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): SnapshotStorage => {
-        const cloudinary = config.get('CLOUDINARY_URL', { infer: true });
-        return cloudinary
-          ? new CloudinarySnapshotStorage(cloudinary)
+        const blobToken = config.get('BLOB_READ_WRITE_TOKEN', { infer: true });
+        return blobToken
+          ? new BlobSnapshotStorage(blobToken)
           : new LocalSnapshotStorage(
               config.get('SNAPSHOT_DIR', { infer: true }),
               config.get('API_PUBLIC_URL', { infer: true }),
