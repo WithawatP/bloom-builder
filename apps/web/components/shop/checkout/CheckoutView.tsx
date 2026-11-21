@@ -298,6 +298,8 @@ function CheckoutForm({
           {/* ---- The bouquet ---- */}
           <Section
             title={t('bouquet.title')}
+            // 8 rows of BouquetLines: 24px each + 6px gaps.
+            className="[--bouquet-rows:calc(8*1.5rem+7*0.375rem)]"
             action={
               <Link
                 href={routes.builder}
@@ -307,7 +309,10 @@ function CheckoutForm({
               </Link>
             }
           >
-            <div className="flex items-start gap-4">
+            {/* Desktop: a square picture as tall as eight list rows (the longest a bouquet's list
+                gets: six kinds of flower, paper, ribbon), the list beside it — the card body is
+                exactly the picture's height. */}
+            <div className="flex items-start gap-4 lg:gap-6">
               {draft?.snapshot ? (
                 // A data URL: next/image adds nothing here.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -316,10 +321,14 @@ function CheckoutForm({
                   alt={t('bouquet.snapshotAlt')}
                   width={800}
                   height={800}
-                  className="aspect-square w-24 shrink-0 rounded-field bg-cloud-2 object-cover sm:w-32 lg:w-40 lg:rounded-card"
+                  className="aspect-square w-24 shrink-0 rounded-field bg-cloud-2 object-cover sm:w-32 lg:size-(--bouquet-rows) lg:rounded-card"
                 />
               ) : null}
-              <BouquetLines lines={lines} fold="mobile" className="flex-1" />
+              <BouquetLines
+                lines={lines}
+                fold="mobile"
+                className="flex-1 lg:max-h-(--bouquet-rows) lg:overflow-y-auto"
+              />
             </div>
           </Section>
 
