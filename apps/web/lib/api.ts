@@ -6,6 +6,19 @@ export const NETWORK_ERROR = 'NETWORK_ERROR';
 export const UNKNOWN_ERROR = 'UNKNOWN';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+/**
+ * `pnpm dev:lan` only: the api runs on this port of whatever host the page was opened on
+ * (localhost on the computer, the LAN address on a phone), so the refresh cookie stays same-site.
+ */
+const SAME_HOST_PORT = process.env.NEXT_PUBLIC_API_SAME_HOST_PORT;
+
+/** Base URL of the api for this page: NEXT_PUBLIC_API_URL, or the page's host under dev:lan. */
+export function apiBaseUrl(): string {
+  if (SAME_HOST_PORT && typeof window !== 'undefined') {
+    return `${window.location.protocol}//${window.location.hostname}:${SAME_HOST_PORT}`;
+  }
+  return API_URL;
+}
 
 /** Thrown by `apiFetch` for any non-2xx response or network failure. */
 export class ApiRequestError extends Error {
@@ -43,7 +56,7 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${apiBaseUrl()}${path}`, {
       credentials: 'include',
       ...rest,
       headers: requestHeaders,

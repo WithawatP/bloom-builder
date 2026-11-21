@@ -8,6 +8,7 @@ export interface Env {
   NODE_ENV: NodeEnv;
   MONGODB_URI: string;
   PORT: number;
+  /** CORS origin(s) of the web app, comma-separated (see `webOrigins`). */
   WEB_ORIGIN: string;
   JWT_ACCESS_SECRET: string;
   JWT_REFRESH_SECRET: string;
@@ -30,6 +31,17 @@ export interface Env {
 }
 
 const MIN_SECRET_LENGTH = 32;
+
+/**
+ * WEB_ORIGIN may list several origins, comma-separated — `pnpm dev:lan` allows both
+ * http://localhost:3000 and http://<LAN IP>:3000 (a phone on the Wi-Fi).
+ */
+export function webOrigins(value: string): string[] {
+  return value
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
 
 /** Used only outside production so `pnpm dev` / tests work without setting secrets. */
 export const DEV_JWT_ACCESS_SECRET = 'dev-only-access-secret-change-me-0123456789';

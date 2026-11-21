@@ -491,10 +491,12 @@ STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (ว่าง = ดิสก์ local ตอน dev)
 API_PUBLIC_URL=                  # ลิงก์รูป snapshot local (dev)
-WEB_ORIGIN=https://...
+WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้
 # web
 NEXT_PUBLIC_API_URL=
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_
 ```
+
+**ทดสอบบนโทรศัพท์ (M4.3)**: `pnpm dev:lan` (`scripts/dev-lan.mjs`) หา IP ของเครื่องใน Wi-Fi เอง (ข้าม adapter เสมือน WSL/Hyper-V/VPN · เลือกเองด้วย `LAN_IP=`) แล้วรัน `pnpm dev` ตัวเดิมพร้อม env (ไม่แก้ไฟล์ .env — env ของ process ชนะ .env): `NEXT_PUBLIC_API_SAME_HOST_PORT=4000` (เว็บเรียก api ที่ host เดียวกับหน้าที่เปิด → cookie refresh เป็น same-site ทั้งบนโทรศัพท์และ localhost) · `WEB_ORIGIN=http://localhost:3000,http://<IP>:3000` (CORS) · `API_PUBLIC_URL=http://<IP>:4000` (รูป snapshot) · `DEV_ALLOWED_ORIGINS=<IP>` (`allowedDevOrigins` ของ Next) — turbo ส่งตัวแปรเหล่านี้ผ่าน `passThroughEnv` ของ task dev · พิมพ์ URL สำหรับโทรศัพท์ตอนเริ่มและอีกครั้งเมื่อ api พร้อม · `pnpm dev` แบบเดิมไม่เปลี่ยน
 
 **Seed**: ดอกไม้ 6–8 ชนิด + ล็อตหลายวันที่ (มีทั้งใกล้หมดอายุและหมดแล้ว), กระดาษ 5 สี, โบว์ 5 สี, admin 1 บัญชี, ลูกค้า demo 1 บัญชีพร้อม Preset 3 อันและ order ตัวอย่าง

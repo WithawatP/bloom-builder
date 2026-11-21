@@ -16,6 +16,7 @@ Portfolio e-commerce app: customers build flower bouquets in a low-poly 3D scene
 pnpm install
 cp apps/api/.env.example apps/api/.env   # set MONGODB_URI to the Atlas dev database
 pnpm dev                      # web :3000, api :4000
+pnpm dev:lan                  # the same, reachable from a phone on the Wi-Fi (prints the URL)
 pnpm test                     # all unit tests (api: in-memory MongoDB, no network)
 pnpm --filter web e2e         # Playwright (own api on :4200 + the Atlas test database)
 pnpm lint && pnpm typecheck

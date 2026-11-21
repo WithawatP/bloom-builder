@@ -11,7 +11,14 @@
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_API_SAME_HOST_PORT",
+        "WEB_ORIGIN",
+        "API_PUBLIC_URL",
+        "DEV_ALLOWED_ORIGINS",
+        "LAN_IP"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build"]

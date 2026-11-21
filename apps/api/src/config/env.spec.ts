@@ -1,4 +1,14 @@
-import { DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET, validateEnv } from './env';
+import { DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET, validateEnv, webOrigins } from './env';
+
+describe('webOrigins', () => {
+  it('reads one origin or a comma-separated list (pnpm dev:lan)', () => {
+    expect(webOrigins('http://localhost:3000')).toEqual(['http://localhost:3000']);
+    expect(webOrigins(' http://localhost:3000, http://192.168.1.20:3000/ ,')).toEqual([
+      'http://localhost:3000',
+      'http://192.168.1.20:3000',
+    ]);
+  });
+});
 
 describe('validateEnv', () => {
   const uri =

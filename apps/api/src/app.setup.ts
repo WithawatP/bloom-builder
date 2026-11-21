@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { ApiExceptionFilter } from './common/api-exception.filter';
-import type { Env } from './config/env';
+import { type Env, webOrigins } from './config/env';
 import { setupSwagger } from './swagger';
 
 /**
@@ -12,7 +12,10 @@ import { setupSwagger } from './swagger';
  */
 export function setupApp(app: INestApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
-  app.enableCors({ origin: config.get('WEB_ORIGIN', { infer: true }), credentials: true });
+  app.enableCors({
+    origin: webOrigins(config.get('WEB_ORIGIN', { infer: true })),
+    credentials: true,
+  });
   // Checkout carries an 800×800 PNG snapshot (≤ SNAPSHOT_MAX_BYTES, base64): above the 100 kB default.
   (app as NestExpressApplication).useBodyParser('json', { limit: '3mb' });
   app.use(cookieParser());
