@@ -1,9 +1,9 @@
 'use client';
 
 import { type Locale, type Order, seedPalette } from '@bloom-builder/shared';
-import { CircleCheck, Clock } from 'lucide-react';
+import { ChevronDown, CircleCheck, Clock } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PageShell } from '@/components/shop/PageShell';
 import { buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -14,12 +14,15 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/i18n/navigation';
 import { isApiRequestError } from '@/lib/api';
 import { checkoutSession, type PendingPayment } from '@/lib/checkout/session';
-import { formatDateTime, formatLongDate, formatSlot } from '@/lib/format-date';
+import { cn } from '@/lib/cn';
+import { formatDateTime, formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useOrder } from '@/lib/queries/orders';
 import { routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
+import { type BouquetLine, BouquetLines } from './BouquetLines';
 import { OrderStatusChip, PriceLines } from './order-ui';
+import { OrderTimeline } from './OrderTimeline';
 import { PaymentPanel } from './PaymentPanel';
 
 /** Empties the bouquet in progress (keeps paper/ribbon) once its order is paid. */
@@ -30,9 +33,13 @@ async function clearBuilder(): Promise<void> {
 
 /**
  * /orders/:id. Straight after checkout it is the payment screen (polling the order every 2 s):
- * paid → "order placed" with the order number, picture and delivery date, and the builder is
- * emptied; expired → say so, with a way to try again (the bouquet is still in the builder).
- * Later visits show the order's details and status timeline.
+ * paid → "order placed", and the builder is emptied; expired → say so, with a way to try again
+ * (the bouquet is still in the builder). Later visits show the order's details.
+ *
+ * Every state shares one layout (M4.1): desktop — the snapshot large on the left; on the right the
+ * status and order number, the state (QR + countdown, success or expired), the key facts (when,
+ * to whom, total), the folded flower list and a horizontal status stepper. Phones — a medium
+ * picture on top, then the same in one column with a vertical stepper.
  */
 export function OrderView({ id }: { id: string }) {
   const t = useTranslations('OrderPage');
@@ -56,11 +63,14 @@ export function OrderView({ id }: { id: string }) {
 
   if (order.isPending) {
     return (
-      <PageShell title={t('loadingTitle')}>
-        <div role="status" className="flex flex-col gap-4">
+      <PageShell title={t('loadingTitle')} wide>
+        <div
+          role="status"
+          className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-6"
+        >
           <span className="sr-only">{t('loadingTitle')}</span>
-          <Skeleton className="h-64 rounded-card" />
-          <Skeleton className="h-40 rounded-card" />
+          <Skeleton className="mx-auto aspect-square w-44 rounded-card sm:w-56 lg:w-full" />
+          <Skeleton className="h-96 rounded-card" />
         </div>
       </PageShell>
     );
@@ -90,211 +100,268 @@ export function OrderView({ id }: { id: string }) {
   const o = order.data;
   if (o.status === 'pending_payment') {
     return (
-      <PageShell title={t('payTitle')}>
+      <OrderLayout order={o} title={t('payTitle')} showOrderNo>
         <PaymentPanel order={o} payment={payment} />
-      </PageShell>
+      </OrderLayout>
     );
   }
   if (o.status === 'expired') {
+    const failed = o.payment.status === 'failed';
     return (
-      <PageShell title={o.payment.status === 'failed' ? t('failedTitle') : t('expiredTitle')}>
-        <Panel className="flex flex-col items-center gap-4 text-center">
-          <span className="grid size-14 place-items-center rounded-full bg-cloud-2 text-danger">
-            <Clock aria-hidden strokeWidth={1.8} className="size-7" />
-          </span>
-          <p className="max-w-md text-ink">
-            {o.payment.status === 'failed' ? t('failedBody') : t('expiredBody')}
-          </p>
-          <p className="text-sm text-muted tabular-nums">{o.orderNo}</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link href={routes.checkout} className={buttonClasses()}>
-              {t('tryAgain')}
-            </Link>
-            <Link href={routes.builder} className={buttonClasses({ variant: 'secondary' })}>
-              {t('editBouquet')}
-            </Link>
-          </div>
-        </Panel>
-      </PageShell>
+      <OrderLayout order={o} title={failed ? t('failedTitle') : t('expiredTitle')} showOrderNo>
+        <StateMessage
+          icon={<Clock aria-hidden strokeWidth={1.8} className="size-6" />}
+          tone="danger"
+          body={failed ? t('failedBody') : t('expiredBody')}
+          actions={
+            <>
+              <Link href={routes.checkout} className={buttonClasses({ size: 'sm' })}>
+                {t('tryAgain')}
+              </Link>
+              <Link
+                href={routes.builder}
+                className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+              >
+                {t('editBouquet')}
+              </Link>
+            </>
+          }
+        />
+      </OrderLayout>
     );
   }
-
-  return (
-    <PageShell title={fromCheckout ? t('successTitle') : t('title', { orderNo: o.orderNo })}>
-      {fromCheckout && <SuccessBanner order={o} />}
-      <OrderDetails order={o} showHeader={!fromCheckout} />
-    </PageShell>
-  );
+  if (fromCheckout) {
+    return (
+      <OrderLayout order={o} title={t('successTitle')} showOrderNo>
+        <StateMessage
+          icon={<CircleCheck aria-hidden strokeWidth={1.8} className="size-6" />}
+          tone="success"
+          body={t('successBody')}
+          live
+          actions={
+            <>
+              <Link
+                href={routes.orders}
+                className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+              >
+                {t('toOrders')}
+              </Link>
+              <Link
+                href={routes.builder}
+                className={buttonClasses({ variant: 'ghost', size: 'sm' })}
+              >
+                {t('arrangeAnother')}
+              </Link>
+            </>
+          }
+        />
+      </OrderLayout>
+    );
+  }
+  return <OrderLayout order={o} title={t('title', { orderNo: o.orderNo })} showCard />;
 }
 
-function SuccessBanner({ order }: { order: Order }) {
-  const t = useTranslations('OrderPage');
-  const locale = useLocale() as Locale;
-  return (
-    <Panel className="mb-4 flex flex-col items-center gap-3 text-center" aria-live="polite">
-      <span className="grid size-14 place-items-center rounded-full bg-cloud-2 text-olive-text">
-        <CircleCheck aria-hidden strokeWidth={1.8} className="size-7" />
-      </span>
-      <p className="text-lg font-medium text-ink">{t('successBody')}</p>
-      <p className="text-sm text-muted">
-        {t('orderNo')} <span className="font-medium text-ink tabular-nums">{order.orderNo}</span>
-      </p>
-      <p className="text-sm text-ink">
-        {t('deliveryOn', {
-          date: formatLongDate(order.delivery.date, locale),
-          slot: formatSlot(order.delivery.slot),
-        })}
-      </p>
-      <div className="flex flex-wrap justify-center gap-3 pt-1">
-        <Link href={routes.orders} className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
-          {t('toOrders')}
-        </Link>
-        <Link href={routes.builder} className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
-          {t('arrangeAnother')}
-        </Link>
-      </div>
-    </Panel>
-  );
-}
-
-function OrderDetails({ order, showHeader }: { order: Order; showHeader: boolean }) {
+function OrderLayout({
+  order,
+  title,
+  showOrderNo = false,
+  showCard = false,
+  children,
+}: {
+  order: Order;
+  title: string;
+  /** The title does not carry the order number (payment / result screens). */
+  showOrderNo?: boolean;
+  /** The card message among the key facts (the detail page). */
+  showCard?: boolean;
+  children?: ReactNode;
+}) {
   const t = useTranslations('OrderPage');
   const tProvince = useTranslations('Province');
-  const tStatus = useTranslations('OrderStatus');
   const locale = useLocale() as Locale;
   const a = order.delivery.address;
 
-  const lines = useMemo(() => {
+  const lines = useMemo<BouquetLine[]>(() => {
     const byFlower = new Map<string, { stem: Order['stems'][number]; count: number }>();
     for (const stem of order.stems) {
       const entry = byFlower.get(stem.flowerId);
       if (entry) entry.count += 1;
       else byFlower.set(stem.flowerId, { stem, count: 1 });
     }
-    return [...byFlower.values()];
-  }, [order.stems]);
+    return [
+      ...[...byFlower.values()].map(({ stem, count }) => ({
+        key: stem.flowerId,
+        label: `${stem.name[locale]} ×${count}`,
+        colorHex: stem.colorHex,
+        shape: 'dot' as const,
+        priceSatang: stem.unitPriceSatang * count,
+      })),
+      {
+        key: `paper-${order.paper.optionId}`,
+        label: t('paper', { name: order.paper.name[locale] }),
+        colorHex: order.paper.colorHex,
+        shape: 'square' as const,
+        priceSatang: order.paper.priceSatang,
+      },
+      {
+        key: `ribbon-${order.ribbon.optionId}`,
+        label: t('ribbon', { name: order.ribbon.name[locale] }),
+        colorHex: order.ribbon.colorHex,
+        shape: 'square' as const,
+        priceSatang: order.ribbon.priceSatang,
+      },
+    ];
+  }, [order, locale, t]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <Panel className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        {order.snapshotImageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={order.snapshotImageUrl}
-            alt={t('snapshotAlt', { orderNo: order.orderNo })}
-            width={800}
-            height={800}
-            className="aspect-square w-full rounded-card bg-cloud-2 object-cover sm:w-56"
-          />
-        ) : (
-          <span className="grid aspect-square w-full place-items-center rounded-card bg-cloud-2 sm:w-56">
-            <LowPolyFlower color={seedPalette.flowers.rosePink} className="size-20" />
-          </span>
-        )}
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {showHeader && (
-            <div className="flex flex-wrap items-center gap-2">
-              <OrderStatusChip status={order.status} />
-              <span className="text-xs text-muted">
-                {t('placedAt', { at: formatDateTime(order.createdAt, locale) })}
-              </span>
-            </div>
+    <PageShell title={title} wide>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-6">
+        {/* The bouquet: medium on phones, the hero of the page on desktop. */}
+        <div className="lg:sticky lg:top-24">
+          {order.snapshotImageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={order.snapshotImageUrl}
+              alt={t('snapshotAlt', { orderNo: order.orderNo })}
+              width={800}
+              height={800}
+              className="mx-auto aspect-square w-44 rounded-card bg-cloud object-cover float-sm sm:w-56 lg:w-full"
+            />
+          ) : (
+            <span className="mx-auto grid aspect-square w-44 place-items-center rounded-card bg-cloud float-sm sm:w-56 lg:w-full">
+              <LowPolyFlower color={seedPalette.flowers.rosePink} className="size-20 lg:size-28" />
+            </span>
           )}
-          <ul className="flex flex-col gap-2 text-sm">
-            {lines.map(({ stem, count }) => (
-              <li key={stem.flowerId} className="flex items-baseline justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2 text-ink">
-                  <span
-                    aria-hidden
-                    className="size-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: stem.colorHex }}
-                  />
-                  <span className="truncate">
-                    {stem.name[locale]} ×{count}
-                  </span>
-                </span>
-                <span className="text-muted tabular-nums">
-                  {formatBaht(stem.unitPriceSatang * count)}
-                </span>
-              </li>
-            ))}
-            {[
-              [t('paper', { name: order.paper.name[locale] }), order.paper] as const,
-              [t('ribbon', { name: order.ribbon.name[locale] }), order.ribbon] as const,
-            ].map(([label, option]) => (
-              <li
-                key={option.optionId + label}
-                className="flex items-baseline justify-between gap-3"
-              >
-                <span className="flex min-w-0 items-center gap-2 text-ink">
-                  <span
-                    aria-hidden
-                    className="size-3 shrink-0 rounded-sm"
-                    style={{ backgroundColor: option.colorHex }}
-                  />
-                  <span className="truncate">{label}</span>
-                </span>
-                <span className="text-muted tabular-nums">{formatBaht(option.priceSatang)}</span>
-              </li>
-            ))}
-          </ul>
         </div>
-      </Panel>
 
-      <Panel className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium text-ink">{t('price')}</h2>
+        <Panel as="div" className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <OrderStatusChip status={order.status} />
+            {showOrderNo && (
+              <span className="text-sm font-medium text-ink tabular-nums">{order.orderNo}</span>
+            )}
+            <span className="text-xs text-muted">
+              {t('placedAt', { at: formatDateTime(order.createdAt, locale) })}
+            </span>
+          </div>
+
+          {children}
+
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 border-t border-line pt-4 text-sm">
+            <dt className="text-muted">{t('when')}</dt>
+            <dd className="text-ink tabular-nums">
+              {formatMediumDate(order.delivery.date, locale)} · {formatSlot(order.delivery.slot)}
+            </dd>
+            <dt className="text-muted">{t('deliverTo')}</dt>
+            <dd className="flex flex-col gap-0.5">
+              <span className="text-ink">
+                {a.recipientName} · <span className="tabular-nums">{a.recipientPhone}</span>
+              </span>
+              <span className="text-muted">
+                {a.line1} {a.subdistrict} {a.district} {tProvince(a.province)} {a.postcode}
+              </span>
+              {a.note && <span className="text-muted">{a.note}</span>}
+            </dd>
+            {showCard && (
+              <>
+                <dt className="text-muted">{t('card')}</dt>
+                <dd className="whitespace-pre-line text-ink">
+                  {order.delivery.cardMessage ?? t('noCard')}
+                </dd>
+              </>
+            )}
+            <dt className="self-center text-muted">{t('total')}</dt>
+            <dd>
+              <PriceDetails order={order} />
+            </dd>
+          </dl>
+
+          <section
+            aria-labelledby="lines-heading"
+            className="flex flex-col gap-2 border-t border-line pt-4"
+          >
+            <h2 id="lines-heading" className="text-sm font-medium text-muted">
+              {t('items', { count: order.stems.length })}
+            </h2>
+            <BouquetLines lines={lines} />
+          </section>
+
+          <OrderTimeline order={order} className="border-t border-line pt-4" />
+        </Panel>
+      </div>
+    </PageShell>
+  );
+}
+
+/** "฿500 · price details ▾" — the total, with the breakdown folded under it. */
+function PriceDetails({ order }: { order: Order }) {
+  const t = useTranslations('OrderPage');
+  const tProvince = useTranslations('Province');
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span className="text-xl font-semibold text-price tabular-nums">
+          {formatBaht(order.pricing.totalSatang)}
+        </span>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="price-details"
+          onClick={() => setOpen((v) => !v)}
+          className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-field px-2 text-sm text-muted transition-colors hover:text-ink"
+        >
+          {t('priceDetails')}
+          <ChevronDown
+            aria-hidden
+            strokeWidth={2}
+            className={cn(
+              'size-4 transition-transform duration-200 motion-reduce:transition-none',
+              open && 'rotate-180',
+            )}
+          />
+        </button>
+      </div>
+      <div id="price-details" hidden={!open}>
         <PriceLines
           pricing={order.pricing}
-          deliveryLabel={t('deliveryFee', { province: tProvince(a.province) })}
+          deliveryLabel={t('deliveryFee', {
+            province: tProvince(order.delivery.address.province),
+          })}
+          className="rounded-field bg-cloud-2 p-3"
         />
-      </Panel>
+      </div>
+    </div>
+  );
+}
 
-      <Panel className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium text-ink">{t('delivery')}</h2>
-        <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
-          <dt className="text-muted">{t('when')}</dt>
-          <dd className="text-ink">
-            {formatLongDate(order.delivery.date, locale)} · {formatSlot(order.delivery.slot)}
-          </dd>
-          <dt className="text-muted">{t('recipient')}</dt>
-          <dd className="text-ink">
-            {a.recipientName} · {a.recipientPhone}
-          </dd>
-          <dt className="text-muted">{t('address')}</dt>
-          <dd className="text-ink">
-            {a.line1} {a.subdistrict} {a.district} {tProvince(a.province)} {a.postcode}
-            {a.note && <span className="block text-muted">{a.note}</span>}
-          </dd>
-          <dt className="text-muted">{t('card')}</dt>
-          <dd className="whitespace-pre-line text-ink">
-            {order.delivery.cardMessage ?? t('noCard')}
-          </dd>
-        </dl>
-      </Panel>
-
-      <Panel className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium text-ink">{t('timeline')}</h2>
-        <ol className="flex flex-col gap-3">
-          {order.statusHistory.map((entry, i) => (
-            <li key={`${entry.status}-${entry.at}`} className="flex items-start gap-3 text-sm">
-              <span
-                aria-hidden
-                className={
-                  i === order.statusHistory.length - 1
-                    ? 'mt-1.5 size-2.5 shrink-0 rounded-full bg-olive'
-                    : 'mt-1.5 size-2.5 shrink-0 rounded-full bg-line'
-                }
-              />
-              <span className="flex flex-col">
-                <span className="text-ink">{tStatus(entry.status)}</span>
-                <span className="text-xs text-muted tabular-nums">
-                  {formatDateTime(entry.at, locale)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </Panel>
+function StateMessage({
+  icon,
+  tone,
+  body,
+  actions,
+  live = false,
+}: {
+  icon: ReactNode;
+  tone: 'success' | 'danger';
+  body: string;
+  actions: ReactNode;
+  live?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-4" aria-live={live ? 'polite' : undefined}>
+      <span
+        className={cn(
+          'grid size-12 shrink-0 place-items-center rounded-full bg-cloud-2',
+          tone === 'success' ? 'text-olive-text' : 'text-danger',
+        )}
+      >
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-col gap-3">
+        <p className="text-ink">{body}</p>
+        <div className="flex flex-wrap gap-2">{actions}</div>
+      </div>
     </div>
   );
 }

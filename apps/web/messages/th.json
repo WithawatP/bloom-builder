@@ -444,7 +444,8 @@
       "pay": "จ่ายด้วยพร้อมเพย์",
       "failed": "ชำระเงินไม่สำเร็จ ลองใหม่ได้",
       "unavailable": "เปิดหน้าชำระเงินไม่ได้ กรุณาลองใหม่"
-    }
+    },
+    "amount": "ยอดชำระ"
   },
   "OrderPage": {
     "loadingTitle": "กำลังโหลดคำสั่งซื้อ",
@@ -461,23 +462,21 @@
     "successTitle": "สั่งซื้อสำเร็จ",
     "title": "คำสั่งซื้อ {orderNo}",
     "successBody": "ขอบคุณที่สั่งช่อกับเรา ได้รับคำสั่งซื้อแล้ว",
-    "orderNo": "เลขที่คำสั่งซื้อ",
-    "deliveryOn": "ส่ง{date} เวลา {slot}",
     "arrangeAnother": "จัดช่อใหม่",
     "snapshotAlt": "ช่อของคำสั่งซื้อ {orderNo}",
     "placedAt": "สั่งเมื่อ {at}",
     "paper": "กระดาษ: {name}",
     "ribbon": "โบว์: {name}",
-    "price": "ราคา",
     "deliveryFee": "ค่าส่ง ({province})",
-    "delivery": "การจัดส่ง",
-    "when": "วันเวลา",
-    "recipient": "ผู้รับ",
-    "address": "ที่อยู่",
+    "when": "วันส่ง",
     "card": "ข้อความการ์ด",
     "noCard": "ไม่มีข้อความการ์ด",
     "timeline": "สถานะ",
-    "failedTitle": "ชำระเงินไม่สำเร็จ"
+    "failedTitle": "ชำระเงินไม่สำเร็จ",
+    "deliverTo": "ส่งถึง",
+    "total": "ยอดรวม",
+    "priceDetails": "รายละเอียดราคา",
+    "items": "ในช่อนี้ · {count} ก้าน"
   },
   "BouquetLines": {
     "showAll": "ดูทั้งหมด ({count})",

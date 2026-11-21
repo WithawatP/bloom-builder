@@ -3,10 +3,9 @@
 import type { Order } from '@bloom-builder/shared';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Panel } from '@/components/ui/Panel';
 import { useSession } from '@/lib/auth/use-session';
 import type { PendingPayment } from '@/lib/checkout/session';
 import { useErrorText } from '@/lib/errors';
@@ -33,32 +32,22 @@ const mmss = (seconds: number) =>
 
 /**
  * Paying a `pending_payment` order (SPEC §5). Stripe: PromptPay through Stripe.js (its own QR
- * modal). Mock: a stand-in QR code and buttons that settle the payment through the api. Both show
- * how long the stems stay reserved; the page polls the order and moves on by itself.
+ * modal). Mock: a stand-in QR code beside the total, the time left and buttons that settle the
+ * payment through the api. The page polls the order and moves on by itself.
  */
 export function PaymentPanel({ order, payment }: { order: Order; payment: PendingPayment | null }) {
   const t = useTranslations('Payment');
   const secondsLeft = useSecondsLeft(order.reservationExpiresAt);
+  const mock = payment?.provider === 'mock' && payment.mockPaymentId ? payment.mockPaymentId : null;
 
-  return (
-    <Panel className="flex flex-col items-center gap-5 text-center">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted tabular-nums">{order.orderNo}</p>
-        <p className="text-3xl font-semibold text-price tabular-nums">
-          {formatBaht(order.pricing.totalSatang)}
-        </p>
-      </div>
-
-      {payment?.provider === 'mock' && payment.mockPaymentId ? (
-        <MockPayment orderId={order.id} orderNo={order.orderNo} paymentId={payment.mockPaymentId} />
-      ) : payment?.provider === 'stripe' && payment.clientSecret ? (
-        <StripePayment clientSecret={payment.clientSecret} />
-      ) : (
-        <p className="max-w-sm text-sm text-muted">{t('waiting')}</p>
-      )}
-
+  const summary = (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-muted">{t('amount')}</span>
+      <span className="text-3xl font-semibold text-price tabular-nums">
+        {formatBaht(order.pricing.totalSatang)}
+      </span>
       <p
-        className="rounded-full bg-cloud-2 px-4 py-2 text-sm text-ink tabular-nums"
+        className="mt-1 self-start rounded-full bg-cloud-2 px-3 py-1.5 text-sm text-ink tabular-nums"
         role="timer"
         aria-live="off"
       >
@@ -67,7 +56,29 @@ export function PaymentPanel({ order, payment }: { order: Order; payment: Pendin
       <p className="sr-only" aria-live="polite">
         {secondsLeft === 60 ? t('oneMinuteLeft') : ''}
       </p>
-    </Panel>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {mock ? (
+        <MockPayment
+          orderId={order.id}
+          orderNo={order.orderNo}
+          paymentId={mock}
+          summary={summary}
+        />
+      ) : (
+        <>
+          {summary}
+          {payment?.provider === 'stripe' && payment.clientSecret ? (
+            <StripePayment clientSecret={payment.clientSecret} />
+          ) : (
+            <p className="text-sm text-muted">{t('waiting')}</p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -75,10 +86,13 @@ function MockPayment({
   orderId,
   orderNo,
   paymentId,
+  summary,
 }: {
   orderId: string;
   orderNo: string;
   paymentId: string;
+  /** Total and time left, beside the QR code. */
+  summary: ReactNode;
 }) {
   const t = useTranslations('Payment');
   const errorText = useErrorText();
@@ -91,29 +105,32 @@ function MockPayment({
   };
 
   return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
       <FakeQr seed={orderNo} label={t('mock.qrLabel')} />
-      <p className="text-sm text-muted">{t('mock.note')}</p>
-      <div className="flex w-full flex-col gap-2">
-        <Button
-          block
-          loading={mock.isPending && outcome === 'succeed'}
-          disabled={mock.isPending}
-          onClick={() => settle('succeed')}
-        >
-          {t('mock.succeed')}
-        </Button>
-        <Button
-          block
-          variant="secondary"
-          loading={mock.isPending && outcome === 'fail'}
-          disabled={mock.isPending}
-          onClick={() => settle('fail')}
-        >
-          {t('mock.fail')}
-        </Button>
+      <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
+        {summary}
+        <p className="text-xs text-muted">{t('mock.note')}</p>
+        <div className="flex flex-col gap-2">
+          <Button
+            block
+            loading={mock.isPending && outcome === 'succeed'}
+            disabled={mock.isPending}
+            onClick={() => settle('succeed')}
+          >
+            {t('mock.succeed')}
+          </Button>
+          <Button
+            block
+            variant="secondary"
+            loading={mock.isPending && outcome === 'fail'}
+            disabled={mock.isPending}
+            onClick={() => settle('fail')}
+          >
+            {t('mock.fail')}
+          </Button>
+        </div>
+        {mock.isError && <FormAlert message={errorText(mock.error)} className="w-full" />}
       </div>
-      {mock.isError && <FormAlert message={errorText(mock.error)} className="w-full" />}
     </div>
   );
 }
@@ -142,7 +159,7 @@ function StripePayment({ clientSecret }: { clientSecret: string }) {
   }
 
   return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-3">
+    <div className="flex w-full max-w-sm flex-col gap-3">
       <p className="text-sm text-muted">{t('stripe.note')}</p>
       <Button block loading={busy} onClick={() => void pay()}>
         {t('stripe.pay')}
@@ -185,7 +202,7 @@ function FakeQr({ seed, label }: { seed: string; label: string }) {
       role="img"
       aria-label={label}
       viewBox={`-2 -2 ${N + 4} ${N + 4}`}
-      className="size-52 rounded-card bg-cloud p-2 float-sm"
+      className="size-48 shrink-0 rounded-card bg-cloud p-2 float-sm"
     >
       {cells.map(([x, y]) => (
         <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} className="fill-ink" />

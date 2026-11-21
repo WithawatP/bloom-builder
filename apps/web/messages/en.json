@@ -444,7 +444,8 @@
       "pay": "Pay with PromptPay",
       "failed": "The payment didn't go through. You can try again.",
       "unavailable": "The payment window couldn't open. Please try again."
-    }
+    },
+    "amount": "Amount due"
   },
   "OrderPage": {
     "loadingTitle": "Loading order",
@@ -461,23 +462,21 @@
     "successTitle": "Order placed",
     "title": "Order {orderNo}",
     "successBody": "Thank you! We've got your bouquet.",
-    "orderNo": "Order number",
-    "deliveryOn": "Delivery {date}, {slot}",
     "arrangeAnother": "Arrange another bouquet",
     "snapshotAlt": "Bouquet of order {orderNo}",
     "placedAt": "Placed {at}",
     "paper": "Paper: {name}",
     "ribbon": "Ribbon: {name}",
-    "price": "Price",
     "deliveryFee": "Delivery ({province})",
-    "delivery": "Delivery",
-    "when": "When",
-    "recipient": "Recipient",
-    "address": "Address",
+    "when": "Delivery",
     "card": "Card message",
     "noCard": "No card message",
     "timeline": "Status",
-    "failedTitle": "Payment failed"
+    "failedTitle": "Payment failed",
+    "deliverTo": "Deliver to",
+    "total": "Total",
+    "priceDetails": "Price details",
+    "items": "In this bouquet · {count, plural, one {# stem} other {# stems}}"
   },
   "BouquetLines": {
     "showAll": "Show all ({count})",
