@@ -25,6 +25,15 @@ export function formatShortDate(date: IsoDate, locale: Locale): { weekday: strin
   };
 }
 
+/** "ศุกร์ 22 พ.ย." / "Fri 22 Nov" — date dropdown and the chosen delivery time. */
+export function formatMediumDate(date: IsoDate, locale: Locale): string {
+  return format(startOfBusinessDay(date), locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
 /** "วันศุกร์ที่ 22 พฤศจิกายน 2569" / "Friday, 22 November 2026". */
 export function formatLongDate(date: IsoDate, locale: Locale): string {
   return format(startOfBusinessDay(date), locale, {

@@ -14,7 +14,7 @@ export default function CheckoutPage({ params }: PageProps<'/[locale]/checkout'>
   setRequestLocale(use(params).locale as Locale);
   const t = useTranslations('Checkout');
   return (
-    <PageShell title={t('title')} wide>
+    <PageShell title={t('title')} wide compact>
       <CheckoutView />
     </PageShell>
   );

@@ -56,17 +56,39 @@ async function signUpAndArrange(
   return { flowerId: flower!.id, catalog };
 }
 
-async function orderAndPay(page: Page, outcome: 'success' | 'failure'): Promise<string> {
+async function orderAndPay(
+  page: Page,
+  outcome: 'success' | 'failure',
+  mobile: boolean,
+): Promise<string> {
   await page.getByRole('button', { name: /^Order, total/ }).click();
   await expect(page).toHaveURL(/\/en\/checkout/);
   await expect(page.getByRole('img', { name: 'Your bouquet' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /Home/ })).toBeChecked();
-  await page.getByRole('radio', { name: '12:00–15:00' }).click();
+  // The default address is preselected.
+  await expect(page.getByRole('region', { name: 'Deliver to' })).toContainText('Home');
   await page.getByLabel('Message on the card').fill('Happy birthday!');
-  await page
-    .getByRole('button', { name: /^Pay ฿/ })
-    .first()
-    .click();
+  const pay = page.getByRole('button', { name: /^Pay ฿/ }).locator('visible=true');
+
+  // Pay with no time slot: the missing field is listed by the button and takes you to it.
+  await pay.click();
+  const missing = page.getByRole('button', { name: 'No delivery time chosen yet' });
+  await expect(missing).toBeVisible();
+  await missing.click();
+  await expect(page.locator('[data-field="deliverySlot"]:focus')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/en\/checkout/);
+
+  if (mobile) {
+    await page.getByRole('button', { name: 'Choose delivery date and time' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Delivery date and time' });
+    await sheet.getByRole('radio', { name: '12:00–15:00' }).click();
+    await sheet.getByRole('button', { name: 'Confirm' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: /12:00–15:00/ })).toBeVisible();
+  } else {
+    await page.getByRole('combobox', { name: 'Time' }).selectOption('12-15');
+  }
+  await expect(missing).toBeHidden();
+  await pay.click();
 
   await expect(page).toHaveURL(/\/en\/orders\/[a-f\d]{24}$/);
   const orderId = page.url().split('/').pop()!;
@@ -92,7 +114,7 @@ test('arrange → checkout → mock payment succeeds → listed in /orders', asy
 }, info) => {
   const { flowerId } = await signUpAndArrange(page, request, api, `ok-${info.project.name}`);
   const before = await stockOf(request, api, flowerId);
-  await orderAndPay(page, 'success');
+  await orderAndPay(page, 'success', info.project.name === 'mobile');
 
   await expect(page.getByRole('heading', { name: 'Order placed' })).toBeVisible();
   const orderNo = (await page
@@ -117,7 +139,7 @@ test('mock payment fails → expired, not in /orders, stock returned', async ({
 }, info) => {
   const { flowerId } = await signUpAndArrange(page, request, api, `fail-${info.project.name}`);
   const before = await stockOf(request, api, flowerId);
-  await orderAndPay(page, 'failure');
+  await orderAndPay(page, 'failure', info.project.name === 'mobile');
 
   await expect(page.getByRole('heading', { name: 'Payment failed' })).toBeVisible();
   expect(await stockOf(request, api, flowerId)).toBe(before);

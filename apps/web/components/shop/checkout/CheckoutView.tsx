@@ -1,32 +1,32 @@
 'use client';
 
 import {
-  type Address,
-  CARD_MESSAGE_MAX,
   type CatalogResponse,
   type CheckoutRequest,
   calculateBouquetPrice,
+  CARD_MESSAGE_MAX,
   DELIVERY_SLOTS,
   type DeliverySlot,
   deliveryDates,
   ErrorCode,
   type Locale,
+  RESERVATION_TTL_MINUTES,
   type SlotIndex,
   sceneColors,
   seedPalette,
   type StockShortage,
   type ValidationIssue,
 } from '@bloom-builder/shared';
-import { MapPin, Plus } from 'lucide-react';
+import { CalendarClock, ChevronRight, CircleAlert, MapPin, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AddressFormModal } from '@/components/shop/account/AddressFormModal';
+import { type BouquetLine, BouquetLines } from '@/components/shop/orders/BouquetLines';
 import { PriceLines } from '@/components/shop/orders/order-ui';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Field } from '@/components/ui/Field';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Textarea } from '@/components/ui/Input';
+import { Select, Textarea } from '@/components/ui/Input';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -35,21 +35,24 @@ import { captureBouquetSnapshot } from '@/lib/builder/snapshot';
 import { checkoutSession, type CheckoutDraft } from '@/lib/checkout/session';
 import { cn } from '@/lib/cn';
 import { useErrorText } from '@/lib/errors';
-import { formatShortDate, formatSlot } from '@/lib/format-date';
+import { formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useAddresses } from '@/lib/queries/account';
 import { useCatalog } from '@/lib/queries/catalog';
 import { useCheckout } from '@/lib/queries/orders';
 import { orderPath, routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
+import { AddressAddress, AddressPickerModal } from './AddressPicker';
+import { DeliveryTimeSheet } from './DeliveryTimeSheet';
 
 type FieldName = 'addressId' | 'deliveryDate' | 'deliverySlot' | 'cardMessage';
 
 /**
- * /checkout (SPEC §5, §8; DESIGN.md §9): the bouquet with its snapshot, delivery address, date and
- * time slot, card message and the price (display only — the api recomputes it), then pay. One
- * column on phones with the total and pay button in a bar at the bottom; a sticky summary on the
- * right from `lg`.
+ * /checkout (SPEC §5, §8; M4.1 layout): everything important visible without scrolling.
+ * Desktop (`lg`): the bouquet and one "deliver to" card (address + date and slot dropdowns) on the
+ * left; on the right, sticky, the card message, the price, pay, then what is missing / errors and
+ * the reservation note. Phones: the same order in one column, the flower list folded, date and slot
+ * in a bottom sheet, and pay in a bar at the bottom. The price is display only — the api recomputes.
  */
 export function CheckoutView() {
   const t = useTranslations('Checkout');
@@ -68,10 +71,13 @@ export function CheckoutView() {
 
   if (!restored || catalog.isPending) {
     return (
-      <div role="status" className="flex flex-col gap-4">
+      <div role="status" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6">
         <span className="sr-only">{t('loading')}</span>
-        <Skeleton className="h-48 rounded-card" />
-        <Skeleton className="h-40 rounded-card" />
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-56 rounded-card" />
+          <Skeleton className="h-56 rounded-card" />
+        </div>
+        <Skeleton className="h-96 rounded-card max-lg:hidden" />
       </div>
     );
   }
@@ -93,6 +99,17 @@ export function CheckoutView() {
     );
   }
   return <CheckoutForm catalog={catalog.data} draft={draft} />;
+}
+
+/** Scrolls to and focuses the visible control of a field (desktop and phone render different ones). */
+function focusField(field: FieldName) {
+  const target = [...document.querySelectorAll<HTMLElement>(`[data-field="${field}"]`)].find(
+    (el) => el.getClientRects().length > 0,
+  );
+  if (!target) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  target.focus({ preventScroll: true });
 }
 
 function CheckoutForm({
@@ -118,10 +135,16 @@ function CheckoutForm({
   const [date, setDate] = useState<string>(dates[0]!);
   const [slot, setSlot] = useState<DeliverySlot | null>(null);
   const [cardMessage, setCardMessage] = useState('');
-  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  /** Set by the first press of Pay: from then on the missing fields are listed and highlighted. */
+  const [attempted, setAttempted] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [shortage, setShortage] = useState<StockShortage[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [timeSheet, setTimeSheet] = useState(false);
+  const cardId = useId();
+  const cardHintId = useId();
 
   // The default address is preselected until the customer picks one.
   const list = addresses.data ?? [];
@@ -131,9 +154,9 @@ function CheckoutForm({
   const flowers = useMemo(() => new Map(catalog.flowers.map((f) => [f.id, f])), [catalog.flowers]);
   const paper = catalog.papers.find((p) => p.id === paperId);
   const ribbon = catalog.ribbons.find((r) => r.id === ribbonId);
-  const zone = selected
-    ? catalog.deliveryZones.find((z) => z.province === selected.province)
-    : undefined;
+  const feeOf = (province: string) =>
+    catalog.deliveryZones.find((z) => z.province === province)?.feeSatang;
+  const zoneFee = selected ? feeOf(selected.province) : undefined;
   const missingFlower = stems.some((s) => !flowers.has(s.flowerId));
   const pricing =
     paper && ribbon && !missingFlower
@@ -141,38 +164,78 @@ function CheckoutForm({
           stemPricesSatang: stems.map((s) => flowers.get(s.flowerId)!.pricePerStemSatang),
           paperPriceSatang: paper.priceSatang,
           ribbonPriceSatang: ribbon.priceSatang,
-          deliveryFeeSatang: zone?.feeSatang ?? 0,
+          deliveryFeeSatang: zoneFee ?? 0,
         })
       : null;
   const deliveryLabel = selected
     ? t('price.delivery', { province: tProvince(selected.province) })
     : null;
 
-  // Grouped lines: "Pink rose ×2 · ฿180".
-  const lines = useMemo(() => {
+  // "Pink rose ×2 · ฿90", then paper and ribbon.
+  const lines = useMemo<BouquetLine[]>(() => {
     const counts = new Map<string, number>();
     for (const s of stems) counts.set(s.flowerId, (counts.get(s.flowerId) ?? 0) + 1);
-    return [...counts].map(([id, count]) => ({ flower: flowers.get(id), count, id }));
-  }, [stems, flowers]);
+    const out: BouquetLine[] = [...counts].map(([id, count]) => {
+      const flower = flowers.get(id);
+      return {
+        key: id,
+        label: `${flower?.name[locale] ?? '—'} ×${count}`,
+        colorHex: flower?.colorHex ?? sceneColors.soldOut,
+        shape: 'dot',
+        priceSatang: flower ? flower.pricePerStemSatang * count : null,
+      };
+    });
+    if (paper) {
+      out.push({
+        key: `paper-${paper.id}`,
+        label: t('bouquet.paper', { name: paper.name[locale] }),
+        colorHex: paper.colorHex,
+        shape: 'square',
+        priceSatang: paper.priceSatang,
+      });
+    }
+    if (ribbon) {
+      out.push({
+        key: `ribbon-${ribbon.id}`,
+        label: t('bouquet.ribbon', { name: ribbon.name[locale] }),
+        colorHex: ribbon.colorHex,
+        shape: 'square',
+        priceSatang: ribbon.priceSatang,
+      });
+    }
+    return out;
+  }, [stems, flowers, paper, ribbon, locale, t]);
+
+  // What still has to be filled in, in page order (shown once Pay has been pressed).
+  const missing: { field: FieldName; text: string }[] = attempted
+    ? [
+        ...(!selected ? [{ field: 'addressId' as const, text: t('missing.address') }] : []),
+        ...(!slot ? [{ field: 'deliverySlot' as const, text: t('missing.slot') }] : []),
+      ]
+    : [];
+  const fieldError = (field: FieldName): string | undefined =>
+    serverErrors[field] ?? missing.find((m) => m.field === field)?.text;
+
+  function clearServerError(field: FieldName) {
+    setServerErrors((e) => ({ ...e, [field]: undefined }));
+  }
 
   async function pay() {
+    setAttempted(true);
     setFormError(null);
     setShortage(null);
-    const next: Partial<Record<FieldName, string>> = {};
-    if (!selected) next.addressId = t('errors.address');
-    if (!slot) next.deliverySlot = t('errors.slot');
-    setErrors(next);
-    if (Object.keys(next).length > 0 || !paperId || !ribbonId || !selected || !slot) return;
+    setServerErrors({});
+    if (!selected || !slot || !paperId || !ribbonId) return;
 
     const snapshot =
       draft?.snapshot ??
-      captureBouquetSnapshot({
+      (await captureBouquetSnapshot({
         stems: stems.map((s) => ({
           slot: s.slot,
           colorHex: flowers.get(s.flowerId)?.colorHex ?? sceneColors.soldOut,
         })),
         paperHex: paper?.colorHex ?? seedPalette.papers.cream,
-      });
+      }));
     const body: CheckoutRequest = {
       stems: stems.map((s) => ({ flowerId: s.flowerId, slot: s.slot as SlotIndex })),
       paperId,
@@ -204,216 +267,300 @@ function CheckoutForm({
       const fieldIssue = Array.isArray(issues)
         ? issues.find((i) => ['addressId', 'deliveryDate', 'cardMessage'].includes(i.path))
         : undefined;
-      if (fieldIssue) setErrors({ [fieldIssue.path as FieldName]: errorText(error) });
+      if (fieldIssue) setServerErrors({ [fieldIssue.path as FieldName]: errorText(error) });
       else setFormError(errorText(error));
     }
   }
 
-  const payButton = (className?: string) => (
-    <Button block loading={checkout.isPending} onClick={() => void pay()} className={className}>
-      {pricing ? t('payTotal', { total: formatBaht(pricing.totalSatang) }) : t('pay')}
-    </Button>
+  const payLabel = pricing ? t('payTotal', { total: formatBaht(pricing.totalSatang) }) : t('pay');
+  const reserveNote = (
+    <p className="text-xs text-muted">{t('reserveNote', { minutes: RESERVATION_TTL_MINUTES })}</p>
   );
+  // Under the pay button on desktop, above it in the phone bar.
+  const problems = (
+    <>
+      <MissingList items={missing} />
+      {shortage && <ShortageAlert shortage={shortage} />}
+      {formError && <ErrorLine message={formError} />}
+    </>
+  );
+  const hasProblems = missing.length > 0 || shortage !== null || formError !== null;
+  const slotError = fieldError('deliverySlot');
+  const dateError = fieldError('deliveryDate');
+  const addressError = fieldError('addressId');
 
   return (
-    <div className="grid gap-4 pb-28 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6 lg:pb-0">
-      <div className="flex min-w-0 flex-col gap-4">
-        {shortage && <ShortageAlert shortage={shortage} />}
-        <FormAlert message={formError} />
-
-        <Section
-          title={t('bouquet.title')}
-          action={
-            <Link href={routes.builder} className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
-              {t('bouquet.edit')}
-            </Link>
-          }
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-            {draft?.snapshot ? (
-              // A data URL: next/image adds nothing here.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={draft.snapshot}
-                alt={t('bouquet.snapshotAlt')}
-                width={800}
-                height={800}
-                className="aspect-square w-full rounded-card bg-cloud-2 object-cover sm:w-44"
-              />
-            ) : null}
-            <ul className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
-              {lines.map(({ flower, count, id }) => (
-                <li key={id} className="flex items-baseline justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-2 text-ink">
-                    <span
-                      aria-hidden
-                      className="size-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: flower?.colorHex ?? sceneColors.soldOut }}
-                    />
-                    <span className="truncate">
-                      {flower?.name[locale] ?? '—'} ×{count}
-                    </span>
-                  </span>
-                  <span className="text-muted tabular-nums">
-                    {flower ? formatBaht(flower.pricePerStemSatang * count) : '—'}
-                  </span>
-                </li>
-              ))}
-              {paper && (
-                <OptionLine
-                  label={t('bouquet.paper', { name: paper.name[locale] })}
-                  hex={paper.colorHex}
-                  price={paper.priceSatang}
-                />
-              )}
-              {ribbon && (
-                <OptionLine
-                  label={t('bouquet.ribbon', { name: ribbon.name[locale] })}
-                  hex={ribbon.colorHex}
-                  price={ribbon.priceSatang}
-                />
-              )}
-            </ul>
-          </div>
-        </Section>
-
-        <Section
-          title={t('address.title')}
-          action={
-            list.length > 0 ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Plus strokeWidth={1.8} className="size-4" />}
-                onClick={() => setAdding(true)}
+    <>
+      <div className="grid gap-4 pb-32 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 lg:pb-0">
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* ---- The bouquet ---- */}
+          <Section
+            title={t('bouquet.title')}
+            action={
+              <Link
+                href={routes.builder}
+                className={buttonClasses({ variant: 'ghost', size: 'sm', className: '-mr-3' })}
               >
-                {t('address.add')}
-              </Button>
-            ) : null
-          }
-        >
-          {addresses.isPending ? (
-            <Skeleton className="h-24 rounded-card" />
-          ) : list.length === 0 ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-sm text-muted">{t('address.none')}</p>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Plus strokeWidth={1.8} className="size-4" />}
-                onClick={() => setAdding(true)}
-              >
-                {t('address.add')}
-              </Button>
+                {t('bouquet.edit')}
+              </Link>
+            }
+          >
+            <div className="flex items-start gap-4">
+              {draft?.snapshot ? (
+                // A data URL: next/image adds nothing here.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={draft.snapshot}
+                  alt={t('bouquet.snapshotAlt')}
+                  width={800}
+                  height={800}
+                  className="aspect-square w-24 shrink-0 rounded-field bg-cloud-2 object-cover sm:w-32 lg:w-40 lg:rounded-card"
+                />
+              ) : null}
+              <BouquetLines lines={lines} fold="mobile" className="flex-1" />
             </div>
-          ) : (
-            <AddressChoices
-              addresses={list}
-              value={addressId}
-              onChange={(id) => {
-                setAddressId(id);
-                setErrors((e) => ({ ...e, addressId: undefined }));
-              }}
-              feeFor={(a) => {
-                const fee = catalog.deliveryZones.find((z) => z.province === a.province)?.feeSatang;
-                return fee === undefined ? null : formatBaht(fee);
-              }}
-            />
-          )}
-          {errors.addressId && <FieldError message={errors.addressId} />}
-        </Section>
+          </Section>
 
-        <Section title={t('delivery.title')}>
-          <ChoiceGroup label={t('delivery.date')} error={errors.deliveryDate}>
-            <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pt-1 pb-5">
-              {dates.map((d) => {
-                const { weekday, day } = formatShortDate(d, locale);
-                return (
-                  <RadioChip
-                    key={d}
-                    checked={date === d}
-                    onSelect={() => {
-                      setDate(d);
-                      setErrors((e) => ({ ...e, deliveryDate: undefined }));
-                    }}
-                    className="w-[4.75rem] shrink-0 snap-start flex-col gap-0 py-2"
-                  >
-                    <span className="text-xs text-muted">{weekday}</span>
-                    <span className="text-sm">{day}</span>
-                  </RadioChip>
-                );
-              })}
-            </div>
-          </ChoiceGroup>
-          <ChoiceGroup label={t('delivery.slot')} error={errors.deliverySlot}>
-            <div className="grid grid-cols-3 gap-2">
-              {DELIVERY_SLOTS.map((s) => (
-                <RadioChip
-                  key={s}
-                  checked={slot === s}
-                  onSelect={() => {
-                    setSlot(s);
-                    setErrors((e) => ({ ...e, deliverySlot: undefined }));
-                  }}
-                  className="tabular-nums"
+          {/* ---- Deliver to: address + date + slot in one card ---- */}
+          <Section
+            title={t('address.title')}
+            action={
+              list.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-mr-3"
+                  aria-label={t('address.changeLabel')}
+                  onClick={() => setPicking(true)}
                 >
-                  {formatSlot(s)}
-                </RadioChip>
-              ))}
-            </div>
-          </ChoiceGroup>
-        </Section>
-
-        <Section title={t('card.title')}>
-          <Field label={t('card.label')} hint={t('card.hint')} error={errors.cardMessage}>
-            {(field) => (
-              <div className="flex flex-col gap-1">
-                <Textarea
-                  {...field}
-                  value={cardMessage}
-                  maxLength={CARD_MESSAGE_MAX}
-                  onChange={(e) => setCardMessage(e.target.value)}
-                  placeholder={t('card.placeholder')}
+                  {t('address.change')}
+                </Button>
+              ) : null
+            }
+          >
+            {addresses.isPending ? (
+              <Skeleton className="h-20 rounded-field" />
+            ) : selected ? (
+              <div className="flex items-start gap-3">
+                <MapPin
+                  aria-hidden
+                  strokeWidth={1.8}
+                  className="mt-0.5 size-5 shrink-0 text-olive-text"
                 />
-                <p className="self-end text-xs text-muted tabular-nums" aria-live="polite">
-                  {t('card.count', { count: cardMessage.length, max: CARD_MESSAGE_MAX })}
-                </p>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+                  {/* The fee shares the label's line, so the address below gets the full width. */}
+                  <p className="flex items-baseline justify-between gap-3">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-medium text-ink">
+                      {selected.label}
+                      {selected.isDefault && (
+                        <span className="text-xs font-normal text-muted">
+                          {t('address.default')}
+                        </span>
+                      )}
+                    </span>
+                    {zoneFee !== undefined && (
+                      <span className="shrink-0 text-xs text-muted tabular-nums">
+                        {t('address.fee', { fee: formatBaht(zoneFee) })}
+                      </span>
+                    )}
+                  </p>
+                  <AddressAddress address={selected} />
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-sm text-muted">{t('address.none')}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-field="addressId"
+                  aria-invalid={addressError ? true : undefined}
+                  className={cn(addressError && 'ring-2 ring-danger')}
+                  icon={<Plus strokeWidth={1.8} className="size-4" />}
+                  onClick={() => setAdding(true)}
+                >
+                  {t('address.add')}
+                </Button>
               </div>
             )}
-          </Field>
-        </Section>
+            {addressError && <FieldError message={addressError} />}
 
-        {pricing && (
-          <Section title={t('price.title')} className="lg:hidden">
-            <PriceLines pricing={pricing} deliveryLabel={deliveryLabel} />
+            {/* Desktop: two dropdowns. */}
+            <div className="grid grid-cols-2 gap-3 max-lg:hidden">
+              <LabelledSelect
+                label={t('delivery.date')}
+                field="deliveryDate"
+                value={date}
+                error={dateError}
+                onChange={(value) => {
+                  setDate(value);
+                  clearServerError('deliveryDate');
+                }}
+              >
+                {dates.map((d) => (
+                  <option key={d} value={d}>
+                    {formatMediumDate(d, locale)}
+                  </option>
+                ))}
+              </LabelledSelect>
+              <LabelledSelect
+                label={t('delivery.slot')}
+                field="deliverySlot"
+                value={slot ?? ''}
+                error={slotError}
+                onChange={(value) => setSlot(value as DeliverySlot)}
+              >
+                <option value="" disabled>
+                  {t('delivery.slotPlaceholder')}
+                </option>
+                {DELIVERY_SLOTS.map((s) => (
+                  <option key={s} value={s}>
+                    {formatSlot(s)}
+                  </option>
+                ))}
+              </LabelledSelect>
+            </div>
+
+            {/* Phones: one button opening the date + slot sheet. */}
+            <div className="flex flex-col gap-2 lg:hidden">
+              <button
+                type="button"
+                data-field="deliverySlot"
+                aria-haspopup="dialog"
+                aria-invalid={slotError || dateError ? true : undefined}
+                onClick={() => setTimeSheet(true)}
+                className={cn(
+                  'flex min-h-14 w-full items-center gap-3 rounded-field bg-cloud-2 px-4 py-2 text-left transition-[translate] active:translate-y-px',
+                  (slotError || dateError) && 'ring-2 ring-danger',
+                )}
+              >
+                <CalendarClock
+                  aria-hidden
+                  strokeWidth={1.8}
+                  className="size-5 shrink-0 text-muted"
+                />
+                {slot ? (
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-xs text-muted">{t('delivery.title')}</span>
+                    <span className="truncate text-sm font-medium text-ink tabular-nums">
+                      {formatMediumDate(date, locale)} · {formatSlot(slot)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="flex-1 text-sm font-medium text-ink">
+                    {t('delivery.choose')}
+                  </span>
+                )}
+                <ChevronRight
+                  aria-hidden
+                  strokeWidth={1.8}
+                  className="size-5 shrink-0 text-muted"
+                />
+              </button>
+              {(slotError || dateError) && <FieldError message={(dateError ?? slotError)!} />}
+            </div>
           </Section>
-        )}
+        </div>
+
+        {/* ---- Right (sticky on desktop): card message → price → pay → problems → note ---- */}
+        <aside className="lg:sticky lg:top-24">
+          <Panel className="flex flex-col gap-4 p-5 md:p-6">
+            <div className="flex flex-col gap-2">
+              <label htmlFor={cardId} className="text-lg font-medium text-ink">
+                {t('card.label')}
+              </label>
+              <Textarea
+                id={cardId}
+                value={cardMessage}
+                maxLength={CARD_MESSAGE_MAX}
+                rows={3}
+                aria-describedby={cardHintId}
+                aria-invalid={serverErrors.cardMessage ? true : undefined}
+                data-field="cardMessage"
+                onChange={(e) => {
+                  setCardMessage(e.target.value);
+                  clearServerError('cardMessage');
+                }}
+                placeholder={t('card.placeholder')}
+                className="min-h-20 resize-none"
+              />
+              <div className="flex items-start justify-between gap-3 text-xs text-muted">
+                <span id={cardHintId}>{t('card.hint')}</span>
+                <span className="shrink-0 tabular-nums" aria-live="polite">
+                  {t('card.count', { count: cardMessage.length, max: CARD_MESSAGE_MAX })}
+                </span>
+              </div>
+              {serverErrors.cardMessage && <FieldError message={serverErrors.cardMessage} />}
+            </div>
+
+            {pricing && (
+              <section
+                aria-labelledby="price-heading"
+                className="flex flex-col gap-3 border-t border-line pt-4"
+              >
+                <h2 id="price-heading" className="text-lg font-medium text-ink">
+                  {t('price.title')}
+                </h2>
+                <PriceLines pricing={pricing} deliveryLabel={deliveryLabel} />
+              </section>
+            )}
+
+            <div className="flex flex-col gap-3 max-lg:hidden">
+              <Button block loading={checkout.isPending} onClick={() => void pay()}>
+                {payLabel}
+              </Button>
+              {problems}
+              {reserveNote}
+            </div>
+          </Panel>
+        </aside>
       </div>
 
-      {/* Desktop: sticky summary on the right. */}
-      {/* Below the sticky site header (72px). */}
-      <aside className="hidden lg:sticky lg:top-24 lg:block">
-        <Panel className="flex flex-col gap-4">
-          <h2 className="text-lg font-medium text-ink">{t('price.title')}</h2>
-          {pricing && <PriceLines pricing={pricing} deliveryLabel={deliveryLabel} />}
-          {payButton()}
-          <p className="text-xs text-muted">{t('reserveNote')}</p>
-        </Panel>
-      </aside>
-
-      {/* Phones/tablets: total and pay button in a bar at the bottom. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 bg-cloud-2 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-sheet lg:hidden">
-        <div className="mx-auto flex max-w-[720px] items-center gap-3">
-          <div className="flex shrink-0 flex-col">
-            <span className="text-xs text-muted">{t('price.total')}</span>
-            <span className="text-lg font-semibold text-price tabular-nums">
-              {pricing ? formatBaht(pricing.totalSatang) : '—'}
-            </span>
+      {/* Phones/tablets: problems, total + pay, note — in a bar at the bottom. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 bg-cloud-2 px-4 pt-3 pb-[max(10px,env(safe-area-inset-bottom))] shadow-sheet lg:hidden">
+        <div className="mx-auto flex max-w-[720px] flex-col gap-2">
+          {hasProblems && (
+            <div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto">{problems}</div>
+          )}
+          <div className="flex items-center gap-3">
+            <div className="flex shrink-0 flex-col">
+              <span className="text-xs text-muted">{t('price.total')}</span>
+              <span className="text-lg font-semibold text-price tabular-nums">
+                {pricing ? formatBaht(pricing.totalSatang) : '—'}
+              </span>
+            </div>
+            <Button
+              block
+              loading={checkout.isPending}
+              onClick={() => void pay()}
+              className="flex-1"
+            >
+              {payLabel}
+            </Button>
           </div>
-          {payButton('flex-1')}
+          {reserveNote}
         </div>
       </div>
 
+      <AddressPickerModal
+        open={picking}
+        addresses={list}
+        value={addressId}
+        feeOf={(a) => {
+          const fee = feeOf(a.province);
+          return fee === undefined ? null : formatBaht(fee);
+        }}
+        onChange={(id) => {
+          setAddressId(id);
+          clearServerError('addressId');
+          setPicking(false);
+        }}
+        onAdd={() => {
+          setPicking(false);
+          setAdding(true);
+        }}
+        onClose={() => setPicking(false)}
+      />
       <AddressFormModal
         open={adding}
         isFirst={list.length === 0}
@@ -423,11 +570,24 @@ function CheckoutForm({
           const added = saved.find((a) => !known.has(a.id));
           if (added) {
             setAddressId(added.id);
-            setErrors((e) => ({ ...e, addressId: undefined }));
+            clearServerError('addressId');
           }
         }}
       />
-    </div>
+      <DeliveryTimeSheet
+        open={timeSheet}
+        dates={dates}
+        date={date}
+        slot={slot}
+        onConfirm={(nextDate, nextSlot) => {
+          setDate(nextDate);
+          setSlot(nextSlot);
+          clearServerError('deliveryDate');
+          setTimeSheet(false);
+        }}
+        onClose={() => setTimeSheet(false)}
+      />
+    </>
   );
 }
 
@@ -444,8 +604,8 @@ function Section({
 }) {
   const id = useId();
   return (
-    <Panel aria-labelledby={id} className={cn('flex flex-col gap-4', className)}>
-      <div className="flex items-center justify-between gap-3">
+    <Panel aria-labelledby={id} className={cn('flex flex-col gap-3 p-5 md:p-6', className)}>
+      <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 id={id} className="text-lg font-medium text-ink">
           {title}
         </h2>
@@ -456,145 +616,84 @@ function Section({
   );
 }
 
-function OptionLine({ label, hex, price }: { label: string; hex: string; price: number }) {
-  return (
-    <li className="flex items-baseline justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2 text-ink">
-        <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: hex }} />
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="text-muted tabular-nums">{formatBaht(price)}</span>
-    </li>
-  );
-}
-
-function FieldError({ message }: { message: string }) {
-  return (
-    <p role="alert" className="text-[13px] text-danger">
-      {message}
-    </p>
-  );
-}
-
-/** A labelled radio group of chips. */
-function ChoiceGroup({
+function LabelledSelect({
   label,
+  field,
+  value,
   error,
+  onChange,
   children,
 }: {
   label: string;
+  field: FieldName;
+  value: string;
   error?: string;
+  onChange: (value: string) => void;
   children: ReactNode;
 }) {
   const id = useId();
+  const errorId = `${id}-error`;
   return (
-    <div
-      role="radiogroup"
-      aria-labelledby={id}
-      aria-invalid={error ? true : undefined}
-      className="flex flex-col gap-2"
-    >
-      <span id={id} className="text-sm font-medium text-ink">
+    <div className="flex min-w-0 flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
-      </span>
-      {children}
-      {error && <FieldError message={error} />}
+      </label>
+      <Select
+        id={id}
+        value={value}
+        data-field={field}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn('tabular-nums', error && 'ring-2 ring-danger/40')}
+      >
+        {children}
+      </Select>
+      {error && <FieldError id={errorId} message={error} />}
     </div>
   );
 }
 
-function RadioChip({
-  checked,
-  onSelect,
-  className,
-  children,
-}: {
-  checked: boolean;
-  onSelect: () => void;
-  className?: string;
-  children: ReactNode;
-}) {
+function FieldError({ message, id }: { message: string; id?: string }) {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      onClick={onSelect}
-      className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-field px-3 text-sm transition-[translate,box-shadow,color]',
-        checked
-          ? 'bg-cloud font-medium text-ink float-picked'
-          : 'bg-cloud-2 text-muted hover:text-ink active:translate-y-px',
-        className,
-      )}
-    >
-      {children}
-    </button>
+    <p id={id} className="flex items-start gap-1.5 text-[13px] text-danger">
+      <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+      <span>{message}</span>
+    </p>
   );
 }
 
-function AddressChoices({
-  addresses,
-  value,
-  onChange,
-  feeFor,
-}: {
-  addresses: Address[];
-  value: string | null;
-  onChange: (id: string) => void;
-  feeFor: (address: Address) => string | null;
-}) {
-  const t = useTranslations('Checkout');
-  const tProvince = useTranslations('Province');
-  const name = useId();
+function ErrorLine({ message }: { message: string }) {
   return (
-    <div role="radiogroup" aria-label={t('address.title')} className="flex flex-col gap-3">
-      {addresses.map((a) => {
-        const checked = a.id === value;
-        const fee = feeFor(a);
-        return (
-          <label
-            key={a.id}
-            className={cn(
-              'flex cursor-pointer items-start gap-3 rounded-card p-4 transition-[box-shadow]',
-              checked ? 'bg-cloud float-picked' : 'bg-cloud-2 hover:float-sm',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={a.id}
-              checked={checked}
-              onChange={() => onChange(a.id)}
-              className="sr-only"
-            />
-            <MapPin
-              aria-hidden
-              strokeWidth={1.8}
-              className={cn('mt-0.5 size-5 shrink-0', checked ? 'text-olive-text' : 'text-muted')}
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-              <span className="flex flex-wrap items-center gap-2 font-medium text-ink">
-                {a.label}
-                {a.isDefault && (
-                  <span className="text-xs font-normal text-muted">{t('address.default')}</span>
-                )}
-              </span>
-              <span className="text-ink">
-                {a.recipientName} · {a.recipientPhone}
-              </span>
-              <span className="text-muted">
-                {a.line1} {a.subdistrict} {a.district} {tProvince(a.province)} {a.postcode}
-              </span>
-            </span>
-            {fee && (
-              <span className="shrink-0 text-xs text-muted tabular-nums">
-                {t('address.fee', { fee })}
-              </span>
-            )}
-          </label>
-        );
-      })}
+    <p role="alert" className="flex items-start gap-1.5 text-sm text-danger">
+      <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+      <span>{message}</span>
+    </p>
+  );
+}
+
+/** What is still missing, each a button that takes you to (and focuses) its field. */
+function MissingList({ items }: { items: readonly { field: FieldName; text: string }[] }) {
+  const t = useTranslations('Checkout.missing');
+  if (items.length === 0) return null;
+  return (
+    <div role="alert" className="flex flex-col gap-1">
+      <p className="text-sm font-medium text-danger">{t('title')}</p>
+      <ul className="flex flex-col">
+        {items.map((item) => (
+          <li key={item.field}>
+            <button
+              type="button"
+              onClick={() => focusField(item.field)}
+              className="-mx-2 flex min-h-9 w-[calc(100%+16px)] items-center gap-1.5 rounded-field px-2 text-left text-sm text-danger underline-offset-4 hover:underline"
+            >
+              <CircleAlert aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+              <span className="flex-1">{item.text}</span>
+              <ChevronRight aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -603,8 +702,11 @@ function ShortageAlert({ shortage }: { shortage: StockShortage[] }) {
   const t = useTranslations('Checkout.shortage');
   const locale = useLocale() as Locale;
   return (
-    <div role="alert" className="flex flex-col gap-3 rounded-card bg-cloud p-5 float-sm">
-      <p className="font-medium text-danger">{t('title')}</p>
+    <div role="alert" className="flex flex-col gap-2 rounded-field bg-cloud-2 p-4">
+      <p className="flex items-start gap-1.5 text-sm font-medium text-danger">
+        <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+        {t('title')}
+      </p>
       <ul className="flex flex-col gap-1 text-sm text-ink">
         {shortage.map((s) => (
           <li key={s.flowerId}>
@@ -614,7 +716,7 @@ function ShortageAlert({ shortage }: { shortage: StockShortage[] }) {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted">{t('hint')}</p>
+      <p className="text-xs text-muted">{t('hint')}</p>
       <Link
         href={routes.builder}
         className={buttonClasses({ variant: 'secondary', size: 'sm', className: 'self-start' })}

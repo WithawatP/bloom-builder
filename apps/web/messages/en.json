@@ -363,7 +363,7 @@
     "toBuilder": "Arrange a bouquet",
     "pay": "Pay",
     "payTotal": "Pay {total}",
-    "reserveNote": "Your stems are held for 15 minutes while you pay.",
+    "reserveNote": "When you press Pay, we hold the flowers for you for {minutes} minutes",
     "bouquet": {
       "title": "Your bouquet",
       "edit": "Edit",
@@ -376,12 +376,18 @@
       "add": "Add address",
       "none": "Add a delivery address in Bangkok or Pathum Thani.",
       "default": "Default",
-      "fee": "Delivery {fee}"
+      "fee": "Delivery {fee}",
+      "change": "Change",
+      "changeLabel": "Change the delivery address",
+      "pickTitle": "Choose a delivery address"
     },
     "delivery": {
       "title": "Delivery date and time",
-      "date": "Date",
-      "slot": "Time"
+      "date": "Delivery date",
+      "slot": "Time",
+      "slotPlaceholder": "Choose a time",
+      "choose": "Choose delivery date and time",
+      "slotRequired": "Choose a time slot first"
     },
     "card": {
       "title": "Card message",
@@ -400,16 +406,17 @@
       "deliveryPending": "Delivery",
       "total": "Total"
     },
-    "errors": {
-      "address": "Choose a delivery address",
-      "slot": "Choose a delivery time"
-    },
     "shortage": {
       "title": "Some flowers ran short for this date",
       "soldOut": "{name}: sold out (you need {needed})",
       "short": "{name}: {available} left (you need {needed})",
       "hint": "Nothing was reserved. Edit the bouquet, or pick another date.",
       "back": "Edit the bouquet"
+    },
+    "missing": {
+      "title": "Still missing",
+      "address": "No delivery address chosen yet",
+      "slot": "No delivery time chosen yet"
     }
   },
   "OrderStatus": {
@@ -471,5 +478,9 @@
     "noCard": "No card message",
     "timeline": "Status",
     "failedTitle": "Payment failed"
+  },
+  "BouquetLines": {
+    "showAll": "Show all ({count})",
+    "showLess": "Show less"
   }
 }
