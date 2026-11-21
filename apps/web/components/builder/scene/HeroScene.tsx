@@ -27,8 +27,9 @@ import { BOUQUET_Y, SceneLights } from './SceneLights';
 import { toneMappingOf } from './SceneDebug';
 import { BouquetWrap } from './wrap/BouquetWrap';
 
-/** One turn in 50 s. */
-const TURN_RADIANS_PER_SECOND = (2 * Math.PI) / 50;
+/** The slow turn sways ±30° and back every 14 s. */
+const SWAY_RADIANS = (30 * Math.PI) / 180;
+const SWAY_SECONDS = 14;
 /** The slow turn is drawn at this rate: smooth enough, and half the work of 60 fps. */
 const TURN_FPS = 30;
 /** After a drag, the slow turn comes back after this long. */
@@ -123,12 +124,14 @@ function HeroBouquet({
 }
 
 /**
- * The slow turn: the cloud and bouquet turn round like a turntable (the lights stay put), drawn
- * TURN_FPS times a second while it is on and on demand otherwise, each frame turning by the time
- * since the last one.
+ * The slow turn: the cloud and bouquet sway round like a turntable, ±SWAY_RADIANS over
+ * SWAY_SECONDS (the wrap is open at the front only, so a full turn would show its back; the lights
+ * stay put). Drawn TURN_FPS times a second while it is on, on demand otherwise; it carries on from
+ * where it paused.
  */
 function SlowTurn({ on, target }: { on: boolean; target: RefObject<THREE.Object3D | null> }) {
   const invalidate = useThree((s) => s.invalidate);
+  const phase = useRef(0);
   useEffect(() => {
     const node = target.current;
     if (!on || !node) return;
@@ -136,8 +139,9 @@ function SlowTurn({ on, target }: { on: boolean; target: RefObject<THREE.Object3
     const id = setInterval(() => {
       const now = performance.now();
       // A long gap (a busy or throttled tab) must not jump.
-      node.rotation.y += Math.min((now - last) / 1000, 0.1) * TURN_RADIANS_PER_SECOND;
+      phase.current += Math.min((now - last) / 1000, 0.1) / SWAY_SECONDS;
       last = now;
+      node.rotation.y = SWAY_RADIANS * Math.sin(phase.current * 2 * Math.PI);
       invalidate();
     }, 1000 / TURN_FPS);
     return () => clearInterval(id);
