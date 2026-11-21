@@ -2,7 +2,13 @@
 
 // Checkout and orders (docs/SPEC.md §5, §9): POST /checkout, the order history, one order (polled
 // while it waits for payment) and the mock payment buttons.
-import type { CheckoutRequest, CheckoutResponse, Order, OrderSummary } from '@bloom-builder/shared';
+import type {
+  CheckoutRequest,
+  CheckoutResponse,
+  Order,
+  OrderSort,
+  OrderSummary,
+} from '@bloom-builder/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authFetch } from '../auth/session';
 import { useSession } from '../auth/use-session';
@@ -14,15 +20,19 @@ export const ORDER_POLL_MS = 2000;
 
 export const orderKeys = {
   all: ['me', 'orders'] as const,
+  list: (sort: OrderSort) => ['me', 'orders', 'list', sort] as const,
   one: (id: string) => ['me', 'orders', id] as const,
 };
 
-export function useOrders() {
+/** The order history, sorted by the api (GET /me/orders?sort=, M4.3). */
+export function useOrders(sort: OrderSort) {
   const { status } = useSession();
   return useQuery({
-    queryKey: orderKeys.all,
-    queryFn: () => authFetch<OrderSummary[]>('/me/orders'),
+    queryKey: orderKeys.list(sort),
+    queryFn: () => authFetch<OrderSummary[]>(`/me/orders?sort=${sort}`),
     enabled: status === 'authenticated',
+    // Keep the current list on screen while another order loads.
+    placeholderData: (previous) => previous,
   });
 }
 

@@ -3,8 +3,8 @@ import type { APIRequestContext } from '@playwright/test';
 import { expect, type Page, test } from './fixtures';
 
 // Checkout end to end (SPEC §5, M4) on the e2e api and test database (fixtures.ts), with the mock
-// payment provider: sign in → arrange → Order → checkout → mock success → in /orders; and mock
-// failure → not in /orders, stock back.
+// payment provider: sign in → arrange → Order → checkout → mock success → in /account/orders; and
+// mock failure → not in /account/orders, stock back. The old /orders links redirect there.
 
 const address = {
   label: 'Home',
@@ -93,7 +93,7 @@ async function orderAndPay(
   await expect(missing).toBeHidden();
   await pay.click();
 
-  await expect(page).toHaveURL(/\/en\/orders\/[a-f\d]{24}$/);
+  await expect(page).toHaveURL(/\/en\/account\/orders\/[a-f\d]{24}$/);
   const orderId = page.url().split('/').pop()!;
   await expect(page.getByRole('img', { name: /Test QR code/ })).toBeVisible();
   await expect(page.getByRole('timer')).toContainText(/Stems held for 1[45]:\d\d/);
@@ -110,7 +110,7 @@ const stockOf = async (request: APIRequestContext, api: string, flowerId: string
     (f) => f.id === flowerId,
   )!.sellableStock;
 
-test('arrange → checkout → mock payment succeeds → listed in /orders', async ({
+test('arrange → checkout → mock payment succeeds → listed in /account/orders', async ({
   page,
   request,
   api,
@@ -126,7 +126,9 @@ test('arrange → checkout → mock payment succeeds → listed in /orders', asy
     .textContent())!;
   expect(await stockOf(request, api, flowerId)).toBe(before - 2);
 
+  // The old address redirects to the new one.
   await page.goto('/en/orders');
+  await expect(page).toHaveURL(/\/en\/account\/orders$/);
   await expect(page.getByRole('link', { name: new RegExp(orderNo) })).toBeVisible();
   await expect(page.getByText('Paid').first()).toBeVisible();
 
@@ -135,7 +137,7 @@ test('arrange → checkout → mock payment succeeds → listed in /orders', asy
   await expect(page.getByLabel(/0 of 6 stems/).first()).toBeVisible();
 });
 
-test('mock payment fails → expired, not in /orders, stock returned', async ({
+test('mock payment fails → expired, not in /account/orders, stock returned', async ({
   page,
   request,
   api,
@@ -147,7 +149,7 @@ test('mock payment fails → expired, not in /orders, stock returned', async ({
   await expect(page.getByRole('heading', { name: 'Payment failed' })).toBeVisible();
   expect(await stockOf(request, api, flowerId)).toBe(before);
 
-  await page.goto('/en/orders');
+  await page.goto('/en/account/orders');
   await expect(page.getByText('You have no paid orders yet.')).toBeVisible();
 
   // The bouquet is still there to try again.

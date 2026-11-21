@@ -1,50 +1,83 @@
 'use client';
 
-import { type Locale, seedPalette } from '@bloom-builder/shared';
+import {
+  DEFAULT_ORDER_SORT,
+  type Locale,
+  ORDER_SORTS,
+  type OrderSort,
+  seedPalette,
+} from '@bloom-builder/shared';
 import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
+import { useId } from 'react';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
+import { Select } from '@/components/ui/Input';
 import { LowPolyFlower } from '@/components/ui/LowPolyFlower';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { formatShortDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useOrders } from '@/lib/queries/orders';
 import { orderPath, routes } from '@/lib/routes';
 import { OrderStatusChip } from './order-ui';
 
-/** /orders: paid orders and later, newest first (DESIGN.md §9: one column, cloud cards). */
+function isOrderSort(value: string | null): value is OrderSort {
+  return (ORDER_SORTS as readonly (string | null)[]).includes(value);
+}
+
+/**
+ * /account/orders (M4.3): paid orders and later, as cloud cards like the other account pages
+ * (two per row on desktop), sorted by the api. The sort lives in the URL (`?sort=`, left out for
+ * the default "newest"), so a reload or a shared link keeps it.
+ */
 export function OrderList() {
   const t = useTranslations('Orders');
   const tCommon = useTranslations('Common');
   const locale = useLocale() as Locale;
-  const orders = useOrders();
+  const router = useRouter();
+  const params = useSearchParams();
+  const sortId = useId();
+  const requested = params.get('sort');
+  const sort: OrderSort = isOrderSort(requested) ? requested : DEFAULT_ORDER_SORT;
+  const orders = useOrders(sort);
 
+  function changeSort(next: OrderSort) {
+    router.replace(
+      { pathname: routes.orders, query: next === DEFAULT_ORDER_SORT ? {} : { sort: next } },
+      { scroll: false },
+    );
+  }
+
+  let body;
   if (orders.isPending) {
-    return (
-      <div role="status" className="flex flex-col gap-3">
+    body = (
+      <div role="status" className="grid gap-4 lg:grid-cols-2 lg:gap-6">
         <span className="sr-only">{tCommon('loading')}</span>
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-24 rounded-card" />
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[120px] rounded-card" />
         ))}
       </div>
     );
-  }
-  if (orders.isError) {
-    return (
-      <div className="flex flex-col items-start gap-3">
+  } else if (orders.isError) {
+    body = (
+      <Panel className="flex flex-col items-start gap-4">
         <FormAlert message={t('loadError')} className="w-full" />
-        <Button variant="secondary" size="sm" onClick={() => void orders.refetch()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void orders.refetch()}
+          loading={orders.isFetching}
+        >
           {tCommon('retry')}
         </Button>
-      </div>
+      </Panel>
     );
-  }
-  if (orders.data.length === 0) {
-    return (
+  } else if (orders.data.length === 0) {
+    body = (
       <Panel>
         <EmptyState
           message={t('empty')}
@@ -56,57 +89,101 @@ export function OrderList() {
         />
       </Panel>
     );
-  }
-
-  return (
-    <ul aria-label={t('title')} className="flex flex-col gap-3">
-      {orders.data.map((order) => {
-        const { weekday, day } = formatShortDate(order.deliveryDate, locale);
-        return (
-          <li key={order.id}>
-            <Link
-              href={orderPath(order.id)}
-              className="flex items-center gap-4 rounded-card bg-cloud p-3 float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px"
-            >
-              {order.snapshotImageUrl ? (
-                // Snapshot from the api / Cloudinary; plain img keeps any host working.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={order.snapshotImageUrl}
-                  alt=""
-                  width={72}
-                  height={72}
-                  loading="lazy"
-                  className="size-[72px] shrink-0 rounded-[18px] bg-cloud-2 object-cover"
-                />
-              ) : (
-                <span className="grid size-[72px] shrink-0 place-items-center rounded-[18px] bg-cloud-2">
-                  <LowPolyFlower color={seedPalette.flowers.rosePink} className="size-10" />
-                </span>
-              )}
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-ink tabular-nums">{order.orderNo}</span>
-                  <OrderStatusChip status={order.status} />
-                </span>
-                <span className="text-sm text-muted">
-                  {t('deliveryOn', {
-                    date: `${weekday} ${day}`,
-                    slot: formatSlot(order.deliverySlot),
-                  })}
-                </span>
-                <span className="text-sm text-muted">
-                  {t('stems', { count: order.stemCount })} ·{' '}
-                  <span className="font-medium text-price tabular-nums">
-                    {formatBaht(order.totalSatang)}
+  } else {
+    body = (
+      <ul
+        aria-label={t('title')}
+        aria-busy={orders.isPlaceholderData || undefined}
+        className="grid gap-4 lg:grid-cols-2 lg:gap-6"
+      >
+        {orders.data.map((order) => {
+          const { weekday, day } = formatShortDate(order.deliveryDate, locale);
+          return (
+            <li key={order.id}>
+              <Link
+                href={orderPath(order.id)}
+                className="flex h-full items-center gap-4 rounded-card bg-cloud p-4 float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:p-5"
+              >
+                {order.snapshotImageUrl ? (
+                  // Snapshot from the api / Vercel Blob; plain img keeps any host working.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={order.snapshotImageUrl}
+                    alt=""
+                    width={80}
+                    height={80}
+                    loading="lazy"
+                    className="size-20 shrink-0 rounded-[18px] bg-cloud-2 object-cover"
+                  />
+                ) : (
+                  <span className="grid size-20 shrink-0 place-items-center rounded-[18px] bg-cloud-2">
+                    <LowPolyFlower color={seedPalette.flowers.rosePink} className="size-10" />
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-ink tabular-nums">{order.orderNo}</span>
+                    <OrderStatusChip status={order.status} />
+                  </span>
+                  <span className="text-sm text-muted">
+                    {t('deliveryOn', {
+                      date: `${weekday} ${day}`,
+                      slot: formatSlot(order.deliverySlot),
+                    })}
+                  </span>
+                  <span className="text-sm text-muted">
+                    {t('stems', { count: order.stemCount })} ·{' '}
+                    <span className="font-medium text-price tabular-nums">
+                      {formatBaht(order.totalSatang)}
+                    </span>
                   </span>
                 </span>
-              </span>
-              <ChevronRight aria-hidden strokeWidth={1.8} className="size-5 shrink-0 text-muted" />
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+                <ChevronRight
+                  aria-hidden
+                  strokeWidth={1.8}
+                  className="size-5 shrink-0 text-muted"
+                />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  const hasOrders = orders.isSuccess && orders.data.length > 0;
+  return (
+    <section aria-labelledby="orders-heading">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="orders-heading" className="text-h2-sm font-medium md:text-xl">
+            {t('title')}
+          </h2>
+          {hasOrders && (
+            <p className="text-xs text-muted">{t('count', { count: orders.data.length })}</p>
+          )}
+        </div>
+        {hasOrders && (
+          <div className="flex items-center gap-3">
+            <label htmlFor={sortId} className="text-sm whitespace-nowrap text-muted">
+              {t('sortLabel')}
+            </label>
+            <Select
+              id={sortId}
+              value={sort}
+              onChange={(event) => changeSort(event.target.value as OrderSort)}
+              className="h-11 min-w-44"
+            >
+              {ORDER_SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`sort.${value}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+      </div>
+      {body}
+    </section>
   );
 }

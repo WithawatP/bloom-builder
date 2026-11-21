@@ -4,8 +4,8 @@ import { parentPath, visit } from './back';
 describe('parentPath', () => {
   it('maps each page to its parent', () => {
     expect(parentPath('/checkout')).toBe('/builder');
-    expect(parentPath('/orders/0123456789abcdef01234567')).toBe('/orders');
-    expect(parentPath('/orders')).toBe('/builder');
+    expect(parentPath('/account/orders/0123456789abcdef01234567')).toBe('/account/orders');
+    expect(parentPath('/account/orders')).toBe('/builder');
     expect(parentPath('/account/profile')).toBe('/builder');
     expect(parentPath('/account/presets')).toBe('/builder');
     expect(parentPath('/builder')).toBe('/');

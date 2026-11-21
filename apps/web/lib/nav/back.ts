@@ -6,7 +6,10 @@ import { routes } from '@/lib/routes';
 const KEY = 'bb_nav_stack';
 const MAX = 50;
 
-/** Where ← goes when there is no in-app history: /checkout → /builder, /orders/:id → /orders … */
+/**
+ * Where ← goes when there is no in-app history: /checkout → /builder,
+ * /account/orders/:id → /account/orders, /account/* → /builder …
+ */
 export function parentPath(pathname: string): string {
   if (pathname === routes.home) return routes.home;
   if (pathname.startsWith(`${routes.orders}/`)) return routes.orders;

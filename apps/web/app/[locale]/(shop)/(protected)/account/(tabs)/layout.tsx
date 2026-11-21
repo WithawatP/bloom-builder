@@ -2,6 +2,8 @@ import type { Locale } from '@bloom-builder/shared';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { AccountNav } from '@/components/shop/account/AccountNav';
 
+// "My account" with its tabs: profile, addresses, presets, orders (M4.3). An order's own page
+// (/account/orders/:id) is outside this group: it has its own layout.
 export default async function AccountLayout({
   children,
   params,

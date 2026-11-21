@@ -171,7 +171,15 @@
     "startArranging": "เริ่มจัดช่อ",
     "loadError": "โหลดคำสั่งซื้อไม่สำเร็จ",
     "deliveryOn": "ส่ง {date} · {slot}",
-    "stems": "{count} ดอก"
+    "stems": "{count} ดอก",
+    "sortLabel": "เรียงตาม",
+    "sort": {
+      "newest": "ใหม่สุด",
+      "oldest": "เก่าสุด",
+      "price_desc": "ราคาสูงสุด",
+      "price_asc": "ราคาต่ำสุด"
+    },
+    "count": "{count} คำสั่งซื้อ"
   },
   "Presets": {
     "title": "Preset ของฉัน",
@@ -281,7 +289,8 @@
     "nav": {
       "profile": "โปรไฟล์",
       "addresses": "ที่อยู่จัดส่ง",
-      "presets": "Preset"
+      "presets": "Preset",
+      "orders": "คำสั่งซื้อ"
     }
   },
   "Profile": {

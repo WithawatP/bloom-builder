@@ -171,7 +171,15 @@
     "startArranging": "Start arranging",
     "loadError": "We couldn't load your orders.",
     "deliveryOn": "Delivery {date} · {slot}",
-    "stems": "{count, plural, one {# stem} other {# stems}}"
+    "stems": "{count, plural, one {# stem} other {# stems}}",
+    "sortLabel": "Sort by",
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "price_desc": "Price: high to low",
+      "price_asc": "Price: low to high"
+    },
+    "count": "{count, plural, one {# order} other {# orders}}"
   },
   "Presets": {
     "title": "My presets",
@@ -281,7 +289,8 @@
     "nav": {
       "profile": "Profile",
       "addresses": "Addresses",
-      "presets": "Presets"
+      "presets": "Presets",
+      "orders": "Orders"
     }
   },
   "Profile": {

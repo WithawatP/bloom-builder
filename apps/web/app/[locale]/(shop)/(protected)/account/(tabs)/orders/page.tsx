@@ -1,22 +1,23 @@
 import type { Locale } from '@bloom-builder/shared';
-import { useTranslations } from 'next-intl';
 import { setRequestLocale } from 'next-intl/server';
-import { use } from 'react';
+import { Suspense, use } from 'react';
 import { OrderList } from '@/components/shop/orders/OrderList';
-import { PageShell } from '@/components/shop/PageShell';
 import { pageMetadata } from '@/lib/metadata';
 
-export function generateMetadata({ params }: PageProps<'/[locale]/orders'>) {
+export function generateMetadata({ params }: PageProps<'/[locale]/account/orders'>) {
   return pageMetadata(params, 'orders');
 }
 
-/** Order history: paid orders and later (pending reservations are not orders yet). */
-export default function OrdersPage({ params }: PageProps<'/[locale]/orders'>) {
+/**
+ * /account/orders (M4.3, moved from /orders): order history in "my account" — paid orders and
+ * later (pending reservations are not orders yet), sorted by `?sort=`.
+ */
+export default function OrdersPage({ params }: PageProps<'/[locale]/account/orders'>) {
   setRequestLocale(use(params).locale as Locale);
-  const t = useTranslations('Orders');
+  // OrderList reads ?sort= (useSearchParams): the static page renders without it.
   return (
-    <PageShell title={t('title')}>
+    <Suspense>
       <OrderList />
-    </PageShell>
+    </Suspense>
   );
 }

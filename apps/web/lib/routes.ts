@@ -4,7 +4,8 @@ export const routes = {
   login: '/login',
   register: '/register',
   builder: '/builder',
-  orders: '/orders',
+  /** Order history, a tab of "my account" (M4.3; /orders redirects here, next.config.ts). */
+  orders: '/account/orders',
   checkout: '/checkout',
   account: '/account',
   profile: '/account/profile',
@@ -14,7 +15,7 @@ export const routes = {
   admin: '/admin',
 } as const;
 
-/** /orders/:id — order detail, and the payment / result screen right after checkout. */
+/** /account/orders/:id — order detail, and the payment / result screen right after checkout. */
 export function orderPath(id: string): string {
   return `${routes.orders}/${id}`;
 }
