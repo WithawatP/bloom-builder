@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn';
 import { usePresets } from '@/lib/queries/presets';
 import { routes } from '@/lib/routes';
 import { FlowerTile } from './FlowerTile';
+import { MoreHint, useMoreToTheRight } from './MoreHint';
 import { OptionTile } from './OptionTile';
 import { PresetList } from './presets/PresetList';
 
@@ -149,19 +150,25 @@ function TileList({
   labelledBy: string;
   role?: 'radiogroup';
 }) {
+  const [row, more] = useMoreToTheRight<HTMLDivElement>();
   return (
-    <div
-      role={role ?? 'group'}
-      aria-labelledby={labelledBy}
-      className={cn(
-        // Mobile layout: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
-        '-mx-[18px] flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:gap-4 md:px-6',
-        // Desktop: 4 flexible columns filling the panel (narrower cards on small laptops), gap
-        // 16 / 18 (DESIGN.md §6).
-        'desk:mx-0 desk:grid desk:grid-cols-[repeat(4,minmax(0,1fr))] desk:gap-x-4 desk:gap-y-[18px] desk:overflow-visible desk:px-0 desk:pt-0',
-      )}
-    >
-      {children}
+    // The negative margins sit on the wrapper, so the "more" hint is at the row's visible edge.
+    <div className="relative -mx-[18px] md:-mx-6 desk:mx-0">
+      <div
+        ref={row}
+        role={role ?? 'group'}
+        aria-labelledby={labelledBy}
+        className={cn(
+          // Mobile layout: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
+          'flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none] md:scroll-px-6 md:gap-4 md:px-6',
+          // Desktop: 4 flexible columns filling the panel (narrower cards on small laptops), gap
+          // 16 / 18 (DESIGN.md §6).
+          'desk:grid desk:grid-cols-[repeat(4,minmax(0,1fr))] desk:gap-x-4 desk:gap-y-[18px] desk:overflow-visible desk:px-0 desk:pt-0',
+        )}
+      >
+        {children}
+      </div>
+      <MoreHint show={more} />
     </div>
   );
 }

@@ -30,6 +30,7 @@ import { formatBaht } from '@/lib/money';
 import { useDeletePreset, usePresets, useUpdatePreset } from '@/lib/queries/presets';
 import { useBuilderStore } from '@/stores/builder-store';
 import { CartIcon } from '../icons';
+import { MoreHint, useMoreToTheRight } from '../MoreHint';
 import { PresetNameModal } from './PresetNameModal';
 
 /** Where each slot's head sits in the card's small 2-3-1 picture (viewBox 0 0 64 56). */
@@ -101,6 +102,7 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
   const toast = useToast();
   const errorText = useErrorText();
   const presets = usePresets();
+  const [row, more] = useMoreToTheRight<HTMLUListElement>();
   const update = useUpdatePreset();
   const remove = useDeletePreset();
   const [renaming, setRenaming] = useState<Preset | null>(null);
@@ -187,143 +189,147 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
 
   return (
     <>
-      <ul
-        aria-label={t('title')}
-        className={cn(
-          variant === 'builder'
-            ? // Mobile layout: one sideways row like the other tabs; desktop: a column.
-              '-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3 desk:mx-0 desk:flex-col desk:overflow-visible desk:px-0 desk:pb-1'
-            : 'grid gap-4 md:grid-cols-2',
-        )}
-      >
-        {list.map((preset) => {
-          const { availability } = preset;
-          const statusDot: ChipDot =
-            availability.status === 'ok'
-              ? 'olive'
-              : availability.status === 'sold_out'
-                ? 'danger'
-                : 'salmon';
-          const statusText =
-            availability.status === 'ok'
-              ? t('status.ok')
-              : availability.status === 'sold_out'
-                ? t('status.sold_out', {
-                    names: availability.soldOutFlowers
-                      .map((f) => name(f.name, t('unknownFlower')))
-                      .join(', '),
-                  })
-                : t('status.discontinued', {
-                    names: [availability.paper, availability.ribbon]
-                      .filter((o) => o !== null)
-                      .map((o) => name(o.name, t('unknownOption')))
-                      .join(', '),
-                  });
-          const compact = variant === 'builder';
-          const saved = relativeTime(preset.updatedAt);
-          const actions = (
-            <div className={cn('flex gap-2', !compact && 'mt-auto')}>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="flex-1"
-                disabled={!catalog && compact}
-                onClick={() => onOpen(preset)}
-              >
-                {openLabel}
-              </Button>
-              {onOrder && (
-                // The card's main action (M4.2): ink fill; "open" stays secondary.
+      <div className="relative">
+        <ul
+          ref={row}
+          aria-label={t('title')}
+          className={cn(
+            variant === 'builder'
+              ? // Mobile layout: one sideways row like the other tabs; desktop: a column.
+                '-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3 desk:mx-0 desk:flex-col desk:overflow-visible desk:px-0 desk:pb-1'
+              : 'grid gap-4 md:grid-cols-2',
+          )}
+        >
+          {list.map((preset) => {
+            const { availability } = preset;
+            const statusDot: ChipDot =
+              availability.status === 'ok'
+                ? 'olive'
+                : availability.status === 'sold_out'
+                  ? 'danger'
+                  : 'salmon';
+            const statusText =
+              availability.status === 'ok'
+                ? t('status.ok')
+                : availability.status === 'sold_out'
+                  ? t('status.sold_out', {
+                      names: availability.soldOutFlowers
+                        .map((f) => name(f.name, t('unknownFlower')))
+                        .join(', '),
+                    })
+                  : t('status.discontinued', {
+                      names: [availability.paper, availability.ribbon]
+                        .filter((o) => o !== null)
+                        .map((o) => name(o.name, t('unknownOption')))
+                        .join(', '),
+                    });
+            const compact = variant === 'builder';
+            const saved = relativeTime(preset.updatedAt);
+            const actions = (
+              <div className={cn('flex gap-2', !compact && 'mt-auto')}>
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
                   className="flex-1"
-                  icon={<CartIcon className="size-4" />}
-                  disabled={(!catalog && compact) || availability.priceSatang === null}
-                  aria-label={t('orderThisLabel', { name: preset.name })}
-                  onClick={() => onOrder(preset)}
+                  disabled={!catalog && compact}
+                  onClick={() => onOpen(preset)}
                 >
-                  {t('orderThis')}
+                  {openLabel}
                 </Button>
-              )}
-            </div>
-          );
-          return (
-            <li
-              key={preset.id}
-              className={cn(variant === 'builder' && 'w-[19rem] shrink-0 snap-start desk:w-auto')}
-            >
-              <article
-                aria-label={preset.name}
-                className={cn(
-                  'flex h-full flex-col gap-3 rounded-card bg-cloud float-sm',
-                  compact ? 'p-3' : 'p-3.5 md:p-4',
+                {onOrder && (
+                  // The card's main action (M4.2): ink fill; "open" stays secondary.
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="flex-1"
+                    icon={<CartIcon className="size-4" />}
+                    disabled={(!catalog && compact) || availability.priceSatang === null}
+                    aria-label={t('orderThisLabel', { name: preset.name })}
+                    onClick={() => onOrder(preset)}
+                  >
+                    {t('orderThis')}
+                  </Button>
                 )}
+              </div>
+            );
+            return (
+              <li
+                key={preset.id}
+                className={cn(variant === 'builder' && 'w-[19rem] shrink-0 snap-start desk:w-auto')}
               >
-                <div className="flex items-center gap-3">
-                  <PresetPreview preset={preset} flowers={flowers} compact={compact} />
-                  {/* Three lines beside the picture: name + menu · price + state · stems + saved. */}
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="min-w-0 flex-1 truncate text-base leading-6 font-medium text-ink">
-                        {preset.name}
-                      </h3>
-                      <Menu
-                        label={t('more', { name: preset.name })}
-                        className="-my-2.5 -mr-2 shrink-0"
-                        items={[
-                          {
-                            key: 'rename',
-                            label: t('rename'),
-                            icon: <Pencil strokeWidth={1.8} className="size-4" />,
-                            onSelect: () => {
-                              setRenameError(null);
-                              setRenaming(preset);
+                <article
+                  aria-label={preset.name}
+                  className={cn(
+                    'flex h-full flex-col gap-3 rounded-card bg-cloud float-sm',
+                    compact ? 'p-3' : 'p-3.5 md:p-4',
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <PresetPreview preset={preset} flowers={flowers} compact={compact} />
+                    {/* Three lines beside the picture: name + menu · price + state · stems + saved. */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="min-w-0 flex-1 truncate text-base leading-6 font-medium text-ink">
+                          {preset.name}
+                        </h3>
+                        <Menu
+                          label={t('more', { name: preset.name })}
+                          className="-my-2.5 -mr-2 shrink-0"
+                          items={[
+                            {
+                              key: 'rename',
+                              label: t('rename'),
+                              icon: <Pencil strokeWidth={1.8} className="size-4" />,
+                              onSelect: () => {
+                                setRenameError(null);
+                                setRenaming(preset);
+                              },
                             },
-                          },
-                          {
-                            key: 'overwrite',
-                            label: t('overwrite'),
-                            icon: <Save strokeWidth={1.8} className="size-4" />,
-                            onSelect: () => setOverwriting(preset),
-                          },
-                          {
-                            key: 'delete',
-                            label: t('delete'),
-                            tone: 'danger',
-                            icon: <Trash2 strokeWidth={1.8} className="size-4" />,
-                            onSelect: () => setDeleting(preset),
-                          },
-                        ]}
-                      />
+                            {
+                              key: 'overwrite',
+                              label: t('overwrite'),
+                              icon: <Save strokeWidth={1.8} className="size-4" />,
+                              onSelect: () => setOverwriting(preset),
+                            },
+                            {
+                              key: 'delete',
+                              label: t('delete'),
+                              tone: 'danger',
+                              icon: <Trash2 strokeWidth={1.8} className="size-4" />,
+                              onSelect: () => setDeleting(preset),
+                            },
+                          ]}
+                        />
+                      </div>
+                      <div className="flex min-h-7 items-center justify-between gap-2">
+                        {availability.priceSatang === null ? (
+                          <p className="text-sm text-muted">{t('priceUnknown')}</p>
+                        ) : (
+                          <p className="flex shrink-0 items-baseline gap-1.5">
+                            <span className="text-xs text-muted">{t('priceToday')}</span>
+                            <span className="text-lg leading-7 font-semibold text-price tabular-nums">
+                              {formatBaht(availability.priceSatang)}
+                            </span>
+                          </p>
+                        )}
+                        <Chip dot={statusDot} className="min-w-0" title={statusText}>
+                          <span className="truncate">{statusText}</span>
+                        </Chip>
+                      </div>
+                      <p className="truncate text-xs text-muted tabular-nums">
+                        {t('stems', { count: preset.stems.length })} ·{' '}
+                        {t(`savedAgo.${saved.unit}`, { n: saved.n })}
+                      </p>
                     </div>
-                    <div className="flex min-h-7 items-center justify-between gap-2">
-                      {availability.priceSatang === null ? (
-                        <p className="text-sm text-muted">{t('priceUnknown')}</p>
-                      ) : (
-                        <p className="flex shrink-0 items-baseline gap-1.5">
-                          <span className="text-xs text-muted">{t('priceToday')}</span>
-                          <span className="text-lg leading-7 font-semibold text-price tabular-nums">
-                            {formatBaht(availability.priceSatang)}
-                          </span>
-                        </p>
-                      )}
-                      <Chip dot={statusDot} className="min-w-0" title={statusText}>
-                        <span className="truncate">{statusText}</span>
-                      </Chip>
-                    </div>
-                    <p className="truncate text-xs text-muted tabular-nums">
-                      {t('stems', { count: preset.stems.length })} ·{' '}
-                      {t(`savedAgo.${saved.unit}`, { n: saved.n })}
-                    </p>
                   </div>
-                </div>
-                {actions}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+                  {actions}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+        {variant === 'builder' && <MoreHint show={more} />}
+      </div>
 
       <PresetNameModal
         open={renaming !== null}
