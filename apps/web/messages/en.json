@@ -35,7 +35,8 @@
     "logout": "Sign out",
     "myOrders": "My orders",
     "myPresets": "My presets",
-    "admin": "Back office"
+    "admin": "Back office",
+    "back": "Back"
   },
   "Language": {
     "label": "Language",

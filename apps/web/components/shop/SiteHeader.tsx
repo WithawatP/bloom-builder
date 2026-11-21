@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Link, usePathname } from '@/i18n/navigation';
 import { isActivePath, routes } from '@/lib/routes';
 import { AccountControls } from './AccountControls';
+import { BackButton } from './BackButton';
 import { BrandMark } from './BrandMark';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { MobileNav } from './MobileNav';
@@ -31,6 +32,8 @@ export function SiteHeader() {
         {t('skipToContent')}
       </a>
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 md:h-[72px] md:px-6 lg:px-11">
+        {/* Phones: ← on every page but the home page. */}
+        {pathname !== routes.home && <BackButton className="md:hidden" />}
         <Link
           href={routes.home}
           className="flex min-h-11 items-center gap-3 rounded-full pr-2 text-lg font-medium text-ink md:text-xl"
