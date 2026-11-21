@@ -101,6 +101,17 @@ export function CheckoutView() {
   return <CheckoutForm catalog={catalog.data} draft={draft} />;
 }
 
+const PAGE_PROBLEMS_ID = 'checkout-problems';
+
+/** Phones: scrolls to the stock / server error shown in full above the bouquet. */
+function showPageProblems() {
+  const target = document.getElementById(PAGE_PROBLEMS_ID);
+  if (!target) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  target.focus({ preventScroll: true });
+}
+
 /** Scrolls to and focuses the visible control of a field (desktop and phone render different ones). */
 function focusField(field: FieldName) {
   const target = [...document.querySelectorAll<HTMLElement>(`[data-field="${field}"]`)].find(
@@ -209,7 +220,7 @@ function CheckoutForm({
   })();
 
   // What still has to be filled in, in page order (shown once Pay has been pressed).
-  const missing: { field: FieldName; text: string }[] = attempted
+  const missing: { field: 'addressId' | 'deliverySlot'; text: string }[] = attempted
     ? [
         ...(!selected ? [{ field: 'addressId' as const, text: t('missing.address') }] : []),
         ...(!slot ? [{ field: 'deliverySlot' as const, text: t('missing.slot') }] : []),
@@ -278,7 +289,7 @@ function CheckoutForm({
   const reserveNote = (
     <p className="text-xs text-muted">{t('reserveNote', { minutes: RESERVATION_TTL_MINUTES })}</p>
   );
-  // Under the pay button on desktop, above it in the phone bar.
+  // Under the pay button on desktop (the phone bar has its own one-line summary).
   const problems = (
     <>
       <MissingList items={missing} />
@@ -286,7 +297,21 @@ function CheckoutForm({
       {formError && <ErrorLine message={formError} />}
     </>
   );
-  const hasProblems = missing.length > 0 || shortage !== null || formError !== null;
+  // Phone bar: one line that never scrolls (M4.2) — "Missing: delivery time", "2 things missing",
+  // or the first line of a stock / server error. Tapping it goes to the first field (or the full
+  // message in the page).
+  const barLine: { text: string; go: () => void } | null =
+    missing.length > 0
+      ? {
+          text:
+            missing.length === 1
+              ? t('missing.one', { item: t(`missing.short.${missing[0]!.field}`) })
+              : t('missing.many', { count: missing.length }),
+          go: () => focusField(missing[0]!.field),
+        }
+      : shortage || formError
+        ? { text: shortage ? t('shortage.title') : formError!, go: showPageProblems }
+        : null;
   const slotError = fieldError('deliverySlot');
   const dateError = fieldError('deliveryDate');
   const addressError = fieldError('addressId');
@@ -295,6 +320,13 @@ function CheckoutForm({
     <>
       <div className="grid gap-4 pb-32 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 lg:pb-0">
         <div className="flex min-w-0 flex-col gap-4">
+          {/* Phones: a stock or server error in full (the bar only has room for one line). */}
+          {(shortage || formError) && (
+            <div id={PAGE_PROBLEMS_ID} tabIndex={-1} className="flex flex-col gap-3 lg:hidden">
+              {shortage && <ShortageAlert shortage={shortage} />}
+              {formError && <FormAlert message={formError} />}
+            </div>
+          )}
           {/* ---- The bouquet ---- */}
           <Section
             title={t('bouquet.title')}
@@ -535,8 +567,18 @@ function CheckoutForm({
       {/* Phones/tablets: problems, total + pay, note — in a bar at the bottom. */}
       <div className="fixed inset-x-0 bottom-0 z-20 bg-cloud-2 px-4 pt-3 pb-[max(10px,env(safe-area-inset-bottom))] shadow-sheet lg:hidden">
         <div className="mx-auto flex max-w-[720px] flex-col gap-2">
-          {hasProblems && (
-            <div className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto">{problems}</div>
+          {barLine && (
+            <p role="alert" className="flex">
+              <button
+                type="button"
+                onClick={barLine.go}
+                className="-mx-2 flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-field px-2 text-left text-sm font-medium text-danger"
+              >
+                <CircleAlert aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{barLine.text}</span>
+                <ChevronRight aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+              </button>
+            </p>
           )}
           <div className="flex items-center gap-3">
             <div className="flex shrink-0 flex-col">
