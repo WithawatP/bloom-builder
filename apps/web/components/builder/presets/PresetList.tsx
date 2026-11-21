@@ -233,8 +233,9 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
                 {openLabel}
               </Button>
               {onOrder && (
+                // The card's main action (M4.2): ink fill; "open" stays secondary.
                 <Button
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
                   className="flex-1"
                   icon={<CartIcon className="size-4" />}
