@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { previewPrice } from '@/lib/builder/price';
+import { heroBouquet, heroToPreset, isHeroKey } from '@/lib/hero/bouquets';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
@@ -116,13 +117,26 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
 
   // /builder?preset=:id (from /account/presets): load it once the presets are here, then drop
   // the parameter so a reload does not load it again. `&order=1` ("order this bouquet") then goes
-  // on to checkout.
+  // on to checkout. /builder?hero=<key> (home page, "continue from this bouquet") loads that hero
+  // bouquet the same way.
   const presets = usePresets();
   const router = useRouter();
   const pathname = usePathname();
   const handledParam = useRef<string | null>(null);
+  const tHome = useTranslations('Home');
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const heroParam = params.get('hero');
+    if (heroParam && handledParam.current !== `hero:${heroParam}`) {
+      handledParam.current = `hero:${heroParam}`;
+      router.replace(pathname);
+      if (isHeroKey(heroParam)) {
+        requestPreset(
+          heroToPreset(heroBouquet(heroParam), catalog, tHome(`bouquets.${heroParam}`)),
+        );
+      }
+      return;
+    }
     const presetParam = params.get('preset');
     if (!presetParam || handledParam.current === presetParam || !presets.data) return;
     handledParam.current = presetParam;
@@ -131,7 +145,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
     if (!preset) toast(tPresets('notFound'), { tone: 'error' });
     else if (params.get('order') === '1') orderPreset(preset);
     else requestPreset(preset);
-  }, [presets.data, requestPreset, orderPreset, toast, router, pathname, tPresets]);
+  }, [presets.data, requestPreset, orderPreset, toast, router, pathname, tPresets, catalog, tHome]);
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),

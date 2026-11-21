@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'md' | 'sm';
+export type ButtonSize = 'lg' | 'md' | 'sm';
 
 // DESIGN.md §6. Hover lifts 1px and raises the shadow one level; press sinks 1px and lowers it.
 // `not-disabled:` keeps a disabled control still; it also works on <a> styled as a button.
@@ -29,6 +29,8 @@ const variants: Record<ButtonVariant, string> = {
 
 const sizes: Record<ButtonSize, string> = {
   // 48px tall (DESIGN.md §6); both sizes keep the 44px minimum tap target.
+  // The home page's start button (56px).
+  lg: 'min-h-14 px-10 text-lg',
   md: 'min-h-12 px-6 text-base',
   sm: 'min-h-11 px-4 text-sm',
 };

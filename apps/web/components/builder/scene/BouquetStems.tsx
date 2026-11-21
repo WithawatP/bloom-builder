@@ -15,15 +15,16 @@ import { type ThreeEvent, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { HEAD_RADIUS, headCentre, stemPose } from '@/lib/builder/bouquet-layout';
+import { HEAD_RADIUS, headCentre } from '@/lib/builder/bouquet-layout';
 import { fillerPlacements } from '@/lib/builder/fillers';
-import { arrangeBouquet, type SlotIndex, type Spot, spotKey } from '@/lib/builder/slots';
+import { arrangeBouquet, type SlotIndex } from '@/lib/builder/slots';
 import { builderActions, type DropTarget } from '@/stores/builder-actions';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { TARGET as CAMERA_TARGET } from './CameraRig';
 import { Fillers } from './Fillers';
 import { FlowerModel } from './models/FlowerModel';
+import { type Pose, poseFor } from './poses';
 
 const DRAG_THRESHOLD_PX = 4;
 /** A drop counts on a target whose head is this close on screen (at least). */
@@ -34,29 +35,6 @@ const HOVER_SCALE = 1.08;
 const UP = new THREE.Vector3(0, 1, 0);
 const highlight = new THREE.Color(themeColors.olive);
 const black = new THREE.Color(0x000000);
-
-interface Pose {
-  position: THREE.Vector3;
-  quaternion: THREE.Quaternion;
-}
-
-const poseCache = new Map<string, Pose>();
-/** three.js transform of a flower standing in `spot` (cached: poses never change). */
-function poseFor(spot: Spot): Pose {
-  const key = spotKey(spot);
-  let pose = poseCache.get(key);
-  if (!pose) {
-    const { bottom, direction, spin } = stemPose(spot);
-    pose = {
-      position: new THREE.Vector3(bottom.x, bottom.y, bottom.z),
-      quaternion: new THREE.Quaternion()
-        .setFromUnitVectors(UP, new THREE.Vector3(direction.x, direction.y, direction.z))
-        .multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin)),
-    };
-    poseCache.set(key, pose);
-  }
-  return pose;
-}
 
 /** Turn the orbit controls off while a stem is dragged (they share the canvas pointer events). */
 function setOrbitEnabled(controls: unknown, enabled: boolean) {

@@ -63,11 +63,27 @@
     "order": "Order"
   },
   "Home": {
-    "title": "Arrange your bouquet, one stem at a time",
+    "title": "Arrange your bouquet, <nb>one stem at a time</nb>",
     "lead": "Pick each flower, watch it float into the bouquet in 3D, then choose a wrapping paper and ribbon to match.",
     "cta": "Start arranging",
-    "note": "Delivery in {provinces} · Up to {max} stems per bouquet",
-    "and": " and "
+    "continue": "Continue from this bouquet",
+    "shuffle": "Shuffle",
+    "shuffled": "Now showing {name}",
+    "sample": "Sample bouquet · {name}",
+    "sceneLabel": "{name} on a cloud — drag to turn it",
+    "rulesLabel": "Rules",
+    "rules": {
+      "stems": "Up to {max} stems",
+      "wrap": "Pick paper and ribbon",
+      "delivery": "Delivery: {provinces}"
+    },
+    "bouquets": {
+      "peach-tulips": "Peach tulips",
+      "tulips-and-roses": "Tulips and pink roses",
+      "white-garden": "White garden",
+      "sky-blue": "Clear sky",
+      "red-tulips": "Tulips and red roses"
+    }
   },
   "Builder": {
     "title": "Bouquet Room",

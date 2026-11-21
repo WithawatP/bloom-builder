@@ -11,7 +11,7 @@ import {
 } from '@bloom-builder/shared';
 import { Canvas, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { bouquetSize } from '@/lib/builder/slots';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
@@ -21,7 +21,7 @@ import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BouquetStems } from './BouquetStems';
 import { CAMERA_FOV, type CameraMode, cameraModeFor } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
-import { Cloud, CLOUD_TOP_Y, FootShadow, GroundShadow } from './CloudModel';
+import { Cloud, FootShadow, GroundShadow } from './CloudModel';
 import {
   DEBUG_ENABLED,
   debugToneMapping,
@@ -31,17 +31,10 @@ import {
   type ToneMappingName,
   toneMappingOf,
 } from './SceneDebug';
+import { BOUQUET_Y, SceneLights } from './SceneLights';
 import { SnapshotCapture } from './SnapshotCapture';
 import { useBob } from './use-bob';
 import { BouquetWrap } from './wrap/BouquetWrap';
-
-/**
- * DESIGN.md §7 intensities were tuned in three's legacy light units; three.js uses physically
- * based units since r155 (≈ ×π darker). This restores the look, a little under π.
- */
-const LIGHT_UNIT_SCALE = 2.4;
-/** Height of the bottom of the bouquet: floating a little above the cloud. */
-const BOUQUET_Y = CLOUD_TOP_Y;
 
 function Bouquet({
   catalog,
@@ -140,58 +133,6 @@ function Bouquet({
   );
 }
 
-/** Where the key light aims and its shadow camera centres: the middle of the floating bouquet. */
-const SHADOW_CENTRE = new THREE.Vector3(0, BOUQUET_Y + 0.24, 0);
-/** How far up the key direction the light (and its shadow camera) sits from that centre. */
-const KEY_DISTANCE = 1.2;
-
-/**
- * Key light (DESIGN.md §7) with the real-time shadow of the bouquet: an orthographic shadow camera
- * just big enough for the bouquet, so 1024² texels go a long way.
- */
-function KeyLight({ mode }: { mode: CameraMode }) {
-  const light = useRef<THREE.DirectionalLight>(null);
-  const invalidate = useThree((s) => s.invalidate);
-  const { shadow } = sceneLighting;
-  const mapSize = mode === 'desktop' ? shadow.mapSize : shadow.mapSizeMobile;
-  const position = useMemo(() => {
-    const dir = new THREE.Vector3(...sceneLighting.keyPosition).normalize();
-    return SHADOW_CENTRE.clone().addScaledVector(dir, KEY_DISTANCE);
-  }, []);
-
-  useLayoutEffect(() => {
-    const l = light.current;
-    if (!l) return;
-    l.target.position.copy(SHADOW_CENTRE);
-    l.target.updateMatrixWorld();
-    const cam = l.shadow.camera;
-    cam.left = cam.bottom = -shadow.extent;
-    cam.right = cam.top = shadow.extent;
-    cam.near = KEY_DISTANCE - 0.5;
-    cam.far = KEY_DISTANCE + 0.5;
-    cam.updateProjectionMatrix();
-    l.shadow.mapSize.set(mapSize, mapSize);
-    l.shadow.map?.dispose();
-    l.shadow.map = null;
-    l.shadow.radius = shadow.radius;
-    l.shadow.intensity = shadow.intensity;
-    l.shadow.bias = shadow.bias;
-    l.shadow.normalBias = shadow.normalBias;
-    l.shadow.needsUpdate = true;
-    invalidate();
-  }, [mapSize, shadow, invalidate]);
-
-  return (
-    <directionalLight
-      ref={light}
-      position={position}
-      color={sceneColors.directional}
-      intensity={sceneLighting.keyIntensity * LIGHT_UNIT_SCALE}
-      castShadow
-    />
-  );
-}
-
 export default function BuilderScene({
   catalog,
   label,
@@ -225,19 +166,7 @@ export default function BuilderScene({
       onPointerMissed={() => selectStem(null)}
       style={{ touchAction: 'none' }}
     >
-      <hemisphereLight
-        args={[
-          sceneColors.hemisphereSky,
-          sceneColors.hemisphereGround,
-          sceneLighting.hemisphereIntensity * LIGHT_UNIT_SCALE,
-        ]}
-      />
-      <KeyLight mode={mode} />
-      <directionalLight
-        position={[...sceneLighting.fillPosition]}
-        color={sceneColors.fill}
-        intensity={sceneLighting.fillIntensity * LIGHT_UNIT_SCALE}
-      />
+      <SceneLights mode={mode} />
       <CameraRig mode={mode} reducedMotion={reducedMotion} />
       <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} hidden={lightTest} />
       <SnapshotCapture />
