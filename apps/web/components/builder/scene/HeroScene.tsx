@@ -39,6 +39,8 @@ const SWAY_SECONDS = 14;
 const TURN_FPS = 30;
 /** After a drag, the slow turn comes back after this long. */
 const RESUME_AFTER_MS = 1500;
+/** The first sway grows from nothing over this long, so the scene leaves the still's view softly. */
+const SWAY_EASE_IN_SECONDS = 2.5;
 
 function stemsOf(key: HeroKey): BouquetStem[] {
   return heroBouquet(key).stems.map((s, i) => ({
@@ -137,6 +139,8 @@ function HeroBouquet({
 function SlowTurn({ on, target }: { on: boolean; target: RefObject<THREE.Object3D | null> }) {
   const invalidate = useThree((s) => s.invalidate);
   const phase = useRef(0);
+  /** Seconds turned so far (for the ease-in of the very first sway). */
+  const elapsed = useRef(0);
   useEffect(() => {
     const node = target.current;
     if (!on || !node) return;
@@ -144,9 +148,12 @@ function SlowTurn({ on, target }: { on: boolean; target: RefObject<THREE.Object3
     const id = setInterval(() => {
       const now = performance.now();
       // A long gap (a busy or throttled tab) must not jump.
-      phase.current += Math.min((now - last) / 1000, 0.1) / SWAY_SECONDS;
+      const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      node.rotation.y = SWAY_RADIANS * Math.sin(phase.current * 2 * Math.PI);
+      phase.current += dt / SWAY_SECONDS;
+      elapsed.current += dt;
+      const ease = THREE.MathUtils.smoothstep(elapsed.current, 0, SWAY_EASE_IN_SECONDS);
+      node.rotation.y = ease * SWAY_RADIANS * Math.sin(phase.current * 2 * Math.PI);
       invalidate();
     }, 1000 / TURN_FPS);
     return () => clearInterval(id);

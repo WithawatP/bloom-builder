@@ -15,53 +15,60 @@ import { routes } from '@/lib/routes';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 
-// three.js is heavy: its own chunk, fetched only once the page is idle (below).
+// three.js is heavy: its own chunk, fetched only after the visitor's first interaction (below).
 const HeroScene = dynamic(() => import('@/components/builder/scene/HeroScene'), {
   ssr: false,
   loading: () => null,
 });
 
 const STILL_ID = 'hero-still';
-/**
- * How long the page stays idle after loading before the scene is fetched. three.js is a long
- * parse on a phone (over a second on a mid-range one): it must land well after start-up, when
- * nobody is waiting on the page — the still (the same picture) covers the wait.
- */
-const QUIET_MS = 4000;
 const subscribeNever = () => () => {};
+/** The first interaction that wakes the scene (M4.3); a press on the bouquet loads it at once. */
+const WAKE_EVENTS = ['pointermove', 'scroll', 'touchstart', 'keydown', 'wheel'] as const;
+/** After a wake-up event, wait for a quiet moment (at most this long) before the heavy parse. */
+const WAKE_IDLE_TIMEOUT_MS = 1200;
 
 /**
- * Loads the 3D scene once the page has loaded and stayed idle for QUIET_MS, or straight away when
- * the visitor presses on the bouquet (to turn it). Never when the browser cannot draw it (no
- * WebGL) or asked to save data: the still stays then.
+ * Loads the 3D scene after the visitor's first interaction (M4.3): a pointer move, a scroll, a
+ * touch, a key, or a press on the bouquet (that one loads it straight away). Until then the page
+ * is the still picture only, so nothing heavy runs while it loads. A wake-up from moving or
+ * scrolling waits for an idle moment, so the parse does not land in the middle of the gesture.
+ * Never when the browser cannot draw it (no WebGL) or asked to save data: the still stays then.
  */
-function useLoadSceneWhenIdle(stage: HTMLElement | null): boolean {
+function useLoadSceneOnInteraction(stage: HTMLElement | null): boolean {
   const [load, setLoad] = useState(false);
   useEffect(() => {
     if (!stage) return;
     const connection = (navigator as { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData) return;
+    const options = { capture: true, passive: true } as const;
     let idle = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let done = false;
+    const stop = () => {
+      for (const type of WAKE_EVENTS) window.removeEventListener(type, wake, options);
+      stage.removeEventListener('pointerdown', go, options);
+    };
     // The WebGL probe creates a context (slow on some phones): only when it is time to load.
-    const go = () => {
+    function go() {
+      if (done) return;
+      done = true;
+      stop();
       if (isWebGLAvailable()) setLoad(true);
-    };
-    const schedule = () => {
-      const quiet = () => {
-        timer = setTimeout(go, QUIET_MS);
-      };
-      if ('requestIdleCallback' in window) idle = requestIdleCallback(quiet, { timeout: 5000 });
-      else timer = setTimeout(quiet, 1500);
-    };
-    stage.addEventListener('pointerdown', go, { once: true, passive: true });
-    if (document.readyState === 'complete') schedule();
-    else window.addEventListener('load', schedule, { once: true });
+    }
+    function wake() {
+      if (done || idle) return;
+      for (const type of WAKE_EVENTS) window.removeEventListener(type, wake, options);
+      if ('requestIdleCallback' in window) {
+        idle = requestIdleCallback(go, { timeout: WAKE_IDLE_TIMEOUT_MS });
+      } else {
+        go();
+      }
+    }
+    for (const type of WAKE_EVENTS) window.addEventListener(type, wake, options);
+    stage.addEventListener('pointerdown', go, options);
     return () => {
-      stage.removeEventListener('pointerdown', go);
-      window.removeEventListener('load', schedule);
+      stop();
       if (idle) cancelIdleCallback(idle);
-      if (timer) clearTimeout(timer);
     };
   }, [stage]);
   return load;
@@ -89,7 +96,8 @@ function useActive(el: HTMLElement | null): boolean {
 
 /**
  * Home hero as a game's start screen (M4.2): a curated bouquet on the cloud in the middle — a
- * still first, the live 3D scene once the page is idle — the title, a big "start arranging"
+ * still first, the live 3D scene after the first interaction (M4.3), cross-faded in over it — the
+ * title, a big "start arranging"
  * button, "continue from this bouquet" (opens it in the builder), shuffle, and the rules as chips.
  */
 export function Hero({ initial }: { initial: HeroKey }) {
@@ -99,7 +107,7 @@ export function Hero({ initial }: { initial: HeroKey }) {
   const reducedMotion = useReducedMotion();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const load = useLoadSceneWhenIdle(stage);
+  const load = useLoadSceneOnInteraction(stage);
   const [ready, setReady] = useState(false);
   const active = useActive(stage);
   // The inline script only matters in the server-rendered page; after hydration (and on client
@@ -150,10 +158,9 @@ export function Hero({ initial }: { initial: HeroKey }) {
           height={720}
           fetchPriority="high"
           suppressHydrationWarning
-          className={cn(
-            'absolute inset-0 size-full select-none transition-opacity duration-300 motion-reduce:transition-none',
-            ready && 'opacity-0',
-          )}
+          // Stays under the scene: the canvas is opaque (the page colour), so the cross-fade only
+          // fades the scene in over the same picture and the page never shows through.
+          className="absolute inset-0 size-full select-none"
         />
         {!hydrated && (
           <script
@@ -164,15 +171,17 @@ export function Hero({ initial }: { initial: HeroKey }) {
         {load && (
           <div
             aria-hidden
+            // The scene opens on the still's view (same camera, front, not turning yet), so the
+            // fade has nothing to jump; it starts turning once it is up.
             className={cn(
-              'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
+              'absolute inset-0 transition-opacity duration-500 ease-out will-change-[opacity] motion-reduce:transition-none',
               ready ? 'opacity-100' : 'opacity-0',
             )}
           >
             <HeroScene
               bouquetKey={key}
               label={t('sceneLabel', { name })}
-              active={active}
+              active={active && ready}
               reducedMotion={reducedMotion}
               mode={phone ? 'compact' : 'desktop'}
               onReady={() => setReady(true)}

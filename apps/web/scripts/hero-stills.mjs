@@ -3,7 +3,8 @@
 // must be redrawn whenever the scene or a hero bouquet changes (lib/hero/bouquets.ts).
 //
 // Uses the running web dev server (HERO_URL, default http://localhost:3000); the api is not needed.
-// For each bouquet it opens the home page with that bouquet chosen, waits for the scene and reads
+// For each bouquet it opens the home page with that bouquet chosen, moves the mouse (the scene
+// loads after the first interaction), waits for the scene and reads
 // the front view (the one the scene opens with) through the development-only
 // window.__bbHeroCapture hook (components/builder/scene/HeroScene.tsx). Reduced motion is on, so
 // nothing turns while it waits.
@@ -29,6 +30,9 @@ try {
     await context.addInitScript((k) => sessionStorage.setItem('bb_hero_bouquet', k), key);
     const page = await context.newPage();
     await page.goto(`${url}/th`);
+    // The scene loads after the first interaction (M4.3).
+    await page.mouse.move(10, 10);
+    await page.mouse.move(20, 20);
     await page.locator('[data-hero-scene="ready"]').waitFor({ timeout: 60_000 });
     await page.waitForTimeout(500);
     const dataUrl = await page.evaluate((px) => window.__bbHeroCapture(px), SIZE);
