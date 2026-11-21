@@ -2,7 +2,14 @@
 
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type MouseEvent, type ReactNode, useEffect, useId, useRef } from 'react';
+import {
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import { cn } from '@/lib/cn';
 import { IconButton } from './IconButton';
 
@@ -16,13 +23,18 @@ export interface ModalProps {
   footer?: ReactNode;
   /** Max width on tablet/desktop. On phones the modal is always a full-width bottom sheet. */
   size?: 'sm' | 'md';
-  /** Keep open on backdrop click / Esc, e.g. while a request is running. */
+  /**
+   * Keep open on backdrop click / Esc, e.g. while a request is running. A backdrop click counts only
+   * when the press and the release both happen on the backdrop: selecting text inside and letting go
+   * outside does not close it.
+   */
   dismissible?: boolean;
 }
 
 /**
  * Native <dialog> (focus trap, Esc, top layer for free). Phones (<768px): bottom sheet with
  * 32px top corners sliding up 280ms. Tablet/desktop: centred card. DESIGN.md §6 / §8.
+ * Every modal and bottom sheet of the app is this component.
  */
 export function Modal({
   open,
@@ -46,9 +58,27 @@ export function Modal({
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  // Presses and releases on the ::backdrop target the dialog element itself (the panel fills the
+  // dialog box). A click whose press began inside (a text selection dragged out) or that was
+  // released inside is not a backdrop click, even though the browser sends it to the dialog.
+  const pressedOnBackdrop = useRef(false);
+  const releasedOnBackdrop = useRef(false);
+
+  function onBackdropPointer(event: PointerEvent<HTMLDialogElement>) {
+    const onBackdrop = event.target === event.currentTarget;
+    if (event.type === 'pointerdown') {
+      pressedOnBackdrop.current = onBackdrop;
+      releasedOnBackdrop.current = false;
+    } else {
+      releasedOnBackdrop.current = onBackdrop;
+    }
+  }
+
   function onBackdropClick(event: MouseEvent<HTMLDialogElement>) {
-    // Clicks on the ::backdrop target the dialog element itself.
-    if (dismissible && event.target === event.currentTarget) onClose();
+    const fromBackdrop = pressedOnBackdrop.current && releasedOnBackdrop.current;
+    pressedOnBackdrop.current = false;
+    releasedOnBackdrop.current = false;
+    if (dismissible && fromBackdrop && event.target === event.currentTarget) onClose();
   }
 
   return (
@@ -60,6 +90,8 @@ export function Modal({
         event.preventDefault();
         if (dismissible) onClose();
       }}
+      onPointerDown={onBackdropPointer}
+      onPointerUp={onBackdropPointer}
       onClick={onBackdropClick}
       className={cn(
         'bg-cloud p-0 text-ink shadow-lg backdrop:bg-scrim open:flex',
