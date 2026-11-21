@@ -12,7 +12,8 @@ export function generateMetadata({ params }: PageProps<'/[locale]/account/profil
 export default function ProfilePage({ params }: PageProps<'/[locale]/account/profile'>) {
   setRequestLocale(use(params).locale as Locale);
   return (
-    <div className="flex flex-col gap-5">
+    // Desktop: personal details left, password right (equal columns); stacked on phones.
+    <div className="grid gap-5 lg:grid-cols-2 lg:items-start lg:gap-6">
       <ProfileSection />
       <ChangePasswordForm />
     </div>
