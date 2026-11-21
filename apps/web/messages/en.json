@@ -158,7 +158,6 @@
     "empty": "No presets yet. Arrange a bouquet and save up to {max} designs.",
     "startArranging": "Start arranging",
     "count": "{count} of {max} saved",
-    "chip": "Preset {count}/{max}",
     "chipLabel": "{count} of {max} bouquets saved",
     "save": "Save",
     "saveLabel": "Save this bouquet as a preset",

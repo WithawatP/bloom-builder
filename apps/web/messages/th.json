@@ -158,7 +158,6 @@
     "empty": "ยังไม่มี Preset จัดช่อแล้วกดเซฟเก็บไว้ได้สูงสุด {max} แบบ",
     "startArranging": "เริ่มจัดช่อ",
     "count": "บันทึกแล้ว {count} จาก {max} ช่อ",
-    "chip": "Preset {count}/{max}",
     "chipLabel": "บันทึกแล้ว {count} จาก {max} ช่อ",
     "save": "บันทึก",
     "saveLabel": "บันทึกช่อนี้เป็น Preset",
