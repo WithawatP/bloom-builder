@@ -36,7 +36,7 @@
 - **A5** ~~ตำแหน่งสุ่มในโซนช่อ~~ → **ช่องวางตายตัว 6 ช่อง** (M3.1): ดอกลงช่องว่างตามลำดับเติม จัดใหม่ด้วยการสลับช่อง — รายละเอียดใน §6
 - **A6** เริ่ม MVP ด้วยดอกไม้ **6–8 ชนิด** (จำนวนจริงไม่กระทบ schema)
 - **A7** ค่าส่งตั้งรายจังหวัด admin แก้ได้ (ค่าเริ่มต้น placeholder)
-- **A8** (M4, ล็อกแล้ว — ค่าอยู่ใน `packages/shared/src/constants.ts`) ช่วงเวลาส่ง `DELIVERY_SLOTS` = 09-12 · 12-15 · 15-18 · ส่งได้ตั้งแต่ **พรุ่งนี้** (เวลา Asia/Bangkok) ถึงล่วงหน้าไม่เกิน **14 วัน** (`DELIVERY_MIN/MAX_DAYS_AHEAD`) · จองดอก `RESERVATION_TTL_MINUTES` = **15 นาที** · ข้อความการ์ด `CARD_MESSAGE_MAX` = **150 ตัวอักษร** (นับแบบ `.length`) · เลข order `BB-YYYYMMDD-nnnn` (วันที่สร้างตามเวลาไทย, counter รายวันแบบ atomic ใน collection `counters`) · snapshot PNG ≤ 800×800 และ ≤ 1.5 MB
+- **A8** (M4, ล็อกแล้ว — ค่าอยู่ใน `packages/shared/src/constants.ts`) ช่วงเวลาส่ง `DELIVERY_SLOTS` = 09-12 · 12-15 · 15-18 · ส่งได้ตั้งแต่ **พรุ่งนี้** (เวลา Asia/Bangkok) ถึงล่วงหน้าไม่เกิน **14 วัน** (`DELIVERY_MIN/MAX_DAYS_AHEAD`) · จองดอก `RESERVATION_TTL_MINUTES` = **15 นาที** · ข้อความการ์ด `CARD_MESSAGE_MAX` = **150 ตัวอักษร** (นับแบบ `.length`) · เลข order `BB-YYYYMMDD-nnnn` (วันที่สร้างตามเวลาไทย, counter รายวันแบบ atomic ใน collection `counters`) · snapshot WebP (quality 0.85 ลดลงจนไฟล์ ≤ 300 KB; เบราว์เซอร์ที่ไม่รองรับใช้ PNG) ≤ 800×800 และ ≤ 1.5 MB (`SNAPSHOT_*` ใน constants)
 
 ### ยังเปิดอยู่
 - [ ] รายชื่อดอกไม้ชนิดแรก + สีหลักของแต่ละดอก
@@ -68,7 +68,7 @@ bloom-builder/
 | 3D | three.js, @react-three/fiber, @react-three/drei, GSAP (animation เด้ง) |
 | API | NestJS, Mongoose, Passport-JWT, class-validator, @nestjs/schedule (cron), Stripe Node SDK |
 | DB | MongoDB Atlas ทั้ง dev และ production (cluster เดียว แยก database: `bloom-builder-dev` / `bloom-builder-test` / `bloom-builder-prod`) — ไม่ใช้ Docker |
-| รูป snapshot | Cloudinary (free tier) — สำรอง: MongoDB GridFS |
+| รูป snapshot | Vercel Blob (Hobby) · dev ไม่มี token = ดิสก์ local |
 | Test | Jest (api), Playwright (e2e flow สั่งซื้อ) |
 
 **`packages/shared/constants.ts`**
@@ -211,7 +211,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 ```
 [web] กด "ชำระเงิน"
   → POST /checkout { stems, paperId, ribbonId, addressId, deliveryDate, deliverySlot, cardMessage?, snapshotImage, sourcePresetId? }
-[api] validate (ที่อยู่ของตัวเอง + เขตส่งเปิดอยู่, วันส่ง, ดอก/กระดาษ/โบว์เปิดขาย, PNG) → คำนวณราคาใหม่ (shared)
+[api] validate (ที่อยู่ของตัวเอง + เขตส่งเปิดอยู่, วันส่ง, ดอก/กระดาษ/โบว์เปิดขาย, รูป WebP/PNG) → คำนวณราคาใหม่ (shared)
       → transaction: ตัดสต็อก FIFO + สร้าง order(pending_payment) → บันทึก snapshot (pending)
       → stripe.paymentIntents.create({ amount, currency:'thb', allowed_payment_method_types:['promptpay'], metadata:{orderId, orderNo} })
       → ตอบ { orderId, orderNo, provider, clientSecret | mockPaymentId, totalSatang, reservationExpiresAt }
@@ -229,7 +229,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 - webhook ต้อง **idempotent** (เก็บ event id ที่ประมวลผลแล้ว)
 - dev: `stripe listen --forward-to localhost:4000/webhooks/stripe`
 - PromptPay ต้องใช้บัญชี Stripe ที่ประเทศไทย + สกุล THB → ถ้าสมัครไม่ได้ ใช้ `PAYMENT_PROVIDER=mock` (แสดง QR ปลอม + ปุ่ม "จำลองจ่ายสำเร็จ / ล้มเหลว" ที่เรียก `POST /payments/mock/:id/succeed|fail` → handler เดียวกับ webhook) · mock ใช้ได้เฉพาะ non-production (api ไม่ยอมบูตถ้า production + mock)
-- Snapshot storage: Cloudinary (REST, `CLOUDINARY_URL`) หรือดิสก์ local (`SNAPSHOT_DIR`, serve ที่ `/snapshots/...` เฉพาะ dev) · production ต้องมี `CLOUDINARY_URL`
+- Snapshot storage: Vercel Blob (`@vercel/blob`, `BLOB_READ_WRITE_TOKEN`, store แบบ public) หรือดิสก์ local (`SNAPSHOT_DIR`, serve ที่ `/snapshots/...` เฉพาะ dev) · production ต้องมี `BLOB_READ_WRITE_TOKEN`
 
 ---
 
@@ -261,7 +261,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 - กริดการ์ดทุก layout ใช้ความกว้างยืดหยุ่น (`minmax`) ไม่ใช้ความกว้างตายตัว การ์ดจึงไม่ซ้อนกัน
 - ตัวนับก้าน: เดสก์ท็อปเป็นจุด 6 จุด + "4 / 6 ก้าน" เหนือฉาก · layout มือถือเป็นแคปซูลแนวตั้งเล็ก (ไอคอนดอก + "4/6") อยู่ **overlay แถวเดียวกับปุ่มเครื่องมือ** (ตัวนับชิดซ้าย ปุ่มชิดขวา กึ่งกลางแนวตั้งร่วมกัน) ไม่บังช่อ · overlay รับ pointer เฉพาะปุ่ม พื้นที่ว่างยังลาก/หมุนฉากได้ · สั่นเมื่อเต็ม · `aria-label` "4 จาก 6 ก้าน"
-- แถบสรุป: ราคารวม · ปุ่ม สั่งซื้อ · **บันทึก Preset** อยู่ที่ header ของ builder (chip "Preset n/5" + ปุ่มบันทึก ตามกรอบ Figma; มือถือแสดง n/5 บนปุ่ม)
+- แถบสรุป: ราคารวม · ปุ่ม สั่งซื้อ · **บันทึก Preset** อยู่ที่ header ของ builder: ปุ่มเดียว (ไอคอน + "บันทึก" + n/5) ทุกขนาดจอ (M4.1 รวม chip "Preset n/5" เข้าไปในปุ่ม) · มือถือมีปุ่ม ← กลับหน้าแรกแทนโลโก้
 
 ### การเพิ่มดอก (หัวใจของความเป็นเกม)
 1. แตะการ์ดดอก (ทุกครั้งเพิ่มอีกหนึ่งก้าน, A1) → ดอก spawn ที่ตำแหน่งการ์ด (unproject จากจอ)
@@ -322,13 +322,13 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 ### Preset (M3.4)
 - **บันทึก**: ปุ่มบันทึกใน header → modal ตั้งชื่อ (ค่าเริ่มต้น "ช่อของฉัน n" เลขแรกที่ยังว่าง) · ช่อว่างบันทึกไม่ได้ · ครบ 5 → ปุ่มพาไปแท็บ Preset (A3) · session หมด → ไปหน้า login แล้วกลับมา ช่อเดิมยังอยู่ (ช่อที่จัดอยู่เก็บใน sessionStorage: stems/กระดาษ/โบว์ ไม่รวมประวัติ undo)
-- **แท็บ Preset ใน builder** และ **/account/presets**: การ์ดมีรูปย่อ 2-3-1 (สีดอก, ดอกที่หมดเป็นสีเทา) · ชื่อ · จำนวนก้าน · ราคาวันนี้ · สถานะ (พร้อมสั่ง / ดอกหมด: ชื่อ / เลิกขายแล้ว: ชื่อ) · ปุ่มเปิด · เมนู: เปลี่ยนชื่อ / บันทึกทับด้วยช่อปัจจุบัน / ลบ (ยืนยันก่อน)
+- **แท็บ Preset ใน builder** และ **/account/presets**: การ์ดมีรูปย่อ 2-3-1 (สีดอก, ดอกที่หมดเป็นสีเทา) สูงเท่าข้อความ 3 บรรทัด (M4.1): ชื่อ + เมนู ⋯ · ราคาวันนี้ (เด่น) + ป้ายสถานะ · "6 ก้าน · บันทึกเมื่อ 2 วันก่อน" (เวลา relative ตามวันปฏิทิน Asia/Bangkok) — ลำดับ ชื่อ > ราคา > สถานะ > จำนวนก้าน > เวลา · สถานะ: พร้อมสั่ง / ดอกหมด: ชื่อ / เลิกขายแล้ว: ชื่อ · ปุ่มเปิด / สั่งช่อนี้ · เมนู: เปลี่ยนชื่อ / บันทึกทับด้วยช่อปัจจุบัน / ลบ (ยืนยันก่อน)
 - **เปิด**: ช่อปัจจุบันไม่ว่าง → ยืนยันก่อน · โหลดเป็น undo 1 ขั้น · ก้านอยู่ slot เดิม · ดอกที่หมด/ไม่พอข้าม (เก็บก้านแรกตามเลข slot) แล้วแจ้งชื่อ · กระดาษ/โบว์ที่เลิกขายใช้อันแรกที่ขายอยู่ แล้วแจ้ง · จาก /account/presets ไป `/builder?preset=:id` แล้วโหลดที่นั่น
 
 ### Snapshot
-- ตอนกด checkout: ตั้งกล้องกลับมุมมาตรฐาน → render หนึ่งเฟรม → `canvas.toDataURL('image/png')` ขนาด 800×800 → แนบไปกับ checkout
+- ตอนกด checkout: ตั้งกล้องกลับมุมมาตรฐาน → render หนึ่งเฟรม 800×800 → `encodeSnapshot` (WebP quality 0.85 ลดลงจนไฟล์ ≤ `SNAPSHOT_TARGET_BYTES` 300 KB; ไม่รองรับ WebP → PNG) → แนบไปกับ checkout
 - (M4) ถ่ายจากกล้องมาตรฐานแยกต่างหาก (`SnapshotCapture`) จึงไม่ขยับมุมที่ลูกค้าหมุนไว้ · ไม่มี WebGL → ใช้ภาพ 2D แบนแทน (ครีม + กรวย + จุดสีตาม slot) · เก็บไว้ใน sessionStorage (`bb_checkout`) คู่กับช่อ (`bb_bouquet`)
-- api บันทึกแบบ pending (Cloudinary หรือดิสก์ local ตอน dev) → เมื่อ `paid` ย้ายเป็นถาวร / เมื่อ `expired` ลบทิ้ง
+- (M4.1) api `put` ขึ้น Vercel Blob **ครั้งเดียว** ที่ `snapshots/<orderId>-<สุ่ม 16 hex>.webp` · pending/ถาวร ดูจากสถานะ order ใน DB จึง **ไม่ย้ายไฟล์ตอน `paid`** (ย้าย = copy + del = advanced op เพิ่มทุก order; Hobby ได้ 2,000 ครั้ง/เดือน) · `expired` → `del` (ไม่นับโควตา) · dev ที่ไม่มี token ใช้ดิสก์ local (`pending/` → `orders/` เมื่อจ่าย)
 - เก็บ `slot` ของแต่ละก้านไว้ใน order ด้วย → admin กดดูแบบ 3D read-only ได้ภายหลัง (ตำแหน่งจริงคำนวณจาก `bouquet-layout.ts`)
 
 ### Performance
@@ -403,11 +403,13 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | `/` | Landing + ปุ่มเริ่มจัดช่อ |
 | `/login`, `/register` | |
 | `/builder` · `/builder?preset=:id` | ฉาก 3D |
-| `/checkout` | สรุปช่อ + รูป snapshot · เลือกที่อยู่ (ที่อยู่หลักเป็นค่าเริ่มต้น, เพิ่มที่อยู่ได้ในหน้า) · วัน (14 วัน) + ช่วงเวลา · ข้อความการ์ด (นับตัวอักษร) · รายละเอียดราคา → จ่ายเงิน · 409 แจ้งดอกที่ไม่พอ + ปุ่มกลับไปแก้ช่อ |
-| `/orders` · `/orders/:id` | ประวัติ (รูปย่อ เลข order วันส่ง สถานะ ยอด) + รายละเอียด (รูป snapshot, ดอก, ราคา, ที่อยู่, ข้อความการ์ด, timeline) · `/orders/:id` หลัง checkout = หน้าจ่ายเงิน (QR mock / Stripe + นับถอยหลัง) → สำเร็จ (ล้างช่อใน builder) / หมดเวลา (ลองใหม่ได้ ช่อเดิมยังอยู่) |
-| `/account/profile` | แก้ชื่อ เบอร์ ภาษา เปลี่ยนรหัสผ่าน |
+| `/checkout` | (M4.1) **เดสก์ท็อปเห็นครบไม่ต้องเลื่อน** (1440×900 และ 1280×800): ซ้าย = สรุปช่อ (รูป snapshot + รายการกระชับ) + การ์ด "ส่งถึง" (ที่อยู่ + ปุ่มเปลี่ยน/เพิ่ม · วันส่ง dropdown 14 วัน · ช่วงเวลา dropdown) · ขวา sticky = ข้อความการ์ด (นับตัวอักษร) → ราคา → ปุ่มชำระ → สิ่งที่ยังขาด/error (สี danger) → หมายเหตุ "เมื่อกดชำระเงิน เราจะจองดอกไว้ให้ 15 นาที" (สีจาง) · มือถือ: รายการดอก 2 แถว + "ดูทั้งหมด (n) ▾" · ปุ่ม "เลือกวันและเวลาจัดส่ง" เปิด bottom sheet (ชิปวัน 14 วัน + 3 ช่วงเวลา + ยืนยัน) · แถบชำระติดล่าง (สิ่งที่ขาดอยู่เหนือปุ่ม) · กดชำระตอนข้อมูลไม่ครบ → รายการสิ่งที่ขาด กดแล้วเลื่อน + focus + ไฮไลต์ช่องนั้น · 409 แจ้งดอกที่ไม่พอ + ปุ่มกลับไปแก้ช่อ |
+| `/orders` · `/orders/:id` | ประวัติ (รูปย่อ เลข order วันส่ง สถานะ ยอด) + รายละเอียด · (M4.1) หน้าจ่ายเงิน/สำเร็จ/หมดเวลา/รายละเอียดใช้ layout เดียวกัน: เดสก์ท็อป ซ้ายรูป snapshot ใหญ่ · ขวา สถานะ + เลข order → (QR + นับถอยหลัง / ข้อความสำเร็จ / หมดเวลา) → วันส่ง · ส่งถึง · (ข้อความการ์ด) · ยอดรวม (รายละเอียดราคาพับได้) → รายการดอกพับ (2 + ดูทั้งหมด) → stepper สถานะแนวนอน · มือถือ รูปขนาดกลางบนสุด แล้วเรียงตามนั้น stepper แนวตั้ง · `/orders/:id` หลัง checkout = หน้าจ่ายเงิน (QR mock / Stripe + นับถอยหลัง) → สำเร็จ (ล้างช่อใน builder) / หมดเวลา (ลองใหม่ได้ ช่อเดิมยังอยู่) |
+| `/account/profile` | แก้ชื่อ เบอร์ ภาษา เปลี่ยนรหัสผ่าน (เดสก์ท็อป 2 คอลัมน์เท่ากัน: ข้อมูลส่วนตัวซ้าย รหัสผ่านขวา) |
 | `/account/addresses` | CRUD ที่อยู่ + ตั้งที่อยู่หลัก |
 | `/account/presets` | รายการ Preset (รูปย่อ สถานะ ราคาวันนี้) → เปิดใน builder / **สั่งช่อนี้** (เปิดใน builder แล้วเข้า checkout ทันที, แจ้งดอกที่ข้าม, ส่ง `sourcePresetId`) / เปลี่ยนชื่อ / บันทึกทับ / ลบ |
+
+**ทุกหน้า (M4.1)**: ปุ่มบัญชีมุมขวาบน (รวม builder) → dropdown (มือถือเป็น bottom sheet): คำสั่งซื้อของฉัน / Preset ของฉัน / ที่อยู่จัดส่ง / โปรไฟล์ / ระบบหลังร้าน (admin) / ออกจากระบบ · มือถือมีปุ่ม ← ใน header ทุกหน้ายกเว้นหน้าแรก: มีประวัติในแอป → `router.back()` ไม่มี → หน้าแม่ (`/checkout` → `/builder`, `/orders/:id` → `/orders`, `/orders` และ `/account/*` → `/builder`) · builder: ← ไปหน้าแรกเสมอ
 
 **แอดมิน** (`/admin/*`, ต้องเป็น role admin)
 | Route | หน้าที่ |
@@ -435,7 +437,7 @@ GET/POST/PATCH/DELETE /me/presets[/:id]              # POST ตอบ 409 PRESET
 POST   /checkout                GET /me/orders       GET /me/orders/:id   # list = paid ขึ้นไป · :id = ของตัวเองทุกสถานะ
 POST   /webhooks/stripe         # raw body + signature, idempotent (processedEvents)
 POST   /payments/mock/:id/succeed | /fail               # PAYMENT_PROVIDER=mock + non-production เท่านั้น (เจ้าของ order)
-GET    /snapshots/:folder/:file # รูป snapshot บนดิสก์ local (dev, ไม่มี CLOUDINARY_URL)
+GET    /snapshots/:folder/:file # รูป snapshot บนดิสก์ local (dev, ไม่มี BLOB_READ_WRITE_TOKEN)
 # admin
 GET    /admin/dashboard
 CRUD   /admin/flowers           CRUD /admin/flowers/:id/lots
@@ -461,6 +463,7 @@ CRUD   /admin/delivery-zones
 | M3.3 | ตัวนับก้านแถวเดียวกับปุ่มเครื่องมือ, ตัด layout แท็บเล็ต (iPad แนวตั้งใช้ layout มือถือ), แสงหลัก + แสงรองให้เห็นมิติ | ทีม 3D | ✅ เสร็จ |
 | M3.4 | Presets: `/me/presets` (CRUD, ครบ 5 = 409, สถานะดอกหมด/เลิกขาย + ราคาวันนี้), บันทึก + chip ใน builder, แท็บ Preset, /account/presets, ช่อค้างใน sessionStorage, Playwright flow | API + Web | ✅ เสร็จ (merge แล้ว) |
 | M4 | Checkout + Stripe/mock + FIFO allocation + orders + snapshot + cron หมดเวลา + สั่งจาก Preset · `pnpm --filter api cleanup:e2e` | ทีม API + Web | ✅ เสร็จ (branch `feat/m4-checkout` รอรีวิว) |
+| M4.1 | UI polish หลังรีวิว M4: ปุ่มบันทึก Preset รวม n/5, การ์ด Preset 3 บรรทัด, checkout ไม่ต้องเลื่อนบนเดสก์ท็อป + bottom sheet วันเวลาบนมือถือ, หน้า order 2 ฝั่ง + stepper, เมนูบัญชี, ปุ่ม ←, โปรไฟล์ 2 คอลัมน์, snapshot WebP บน Vercel Blob | ทีม Web + API | 🟡 รอรีวิว (branch `feat/m4-checkout`) |
 | M5 | Admin ทั้งหมด + dashboard | ทีม Admin | ⬜ ยังไม่เริ่ม |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
@@ -477,7 +480,7 @@ CRUD   /admin/delivery-zones
 | web | Vercel | |
 | api | Railway หรือ Render | webhook ต้องมี URL สาธารณะ; Render แผนฟรีมี cold start (Stripe retry webhook ให้อยู่แล้ว) |
 | db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
-| รูป | Cloudinary | |
+| รูป | Vercel Blob | snapshot ช่อ (store แบบ public) · Hobby: advanced ops 2,000/เดือน → 1 ครั้งต่อ checkout |
 
 ```
 # api — Atlas, database ตาม environment (dev: bloom-builder-dev · prod: bloom-builder-prod)
@@ -485,7 +488,7 @@ MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/bloom-builder-
 JWT_ACCESS_SECRET=          JWT_REFRESH_SECRET=
 STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
-CLOUDINARY_URL=                  # บังคับใน production
+BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (ว่าง = ดิสก์ local ตอน dev)
 API_PUBLIC_URL=                  # ลิงก์รูป snapshot local (dev)
 WEB_ORIGIN=https://...
 # web
