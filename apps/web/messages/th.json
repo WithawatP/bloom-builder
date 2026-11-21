@@ -32,7 +32,10 @@
     "account": "บัญชี",
     "profile": "โปรไฟล์",
     "addresses": "ที่อยู่จัดส่ง",
-    "logout": "ออกจากระบบ"
+    "logout": "ออกจากระบบ",
+    "myOrders": "คำสั่งซื้อของฉัน",
+    "myPresets": "Preset ของฉัน",
+    "admin": "ระบบหลังร้าน"
   },
   "Language": {
     "label": "ภาษา",

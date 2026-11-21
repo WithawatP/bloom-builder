@@ -10,6 +10,8 @@ export const routes = {
   profile: '/account/profile',
   addresses: '/account/addresses',
   presets: '/account/presets',
+  /** Back office (M5). */
+  admin: '/admin',
 } as const;
 
 /** /orders/:id — order detail, and the payment / result screen right after checkout. */

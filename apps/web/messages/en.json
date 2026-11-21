@@ -32,7 +32,10 @@
     "account": "Account",
     "profile": "Profile",
     "addresses": "Addresses",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "myOrders": "My orders",
+    "myPresets": "My presets",
+    "admin": "Back office"
   },
   "Language": {
     "label": "Language",
