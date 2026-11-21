@@ -1,7 +1,7 @@
 'use client';
 
 import { type Locale, type Order, seedPalette } from '@bloom-builder/shared';
-import { ChevronDown, CircleCheck, Clock } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PageShell } from '@/components/shop/PageShell';
@@ -36,10 +36,12 @@ async function clearBuilder(): Promise<void> {
  * paid → "order placed", and the builder is emptied; expired → say so, with a way to try again
  * (the bouquet is still in the builder). Later visits show the order's details.
  *
- * Every state shares one layout (M4.1): desktop — the snapshot large on the left; on the right the
- * status and order number, the state (QR + countdown, success or expired), the key facts (when,
- * to whom, total), the folded flower list and a horizontal status stepper. Phones — a medium
- * picture on top, then the same in one column with a vertical stepper.
+ * Every state shares one layout (M4.1, M4.2): desktop — the snapshot large on the left; on the
+ * right the status stepper on top with "order no · placed at" under it (an expired or cancelled
+ * order gets a danger band with "try again" instead), then the state (QR + countdown or success),
+ * the key facts (when, to whom, total) and the folded flower list. Phones — a medium picture on
+ * top, then status chip and order number, the state, the facts, the flowers and a vertical
+ * stepper at the bottom.
  */
 export function OrderView({ id }: { id: string }) {
   const t = useTranslations('OrderPage');
@@ -108,7 +110,12 @@ export function OrderView({ id }: { id: string }) {
   if (o.status === 'expired') {
     const failed = o.payment.status === 'failed';
     return (
-      <OrderLayout order={o} title={failed ? t('failedTitle') : t('expiredTitle')} showOrderNo>
+      <OrderLayout
+        order={o}
+        title={failed ? t('failedTitle') : t('expiredTitle')}
+        showOrderNo
+        stateOnDesktop={false}
+      >
         <StateMessage
           icon={<Clock aria-hidden strokeWidth={1.8} className="size-6" />}
           tone="danger"
@@ -166,6 +173,7 @@ function OrderLayout({
   title,
   showOrderNo = false,
   showCard = false,
+  stateOnDesktop = true,
   children,
 }: {
   order: Order;
@@ -174,12 +182,16 @@ function OrderLayout({
   showOrderNo?: boolean;
   /** The card message among the key facts (the detail page). */
   showCard?: boolean;
+  /** false: `children` is for phones only (desktop says it in the band at the top). */
+  stateOnDesktop?: boolean;
   children?: ReactNode;
 }) {
   const t = useTranslations('OrderPage');
   const tProvince = useTranslations('Province');
   const locale = useLocale() as Locale;
   const a = order.delivery.address;
+  const stopped = order.status === 'expired' || order.status === 'cancelled';
+  const placedAt = t('placedAt', { at: formatDateTime(order.createdAt, locale) });
 
   const lines = useMemo<BouquetLine[]>(() => {
     const byFlower = new Map<string, { stem: Order['stems'][number]; count: number }>();
@@ -235,17 +247,23 @@ function OrderLayout({
         </div>
 
         <Panel as="div" className="flex min-w-0 flex-col gap-5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {/* Desktop: where the order is, first — the stepper, or a band when it stopped. */}
+          <div className="flex flex-col gap-3 max-lg:hidden">
+            {stopped ? <StoppedBand order={order} /> : <OrderTimeline order={order} hideHeading />}
+            <p className="text-xs text-muted">
+              <span className="tabular-nums">{order.orderNo}</span> · {placedAt}
+            </p>
+          </div>
+          {/* Phones: status chip and order number. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:hidden">
             <OrderStatusChip status={order.status} />
             {showOrderNo && (
               <span className="text-sm font-medium text-ink tabular-nums">{order.orderNo}</span>
             )}
-            <span className="text-xs text-muted">
-              {t('placedAt', { at: formatDateTime(order.createdAt, locale) })}
-            </span>
+            <span className="text-xs text-muted">{placedAt}</span>
           </div>
 
-          {children}
+          {children && (stateOnDesktop ? children : <div className="lg:hidden">{children}</div>)}
 
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 border-t border-line pt-4 text-sm">
             <dt className="text-muted">{t('when')}</dt>
@@ -286,10 +304,42 @@ function OrderLayout({
             <BouquetLines lines={lines} />
           </section>
 
-          <OrderTimeline order={order} className="border-t border-line pt-4" />
+          <OrderTimeline order={order} className="border-t border-line pt-4 lg:hidden" />
         </Panel>
       </div>
     </PageShell>
+  );
+}
+
+/**
+ * Desktop, expired or cancelled order: one soft danger band in place of the stepper ("payment time
+ * ran out · the flowers went back"), with "try again" when it stopped at payment.
+ */
+function StoppedBand({ order }: { order: Order }) {
+  const t = useTranslations('OrderPage');
+  const reason =
+    order.status === 'cancelled'
+      ? 'cancelled'
+      : order.payment.status === 'failed'
+        ? 'failed'
+        : 'expired';
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-field bg-danger/8 px-4 py-3">
+      <p className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-danger">
+        <CircleAlert aria-hidden strokeWidth={2} className="size-5 shrink-0" />
+        <span>{t(`stopped.${reason}`)}</span>
+      </p>
+      {reason !== 'cancelled' && (
+        <div className="flex gap-2">
+          <Link href={routes.builder} className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
+            {t('editBouquet')}
+          </Link>
+          <Link href={routes.checkout} className={buttonClasses({ size: 'sm' })}>
+            {t('tryAgain')}
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }
 

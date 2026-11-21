@@ -420,7 +420,13 @@
     "missing": {
       "title": "Still missing",
       "address": "No delivery address chosen yet",
-      "slot": "No delivery time chosen yet"
+      "slot": "No delivery time chosen yet",
+      "one": "Missing: {item}",
+      "many": "{count, plural, one {# thing} other {# things}} missing",
+      "short": {
+        "addressId": "delivery address",
+        "deliverySlot": "delivery time"
+      }
     }
   },
   "OrderStatus": {
@@ -480,7 +486,12 @@
     "deliverTo": "Deliver to",
     "total": "Total",
     "priceDetails": "Price details",
-    "items": "In this bouquet · {count, plural, one {# stem} other {# stems}}"
+    "items": "In this bouquet · {count, plural, one {# stem} other {# stems}}",
+    "stopped": {
+      "expired": "Payment time ran out · the flowers went back to the shop",
+      "failed": "Payment failed · the flowers went back to the shop",
+      "cancelled": "This order was cancelled"
+    }
   },
   "BouquetLines": {
     "showAll": "Show all ({count})",

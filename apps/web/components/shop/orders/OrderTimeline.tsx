@@ -3,6 +3,7 @@
 import type { Locale, Order, OrderStatus } from '@bloom-builder/shared';
 import { Check, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format-date';
 
@@ -47,16 +48,27 @@ export function timelineSteps(order: Pick<Order, 'status' | 'statusHistory'>): S
 
 /**
  * Order status as a stepper (M4.1): across the page from `lg`, a compact vertical list on phones.
+ * `hideHeading` keeps the "Status" heading for screen readers only (the desktop stepper at the top
+ * of the order card, M4.2).
  */
-export function OrderTimeline({ order, className }: { order: Order; className?: string }) {
+export function OrderTimeline({
+  order,
+  hideHeading = false,
+  className,
+}: {
+  order: Order;
+  hideHeading?: boolean;
+  className?: string;
+}) {
   const t = useTranslations('OrderPage');
   const tStatus = useTranslations('OrderStatus');
   const locale = useLocale() as Locale;
+  const headingId = useId();
   const steps = timelineSteps(order);
 
   return (
-    <section aria-labelledby="timeline-heading" className={cn('flex flex-col gap-3', className)}>
-      <h2 id="timeline-heading" className="text-sm font-medium text-muted">
+    <section aria-labelledby={headingId} className={cn('flex flex-col gap-3', className)}>
+      <h2 id={headingId} className={cn('text-sm font-medium text-muted', hideHeading && 'sr-only')}>
         {t('timeline')}
       </h2>
       <ol className="flex flex-col lg:flex-row">
