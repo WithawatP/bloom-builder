@@ -2,7 +2,7 @@
   "Metadata": {
     "title": "ห้องจัดช่อ",
     "titleTemplate": "{page} · ห้องจัดช่อ",
-    "description": "จัดช่อดอกไม้ของคุณเองทีละก้านในฉาก 3 มิติ แล้วสั่งส่งในกรุงเทพฯ และปทุมธานี"
+    "description": "จัดช่อดอกไม้ของคุณเองทีละดอกในฉาก 3 มิติ แล้วสั่งส่งในกรุงเทพฯ และปทุมธานี"
   },
   "Common": {
     "close": "ปิด",
@@ -63,8 +63,8 @@
     "order": "คำสั่งซื้อ"
   },
   "Home": {
-    "title": "<nb>จัดช่อดอกไม้ในแบบของคุณ</nb> <nb>ทีละก้าน</nb>",
-    "lead": "เลือกดอกไม้ทีละก้าน ดูมันลอยลงช่อในฉาก 3 มิติ แล้วเลือกกระดาษห่อกับโบว์ให้เข้ากัน",
+    "title": "<nb>จัดช่อดอกไม้ในแบบของคุณ</nb> <nb>ทีละดอก</nb>",
+    "lead": "เลือกดอกไม้ทีละดอก ดูมันลอยลงช่อในฉาก 3 มิติ แล้วเลือกกระดาษห่อกับโบว์ให้เข้ากัน",
     "cta": "เริ่มจัดช่อ",
     "continue": "จัดต่อจากช่อนี้",
     "shuffle": "สุ่มช่อ",
@@ -73,7 +73,7 @@
     "sceneLabel": "ช่อ{name}บนก้อนเมฆ ลากเพื่อหมุนดูได้",
     "rulesLabel": "กติกา",
     "rules": {
-      "stems": "สูงสุด {max} ก้าน",
+      "stems": "สูงสุด {max} ดอก",
       "wrap": "เลือกกระดาษ/โบว์",
       "delivery": "ส่ง{provinces}"
     },
@@ -104,18 +104,18 @@
       "papers": "กระดาษห่อ",
       "ribbons": "โบว์",
       "presets": "Preset",
-      "perStem": "ราคาต่อก้าน",
+      "perStem": "ราคาต่อดอก",
       "pickOne": "เลือกได้ 1 แบบ"
     },
     "tile": {
       "soldOut": "หมดชั่วคราว",
       "remaining": "เหลือ {count}",
-      "inBouquet": "ในช่อ {count} ก้าน",
+      "inBouquet": "ในช่อ {count} ดอก",
       "add": "เพิ่ม{name} {price}",
       "selected": "เลือกอยู่"
     },
-    "stemCounter": "{count} / {max} ก้าน",
-    "stemCounterLabel": "{count} จาก {max} ก้าน",
+    "stemCounter": "{count} / {max} ดอก",
+    "stemCounterLabel": "{count} จาก {max} ดอก",
     "stemCounterShort": "{count}/{max}",
     "bouquetSummary": "ในช่อ: {items}",
     "bouquetEmpty": "ช่อยังว่างอยู่ แตะการ์ดดอกไม้เพื่อเพิ่ม",
@@ -151,10 +151,10 @@
     "order": "สั่งซื้อ",
     "orderLabel": "สั่งซื้อ ราคารวม {total} บาท",
     "excludesDelivery": "ยังไม่รวมค่าส่ง",
-    "needStem": "เพิ่มดอกไม้อย่างน้อย 1 ก้านก่อนสั่งซื้อ",
+    "needStem": "เพิ่มดอกไม้อย่างน้อย 1 ดอกก่อนสั่งซื้อ",
     "toast": {
-      "bouquetFull": "ช่อเต็มแล้ว (สูงสุด {max} ก้าน)",
-      "notEnoughStock": "{name} เหลือเพียง {count} ก้าน",
+      "bouquetFull": "ช่อเต็มแล้ว (สูงสุด {max} ดอก)",
+      "notEnoughStock": "{name} เหลือเพียง {count} ดอก",
       "soldOut": "{name} หมดชั่วคราว",
       "removed": "เอา{name}ออกจากช่อแล้ว"
     },
@@ -171,7 +171,7 @@
     "startArranging": "เริ่มจัดช่อ",
     "loadError": "โหลดคำสั่งซื้อไม่สำเร็จ",
     "deliveryOn": "ส่ง {date} · {slot}",
-    "stems": "{count} ก้าน"
+    "stems": "{count} ดอก"
   },
   "Presets": {
     "title": "Preset ของฉัน",
@@ -190,9 +190,9 @@
     "nameTooLong": "ชื่อยาวได้ไม่เกิน {max} ตัวอักษร",
     "defaultName": "ช่อของฉัน {n}",
     "saved": "บันทึก “{name}” แล้ว",
-    "needStem": "ใส่ดอกไม้อย่างน้อย 1 ก้านก่อนบันทึก",
+    "needStem": "ใส่ดอกไม้อย่างน้อย 1 ดอกก่อนบันทึก",
     "full": "บันทึกครบ {max} ช่อแล้ว ลบหรือบันทึกทับช่อเดิมได้ด้านล่าง",
-    "stems": "{count} ก้าน",
+    "stems": "{count} ดอก",
     "priceNow": "วันนี้ {price}",
     "priceUnknown": "ยังคิดราคาไม่ได้",
     "status": {
@@ -428,8 +428,8 @@
     },
     "shortage": {
       "title": "ดอกบางชนิดเหลือไม่พอสำหรับวันส่งนี้",
-      "soldOut": "{name}: หมดแล้ว (ช่อนี้ใช้ {needed} ก้าน)",
-      "short": "{name}: เหลือ {available} ก้าน (ช่อนี้ใช้ {needed} ก้าน)",
+      "soldOut": "{name}: หมดแล้ว (ช่อนี้ใช้ {needed} ดอก)",
+      "short": "{name}: เหลือ {available} ดอก (ช่อนี้ใช้ {needed} ดอก)",
       "hint": "ยังไม่มีการจองดอก แก้ช่อ หรือเลือกวันส่งอื่น",
       "back": "กลับไปแก้ช่อ"
     },
@@ -502,7 +502,7 @@
     "deliverTo": "ส่งถึง",
     "total": "ยอดรวม",
     "priceDetails": "รายละเอียดราคา",
-    "items": "ในช่อนี้ · {count} ก้าน",
+    "items": "ในช่อนี้ · {count} ดอก",
     "stopped": {
       "expired": "หมดเวลาชำระเงิน · ดอกถูกคืนแล้ว",
       "failed": "ชำระเงินไม่สำเร็จ · ดอกถูกคืนแล้ว",

@@ -42,7 +42,7 @@ describe('FlowerTile', () => {
   it('in the bouquet: olive ring, badge and still tappable to add another stem', () => {
     const { button, onAdd } = renderTile(rose, 2);
     expect(button.className).toContain('float-picked');
-    expect(button).toHaveAccessibleName('เพิ่มกุหลาบชมพู ฿45, ในช่อ 2 ก้าน');
+    expect(button).toHaveAccessibleName('เพิ่มกุหลาบชมพู ฿45, ในช่อ 2 ดอก');
     expect(button).toHaveTextContent('2');
     fireEvent.click(button);
     expect(onAdd).toHaveBeenCalledTimes(1);

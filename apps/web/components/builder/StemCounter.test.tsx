@@ -21,17 +21,17 @@ describe('StemCounter', () => {
     });
   });
 
-  it('compact: "4/6" without dots, labelled "4 จาก 6 ก้าน"', () => {
+  it('compact: "4/6" without dots, labelled "4 จาก 6 ดอก"', () => {
     const counter = renderCounter('compact');
-    expect(counter).toHaveAccessibleName('4 จาก 6 ก้าน');
+    expect(counter).toHaveAccessibleName('4 จาก 6 ดอก');
     expect(counter).toHaveTextContent('4/6');
     expect(screen.queryByTestId('stem-dots')).toBeNull();
   });
 
-  it('dots: six dots and "4 / 6 ก้าน"', () => {
+  it('dots: six dots and "4 / 6 ดอก"', () => {
     const counter = renderCounter('dots');
-    expect(counter).toHaveAccessibleName('4 จาก 6 ก้าน');
-    expect(counter).toHaveTextContent('4 / 6 ก้าน');
+    expect(counter).toHaveAccessibleName('4 จาก 6 ดอก');
+    expect(counter).toHaveTextContent('4 / 6 ดอก');
     expect(screen.getByTestId('stem-dots').children).toHaveLength(6);
   });
 });
