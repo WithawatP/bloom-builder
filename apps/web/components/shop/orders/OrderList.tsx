@@ -128,7 +128,8 @@ export function OrderList() {
                   <span className="text-sm text-muted">
                     {t('deliveryOn', {
                       date: `${weekday} ${day}`,
-                      slot: formatSlot(order.deliverySlot),
+                      // "12:00–15:00" stays on one line (word joiners round the dash).
+                      slot: formatSlot(order.deliverySlot).replace('–', '\u2060–\u2060'),
                     })}
                   </span>
                   <span className="text-sm text-muted">
