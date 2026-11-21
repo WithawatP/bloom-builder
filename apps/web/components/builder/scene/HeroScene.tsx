@@ -11,7 +11,7 @@ import { sceneColors, sceneLighting } from '@bloom-builder/shared';
 import { OrbitControls, useProgress } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { fillerPlacements } from '@/lib/builder/fillers';
 import { arrangeBouquet, bouquetSize } from '@/lib/builder/slots';
@@ -239,6 +239,11 @@ export default function HeroScene({
   const resume = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (resume.current && clearTimeout(resume.current)), []);
   const turning = active && !reducedMotion;
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const setCursor = (cursor: 'grab' | 'grabbing') => {
+    const canvas = controls.current?.domElement;
+    if (canvas) canvas.style.cursor = cursor;
+  };
 
   return (
     <Canvas
@@ -265,7 +270,8 @@ export default function HeroScene({
         gl.setClearColor(sceneColors.clear);
         camera.lookAt(TARGET);
       }}
-      style={{ touchAction: 'pan-y' }}
+      // Drag turns the bouquet: grab, grabbing while held (set by the controls below).
+      style={{ touchAction: 'pan-y', cursor: 'grab' }}
     >
       <SceneLights mode={mode} />
       <OrbitControls
@@ -280,12 +286,15 @@ export default function HeroScene({
         maxPolarAngle={BASE_POLAR}
         minAzimuthAngle={-DRAG_RADIANS}
         maxAzimuthAngle={DRAG_RADIANS}
+        ref={controls}
         onStart={() => {
           if (resume.current) clearTimeout(resume.current);
           setDragging(true);
+          setCursor('grabbing');
         }}
         onEnd={() => {
           resume.current = setTimeout(() => setDragging(false), RESUME_AFTER_MS);
+          setCursor('grab');
         }}
       />
       <HeroBouquet

@@ -36,6 +36,11 @@ const UP = new THREE.Vector3(0, 1, 0);
 const highlight = new THREE.Color(themeColors.olive);
 const black = new THREE.Color(0x000000);
 
+/** The canvas cursor: grab over a stem, grabbing while one is held, pointer over a tappable slot. */
+function setCursor(canvas: HTMLCanvasElement, cursor: '' | 'grab' | 'grabbing' | 'pointer') {
+  canvas.style.cursor = cursor;
+}
+
 /** Turn the orbit controls off while a stem is dragged (they share the canvas pointer events). */
 function setOrbitEnabled(controls: unknown, enabled: boolean) {
   if (controls && typeof controls === 'object' && 'enabled' in controls) {
@@ -267,6 +272,7 @@ function StemNode({
     (event.target as Element | null)?.releasePointerCapture?.(event.pointerId);
     pointer.current = null;
     setOrbitEnabled(get().controls, true);
+    setCursor(gl.domElement, event.type === 'pointercancel' ? '' : 'grab');
     if (!state.moved) {
       builderActions.tapStem(stemId);
       return;
@@ -307,6 +313,7 @@ function StemNode({
           moved: false,
         };
         setOrbitEnabled(get().controls, false);
+        setCursor(gl.domElement, 'grabbing');
       }}
       onPointerMove={(event) => {
         const state = pointer.current;
@@ -329,6 +336,13 @@ function StemNode({
       }}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        if (!pointer.current) setCursor(gl.domElement, 'grab');
+      }}
+      onPointerOut={() => {
+        if (!pointer.current) setCursor(gl.domElement, '');
+      }}
     >
       <FlowerModel modelKey={flower.modelKey} colorHex={flower.colorHex} />
     </group>
@@ -340,6 +354,7 @@ const emptySlotTarget = new THREE.SphereGeometry(HEAD_RADIUS, 8, 6);
 
 function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
   const centre = headCentre({ size: 'large', slot });
+  const gl = useThree((s) => s.gl);
   return (
     <mesh
       geometry={emptySlotTarget}
@@ -348,6 +363,11 @@ function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
         event.stopPropagation();
         builderActions.tapEmptySlot(slot);
       }}
+      // Tappable only while a stem is selected (it moves there).
+      onPointerOver={() => {
+        if (useBuilderUiStore.getState().selectedStemId) setCursor(gl.domElement, 'pointer');
+      }}
+      onPointerOut={() => setCursor(gl.domElement, '')}
     >
       <meshBasicMaterial visible={false} />
     </mesh>

@@ -180,6 +180,60 @@
     outline-offset: 3px;
   }
 
+  /*
+   * Cursors (M4.3, DESIGN.md §8): everything that can be pressed shows the pointer — buttons, links,
+   * button-like roles (chips, cards, menu items, tabs), the labels of inputs, <summary>, <select> —
+   * and anything disabled shows not-allowed. Text fields keep the text cursor even inside a label.
+   * The 3D scene sets grab / grabbing on its canvas itself.
+   */
+  button,
+  a[href],
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='option'],
+  [role='radio'],
+  [role='checkbox'],
+  [role='switch'],
+  summary,
+  select,
+  label[for],
+  label:has(input, select, textarea),
+  input:is(
+    [type='checkbox'],
+    [type='radio'],
+    [type='file'],
+    [type='range'],
+    [type='color'],
+    [type='button'],
+    [type='submit'],
+    [type='reset']
+  ) {
+    cursor: pointer;
+  }
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='file'],
+    [type='range'],
+    [type='color'],
+    [type='button'],
+    [type='submit'],
+    [type='reset']
+  ),
+  textarea {
+    cursor: auto;
+  }
+  /* (two :is() groups: outranks `a[href]` and `label:has(…)` above) */
+  :is(a, button, input, select, textarea, summary, label, [role]):is(
+    :disabled,
+    [aria-disabled='true'],
+    :has(> input:disabled)
+  ) {
+    cursor: not-allowed;
+  }
+
   /* No page scroll behind an open modal / sheet. */
   html:has(dialog[open]) {
     overflow: hidden;
