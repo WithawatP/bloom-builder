@@ -69,9 +69,12 @@ async function orderAndPay(
   await page.getByLabel('Message on the card').fill('Happy birthday!');
   const pay = page.getByRole('button', { name: /^Pay ฿/ }).locator('visible=true');
 
-  // Pay with no time slot: the missing field is listed by the button and takes you to it.
+  // Pay with no time slot: the missing field is listed by the button (one line in the phone bar)
+  // and takes you to it.
   await pay.click();
-  const missing = page.getByRole('button', { name: 'No delivery time chosen yet' });
+  const missing = mobile
+    ? page.getByRole('button', { name: 'Missing: delivery time' })
+    : page.getByRole('button', { name: 'No delivery time chosen yet' });
   await expect(missing).toBeVisible();
   await missing.click();
   await expect(page.locator('[data-field="deliverySlot"]:focus')).toHaveCount(1);
