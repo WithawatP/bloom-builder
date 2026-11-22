@@ -1,20 +1,17 @@
 'use client';
 
 import type { Order } from '@bloom-builder/shared';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { useSession } from '@/lib/auth/use-session';
 import type { PendingPayment } from '@/lib/checkout/session';
+import { loadStripeJs } from '@/lib/checkout/stripe';
 import { useErrorText } from '@/lib/errors';
 import { formatBaht } from '@/lib/money';
 import { useMockPayment } from '@/lib/queries/orders';
-
-const STRIPE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
-let stripePromise: Promise<Stripe | null> | null = null;
-const getStripe = () => (stripePromise ??= loadStripe(STRIPE_KEY));
 
 /** Seconds left until `iso`, ticking every second (0 once it has passed). */
 export function useSecondsLeft(iso: string): number {
@@ -32,7 +29,7 @@ const mmss = (seconds: number) =>
 
 /**
  * Paying a `pending_payment` order (SPEC §5). Stripe: PromptPay through Stripe.js (its own QR
- * modal). Mock: a stand-in QR code beside the total, the time left and buttons that settle the
+ * modal), which is loaded here and nowhere else, only for a Stripe order (lib/checkout/stripe.ts). Mock: a stand-in QR code beside the total, the time left and buttons that settle the
  * payment through the api. The page polls the order and moves on by itself.
  */
 export function PaymentPanel({ order, payment }: { order: Order; payment: PendingPayment | null }) {
@@ -139,15 +136,24 @@ function MockPayment({
 function StripePayment({ clientSecret }: { clientSecret: string }) {
   const t = useTranslations('Payment');
   const { user } = useSession();
+  // Stripe.js is requested as this mounts, so the button is ready by the time it is pressed. A
+  // failed load (blocked, offline, no key) is shown here with a retry, never thrown to the console.
+  const stripeJs = useQuery({
+    queryKey: ['stripe-js'],
+    queryFn: loadStripeJs,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function pay() {
+  async function pay(stripe: NonNullable<typeof stripeJs.data>) {
     setBusy(true);
     setError(null);
     try {
-      const stripe = STRIPE_KEY ? await getStripe() : null;
-      if (!stripe) throw new Error('Stripe.js unavailable');
       const result = await stripe.confirmPromptPayPayment(clientSecret, {
         payment_method: { billing_details: { email: user?.email ?? '' } },
       });
@@ -159,10 +165,27 @@ function StripePayment({ clientSecret }: { clientSecret: string }) {
     }
   }
 
+  if (stripeJs.isError) {
+    return (
+      <div className="flex w-full max-w-sm flex-col gap-3">
+        <FormAlert message={t('stripe.loadFailed')} className="w-full" />
+        <Button
+          block
+          variant="secondary"
+          loading={stripeJs.isFetching}
+          onClick={() => void stripeJs.refetch()}
+        >
+          {t('stripe.reload')}
+        </Button>
+      </div>
+    );
+  }
+
+  const stripe = stripeJs.data;
   return (
     <div className="flex w-full max-w-sm flex-col gap-3">
       <p className="text-sm text-muted">{t('stripe.note')}</p>
-      <Button block loading={busy} onClick={() => void pay()}>
+      <Button block loading={busy || !stripe} onClick={() => stripe && void pay(stripe)}>
         {t('stripe.pay')}
       </Button>
       <FormAlert message={error} className="w-full" />

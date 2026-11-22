@@ -479,7 +479,9 @@
       "note": "Pay with PromptPay: scan the QR code in your banking app.",
       "pay": "Pay with PromptPay",
       "failed": "The payment didn't go through. You can try again.",
-      "unavailable": "The payment window couldn't open. Please try again."
+      "unavailable": "The payment window couldn't open. Please try again.",
+      "loadFailed": "Couldn't load the payment system (Stripe). Check your connection, or turn off a blocker for this site, then try again.",
+      "reload": "Try again"
     },
     "amount": "Amount due"
   },
