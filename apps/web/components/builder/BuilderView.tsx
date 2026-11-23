@@ -312,7 +312,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         />
       )}
 
-      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-0.5 shadow-sheet [grid-area:panel] md:px-6 md:pt-5 md:short:pt-3.5 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
+      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-2 shadow-sheet [grid-area:panel] md:px-6 md:pt-5 md:short:pt-3.5 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
         <OptionPanel
           category={category}
           catalog={catalog}
@@ -338,7 +338,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         {cardDrag.ghost}
       </div>
 
-      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(6px,env(safe-area-inset-bottom))] [grid-area:total] md:px-6 md:pb-[max(12px,env(safe-area-inset-bottom))] md:short:pb-[max(6px,env(safe-area-inset-bottom))] desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
+      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(8px,env(safe-area-inset-bottom))] [grid-area:total] md:px-6 md:pb-[max(12px,env(safe-area-inset-bottom))] md:short:pb-[max(6px,env(safe-area-inset-bottom))] desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
         <TotalBar
           stemCount={stems.length}
           totalSatang={price?.totalSatang ?? null}
