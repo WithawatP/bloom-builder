@@ -119,7 +119,7 @@ export class OrderPaymentsService {
     const res = await this.orders.updateOne(
       { _id: order._id, status: 'pending_payment' },
       {
-        $set: { status: 'expired', 'payment.status': outcome, snapshotImageUrl: null },
+        $set: { status: 'expired', 'payment.status': outcome },
         $push: { statusHistory: { status: 'expired', at: now, by } },
       },
       { session },
@@ -142,11 +142,8 @@ export class OrderPaymentsService {
     if (!snapshotKey) return;
     try {
       if (result.kind === 'paid') {
-        const stored = await this.snapshots.makePermanent(snapshotKey);
-        await this.orders.updateOne(
-          { _id },
-          { $set: { snapshotKey: stored.key, snapshotImageUrl: stored.url } },
-        );
+        const key = await this.snapshots.makePermanent(snapshotKey);
+        await this.orders.updateOne({ _id }, { $set: { snapshotKey: key } });
       } else {
         await this.snapshots.remove(snapshotKey);
         await this.orders.updateOne({ _id }, { $set: { snapshotKey: null } });

@@ -82,33 +82,43 @@ describe('LocalSnapshotStorage', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'snap-'));
-    storage = new LocalSnapshotStorage(dir, 'http://localhost:4000');
+    storage = new LocalSnapshotStorage(dir);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it('saves pending, moves to orders when paid, removes', async () => {
     const bytes = webpBytes('VP8 ', 10, 10);
     const pending = await storage.savePending(NAME, { bytes, format: 'webp' });
-    expect(pending).toEqual({
-      key: `pending/${NAME}.webp`,
-      url: `http://localhost:4000/snapshots/pending/${NAME}.webp`,
-    });
+    expect(pending).toBe(`pending/${NAME}.webp`);
     expect(readFileSync(join(dir, 'pending', `${NAME}.webp`))).toEqual(bytes);
 
-    const permanent = await storage.makePermanent(pending.key);
-    expect(permanent.key).toBe(`orders/${NAME}.webp`);
+    const permanent = await storage.makePermanent(pending);
+    expect(permanent).toBe(`orders/${NAME}.webp`);
     expect(existsSync(join(dir, 'pending', `${NAME}.webp`))).toBe(false);
     expect(existsSync(join(dir, 'orders', `${NAME}.webp`))).toBe(true);
-    expect(await storage.makePermanent(permanent.key)).toEqual(permanent); // idempotent
+    expect(await storage.makePermanent(permanent)).toBe(permanent); // idempotent
 
-    await storage.remove(permanent.key);
+    await storage.remove(permanent);
     expect(existsSync(join(dir, 'orders', `${NAME}.webp`))).toBe(false);
-    await storage.remove(permanent.key); // already gone: fine
+    await storage.remove(permanent); // already gone: fine
+  });
+
+  it('links a key on the api origin of the request, never a stored host (M4.4)', () => {
+    const key = `orders/${NAME}.webp`;
+    expect(storage.publicUrl(key, 'http://localhost:4000')).toBe(
+      `http://localhost:4000/snapshots/${key}`,
+    );
+    expect(storage.publicUrl(key, 'http://192.168.1.20:4000')).toBe(
+      `http://192.168.1.20:4000/snapshots/${key}`,
+    );
+    // Not a key of ours (an old full URL, a path trick): no link.
+    expect(storage.publicUrl(`http://localhost:4000/snapshots/${key}`, 'http://x')).toBeNull();
+    expect(storage.publicUrl(`orders/../${NAME}.webp`, 'http://x')).toBeNull();
   });
 
   it('keeps PNG snapshots as .png', async () => {
     const stored = await storage.savePending(NAME, { bytes: pngBytes(1, 1), format: 'png' });
-    expect(stored.key).toBe(`pending/${NAME}.png`);
+    expect(stored).toBe(`pending/${NAME}.png`);
   });
 
   it('serves only its own folders and names (no path traversal)', () => {
@@ -153,7 +163,9 @@ describe('BlobSnapshotStorage', () => {
       contentType: 'image/webp',
     });
     const url = `https://store.public.blob.vercel-storage.com/snapshots/${NAME}.webp`;
-    expect(pending).toEqual({ key: url, url });
+    expect(pending).toBe(url);
+    expect(storage.publicUrl(pending)).toBe(url);
+    expect(storage.publicUrl(`pending/${NAME}.webp`)).toBeNull();
     expect(calls).toEqual([
       {
         op: 'put',
@@ -172,10 +184,10 @@ describe('BlobSnapshotStorage', () => {
     ]);
 
     // Paid: no storage operation at all (Hobby quota).
-    expect(await storage.makePermanent(pending.key)).toEqual(pending);
+    expect(await storage.makePermanent(pending)).toBe(pending);
     expect(calls).toHaveLength(1);
 
-    await storage.remove(pending.key);
+    await storage.remove(pending);
     expect(calls[1]).toEqual({ op: 'del', args: [url, { token: 'vercel_blob_rw_store_secret' }] });
   });
 

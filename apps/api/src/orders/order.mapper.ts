@@ -1,9 +1,18 @@
 import type { Order as OrderDto, OrderSummary } from '@bloom-builder/shared';
 import type { LeanOrder } from './order.schema';
 
+/** Builds a snapshot's image URL from its storage key for this response (null = none). */
+export type SnapshotUrl = (key: string) => string | null;
+
+/** No image once the order expired (its file is being removed) or when it never had one. */
+function snapshotImageUrl(o: LeanOrder, snapshotUrl: SnapshotUrl): string | null {
+  if (!o.snapshotKey || o.status === 'expired') return null;
+  return snapshotUrl(o.snapshotKey);
+}
+
 const text = (t: { th: string; en: string }) => ({ th: t.th, en: t.en });
 
-export function toOrderDto(o: LeanOrder): OrderDto {
+export function toOrderDto(o: LeanOrder, snapshotUrl: SnapshotUrl): OrderDto {
   const a = o.delivery.address;
   return {
     id: o._id.toHexString(),
@@ -52,7 +61,7 @@ export function toOrderDto(o: LeanOrder): OrderDto {
       slot: o.delivery.slot,
       cardMessage: o.delivery.cardMessage ?? null,
     },
-    snapshotImageUrl: o.snapshotImageUrl ?? null,
+    snapshotImageUrl: snapshotImageUrl(o, snapshotUrl),
     sourcePresetId: o.sourcePresetId ? o.sourcePresetId.toHexString() : null,
     payment: {
       provider: o.payment.provider,
@@ -65,7 +74,7 @@ export function toOrderDto(o: LeanOrder): OrderDto {
   };
 }
 
-export function toOrderSummary(o: LeanOrder): OrderSummary {
+export function toOrderSummary(o: LeanOrder, snapshotUrl: SnapshotUrl): OrderSummary {
   return {
     id: o._id.toHexString(),
     orderNo: o.orderNo,
@@ -74,7 +83,7 @@ export function toOrderSummary(o: LeanOrder): OrderSummary {
     deliverySlot: o.delivery.slot,
     totalSatang: o.pricing.totalSatang,
     stemCount: o.stems.length,
-    snapshotImageUrl: o.snapshotImageUrl ?? null,
+    snapshotImageUrl: snapshotImageUrl(o, snapshotUrl),
     createdAt: o.createdAt.toISOString(),
   };
 }

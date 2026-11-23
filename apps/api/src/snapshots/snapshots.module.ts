@@ -37,10 +37,7 @@ export class SnapshotsController {
         const blobToken = config.get('BLOB_READ_WRITE_TOKEN', { infer: true });
         return blobToken
           ? new BlobSnapshotStorage(blobToken)
-          : new LocalSnapshotStorage(
-              config.get('SNAPSHOT_DIR', { infer: true }),
-              config.get('API_PUBLIC_URL', { infer: true }),
-            );
+          : new LocalSnapshotStorage(config.get('SNAPSHOT_DIR', { infer: true }));
       },
     },
   ],

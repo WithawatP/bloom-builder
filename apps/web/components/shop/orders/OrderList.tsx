@@ -5,7 +5,6 @@ import {
   type Locale,
   ORDER_SORTS,
   type OrderSort,
-  seedPalette,
 } from '@bloom-builder/shared';
 import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -15,7 +14,6 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { Select } from '@/components/ui/Input';
-import { LowPolyFlower } from '@/components/ui/LowPolyFlower';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -23,6 +21,7 @@ import { formatShortDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useOrders } from '@/lib/queries/orders';
 import { orderPath, routes } from '@/lib/routes';
+import { BouquetSnapshot } from './BouquetSnapshot';
 import { OrderStatusChip } from './order-ui';
 
 function isOrderSort(value: string | null): value is OrderSort {
@@ -102,32 +101,25 @@ export function OrderList() {
             <li key={order.id}>
               <Link
                 href={orderPath(order.id)}
-                className="flex h-full items-center gap-4 rounded-card bg-cloud p-4 float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:p-5"
+                className="flex h-full items-center gap-3 rounded-card bg-cloud p-4 float-sm sm:gap-4 transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:p-5"
               >
-                {order.snapshotImageUrl ? (
-                  // Snapshot from the api / Vercel Blob; plain img keeps any host working.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={order.snapshotImageUrl}
-                    alt=""
-                    width={80}
-                    height={80}
-                    loading="lazy"
-                    className="size-20 shrink-0 rounded-[18px] bg-cloud-2 object-cover"
-                  />
-                ) : (
-                  <span className="grid size-20 shrink-0 place-items-center rounded-[18px] bg-cloud-2">
-                    <LowPolyFlower color={seedPalette.flowers.rosePink} className="size-10" />
-                  </span>
-                )}
+                <BouquetSnapshot
+                  src={order.snapshotImageUrl}
+                  alt=""
+                  size={80}
+                  loading="lazy"
+                  className="size-[72px] shrink-0 rounded-[18px] sm:size-20"
+                  iconClassName="size-9 sm:size-10"
+                />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   {/* Order no row: the status badge sits at its right end, like the default
-                      badge on an address card (M4.4). */}
-                  <span className="flex min-h-7 items-center gap-2">
-                    <span className="min-w-0 flex-1 font-medium text-ink tabular-nums">
+                      badge on an address card (M4.4). The number never breaks; on a very
+                      narrow screen the badge drops under it instead. */}
+                  <span className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <span className="text-[15px] font-medium whitespace-nowrap text-ink tabular-nums sm:text-base">
                       {order.orderNo}
                     </span>
-                    <OrderStatusChip status={order.status} className="shrink-0" />
+                    <OrderStatusChip status={order.status} className="ml-auto shrink-0" />
                   </span>
                   <span className="text-sm text-muted">
                     {t('deliveryOn', {
@@ -143,10 +135,11 @@ export function OrderList() {
                     </span>
                   </span>
                 </span>
+                {/* Phones: the whole card is the link; the arrow's width goes to the text. */}
                 <ChevronRight
                   aria-hidden
                   strokeWidth={1.8}
-                  className="size-5 shrink-0 text-muted"
+                  className="size-5 shrink-0 text-muted max-sm:hidden"
                 />
               </Link>
             </li>

@@ -170,10 +170,11 @@ export class Order {
   @Prop({ type: OrderDeliverySchema, required: true })
   delivery: OrderDelivery;
 
-  @Prop({ type: String, default: null })
-  snapshotImageUrl: string | null;
-
-  /** Storage key of the snapshot (pending until paid, removed when the order expires). */
+  /**
+   * Storage key of the snapshot (pending until paid, removed when the order expires): a local
+   * `<folder>/<file>` or a Vercel Blob URL. Only the key is stored (M4.4); responses build the
+   * image URL (SnapshotStorage.publicUrl), so it never carries a host such as localhost.
+   */
   @Prop({ type: String, default: null })
   snapshotKey: string | null;
 

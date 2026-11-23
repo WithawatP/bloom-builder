@@ -24,8 +24,6 @@ export interface Env {
   STRIPE_WEBHOOK_SECRET: string;
   /** Vercel Blob read-write token (`vercel_blob_rw_…`); '' = snapshots on local disk (non-production only). */
   BLOB_READ_WRITE_TOKEN: string;
-  /** Public base URL of this api, for links to locally stored snapshots. */
-  API_PUBLIC_URL: string;
   /** Where local snapshots are written (gitignored). */
   SNAPSHOT_DIR: string;
 }
@@ -138,10 +136,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       'BLOB_READ_WRITE_TOKEN is required in production (local snapshot storage is dev-only)',
     );
   }
-  const apiPublicUrl = (str(raw, 'API_PUBLIC_URL') || `http://localhost:${port}`).replace(
-    /\/+$/,
-    '',
-  );
   const snapshotDir = resolve(
     str(raw, 'SNAPSHOT_DIR') || resolve(__dirname, '../../storage/snapshots'),
   );
@@ -163,7 +157,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     STRIPE_SECRET_KEY: stripeKey,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
     BLOB_READ_WRITE_TOKEN: blobToken,
-    API_PUBLIC_URL: apiPublicUrl,
     SNAPSHOT_DIR: snapshotDir,
   };
 }

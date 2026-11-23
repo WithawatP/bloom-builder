@@ -38,8 +38,9 @@ import { ParseObjectIdPipe } from '../common/parse-object-id.pipe';
 import { ApiErrorResponse, ApiZodResponse, ZodBody, ZodQuery } from '../common/zod-openapi';
 import type { Env } from '../config/env';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
+import { SNAPSHOT_STORAGE, type SnapshotStorage } from '../snapshots/snapshot-storage';
 import { CheckoutService } from './checkout.service';
-import { toOrderDto, toOrderSummary } from './order.mapper';
+import { type SnapshotUrl, toOrderDto, toOrderSummary } from './order.mapper';
 import { type PaymentOutcome, OrderPaymentsService } from './order-payments.service';
 import { type LeanOrder, Order } from './order.schema';
 
@@ -70,6 +71,16 @@ export class CheckoutController {
   }
 }
 
+/**
+ * Snapshot URLs on the api origin this request came in on (M4.4): a phone that calls
+ * http://<LAN IP>:4000 gets images from there, this computer from http://localhost:4000. Vercel
+ * Blob URLs are the same everywhere.
+ */
+function snapshotUrls(storage: SnapshotStorage, req: Request): SnapshotUrl {
+  const origin = `${req.protocol}://${req.get('host') ?? 'localhost'}`;
+  return (key) => storage.publicUrl(key, origin);
+}
+
 /** Mongo sort per `?sort=`; ties (same instant or total) fall back to newest first, then the id. */
 const ORDER_SORT: Record<OrderSort, Record<string, 1 | -1>> = {
   newest: { createdAt: -1, _id: -1 },
@@ -83,7 +94,10 @@ const ORDER_SORT: Record<OrderSort, Record<string, 1 | -1>> = {
 @Auth()
 @Controller('me/orders')
 export class MeOrdersController {
-  constructor(@InjectModel(Order.name) private readonly orders: Model<Order>) {}
+  constructor(
+    @InjectModel(Order.name) private readonly orders: Model<Order>,
+    @Inject(SNAPSHOT_STORAGE) private readonly snapshots: SnapshotStorage,
+  ) {}
 
   /**
    * Paid and later only: pending reservations and expired checkouts are not orders yet. Sorted by
@@ -95,12 +109,14 @@ export class MeOrdersController {
   async list(
     @CurrentUser() user: AuthUser,
     @ZodQuery(orderListQuerySchema) query: z.output<typeof orderListQuerySchema>,
+    @Req() req: Request,
   ): Promise<OrderSummary[]> {
     const rows = await this.orders
       .find({ userId: new Types.ObjectId(user.id), status: { $in: CUSTOMER_ORDER_STATUSES } })
       .sort(ORDER_SORT[query.sort])
       .lean<LeanOrder[]>();
-    return rows.map(toOrderSummary);
+    const url = snapshotUrls(this.snapshots, req);
+    return rows.map((row) => toOrderSummary(row, url));
   }
 
   /** Any status, for its owner — the web polls a `pending_payment` order until it is paid. */
@@ -110,12 +126,13 @@ export class MeOrdersController {
   async get(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseObjectIdPipe) id: string,
+    @Req() req: Request,
   ): Promise<OrderDto> {
     const row = await this.orders
       .findOne({ _id: new Types.ObjectId(id), userId: new Types.ObjectId(user.id) })
       .lean<LeanOrder>();
     if (!row) throw notFound('Order');
-    return toOrderDto(row);
+    return toOrderDto(row, snapshotUrls(this.snapshots, req));
   }
 }
 
@@ -180,25 +197,39 @@ export class MockPaymentsController {
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
     @InjectModel(Order.name) private readonly orders: Model<Order>,
     private readonly payments: OrderPaymentsService,
+    @Inject(SNAPSHOT_STORAGE) private readonly snapshots: SnapshotStorage,
   ) {}
 
   @Post(':id/succeed')
   @HttpCode(HttpStatus.OK)
   @ApiZodResponse(HttpStatus.OK, orderSchema)
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
-  succeed(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<OrderDto> {
-    return this.settle(user, id, 'succeeded');
+  succeed(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ): Promise<OrderDto> {
+    return this.settle(user, id, 'succeeded', req);
   }
 
   @Post(':id/fail')
   @HttpCode(HttpStatus.OK)
   @ApiZodResponse(HttpStatus.OK, orderSchema)
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
-  fail(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<OrderDto> {
-    return this.settle(user, id, 'failed');
+  fail(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ): Promise<OrderDto> {
+    return this.settle(user, id, 'failed', req);
   }
 
-  private async settle(user: AuthUser, id: string, outcome: PaymentOutcome): Promise<OrderDto> {
+  private async settle(
+    user: AuthUser,
+    id: string,
+    outcome: PaymentOutcome,
+    req: Request,
+  ): Promise<OrderDto> {
     const enabled =
       this.provider.name === 'mock' &&
       this.config.get('NODE_ENV', { infer: true }) !== 'production';
@@ -215,6 +246,9 @@ export class MockPaymentsController {
       paymentIntentId: id,
       outcome,
     });
-    return toOrderDto((await this.orders.findOne(filter).lean<LeanOrder>())!);
+    return toOrderDto(
+      (await this.orders.findOne(filter).lean<LeanOrder>())!,
+      snapshotUrls(this.snapshots, req),
+    );
   }
 }

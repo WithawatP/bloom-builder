@@ -281,6 +281,23 @@ describe('checkout, payments and orders (e2e)', () => {
       .expect(200)
       .expect('Content-Type', /png/);
 
+    // M4.4: the order stores only the key; the URL follows the host the client called the api on
+    // (localhost on this computer, the LAN IP on a phone), in the list and the detail alike.
+    const keyed = await ctx.connection
+      .collection('orders')
+      .findOne({ _id: new Types.ObjectId(created.orderId) });
+    expect(keyed!.snapshotKey).toMatch(/^orders\/[a-f\d]{24}-[a-f\d]{16}\.png$/);
+    expect(keyed).not.toHaveProperty('snapshotImageUrl');
+    const fromPhone = (
+      await as(alice).get(`/me/orders/${created.orderId}`).set('Host', '192.168.1.20:4000')
+    ).body as Order;
+    expect(fromPhone.snapshotImageUrl).toBe(
+      `http://192.168.1.20:4000/snapshots/${keyed!.snapshotKey}`,
+    );
+    const phoneList = (await as(alice).get('/me/orders').set('Host', '192.168.1.20:4000'))
+      .body as OrderSummary[];
+    expect(phoneList[0]!.snapshotImageUrl).toBe(fromPhone.snapshotImageUrl);
+
     const list = (await as(alice).get('/me/orders').expect(200)).body as OrderSummary[];
     expect(list[0]).toMatchObject({
       id: created.orderId,

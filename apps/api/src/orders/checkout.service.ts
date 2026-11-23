@@ -19,11 +19,7 @@ import { Flower, type LeanFlower } from '../flowers/flower.schema';
 import { type LeanOption, Option } from '../options/option.schema';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
 import { decodeSnapshot } from '../snapshots/image';
-import {
-  SNAPSHOT_STORAGE,
-  type SnapshotStorage,
-  type StoredSnapshot,
-} from '../snapshots/snapshot-storage';
+import { SNAPSHOT_STORAGE, type SnapshotStorage } from '../snapshots/snapshot-storage';
 import { StockAllocator, StockShortageError } from '../stock/stock-allocator';
 import { User } from '../users/user.schema';
 import { OrderNumberService } from './order-number.service';
@@ -114,7 +110,7 @@ export class CheckoutService {
     // ---- reserve ----
     const orderId = new Types.ObjectId();
     const orderNo = await this.orderNumbers.next(now);
-    const snapshot: StoredSnapshot = await this.snapshots.savePending(
+    const snapshotKey = await this.snapshots.savePending(
       `${orderId.toHexString()}-${randomBytes(8).toString('hex')}`,
       image,
     );
@@ -162,8 +158,7 @@ export class CheckoutService {
                 slot: input.deliverySlot,
                 cardMessage: input.cardMessage ? input.cardMessage : null,
               },
-              snapshotImageUrl: snapshot.url,
-              snapshotKey: snapshot.key,
+              snapshotKey,
               sourcePresetId: input.sourcePresetId
                 ? new Types.ObjectId(input.sourcePresetId)
                 : null,
@@ -176,7 +171,7 @@ export class CheckoutService {
         );
       });
     } catch (err) {
-      await this.snapshots.remove(snapshot.key).catch(() => undefined);
+      await this.snapshots.remove(snapshotKey).catch(() => undefined);
       if (err instanceof StockShortageError) throw this.outOfStock(err, flowers);
       throw err;
     }

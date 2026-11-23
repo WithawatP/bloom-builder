@@ -1,6 +1,6 @@
 'use client';
 
-import { type Locale, type Order, seedPalette } from '@bloom-builder/shared';
+import type { Locale, Order } from '@bloom-builder/shared';
 import { ChevronDown, CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,7 +8,6 @@ import { PageShell } from '@/components/shop/PageShell';
 import { buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { LowPolyFlower } from '@/components/ui/LowPolyFlower';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/i18n/navigation';
@@ -21,6 +20,7 @@ import { useOrder } from '@/lib/queries/orders';
 import { routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
 import { type BouquetLine, BouquetLines } from './BouquetLines';
+import { BouquetSnapshot } from './BouquetSnapshot';
 import { OrderStatusChip, PriceLines } from './order-ui';
 import { OrderTimeline } from './OrderTimeline';
 import { PaymentPanel } from './PaymentPanel';
@@ -230,20 +230,13 @@ function OrderLayout({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-6">
         {/* The bouquet: medium on phones, the hero of the page on desktop. */}
         <div className="lg:sticky lg:top-24">
-          {order.snapshotImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={order.snapshotImageUrl}
-              alt={t('snapshotAlt', { orderNo: order.orderNo })}
-              width={800}
-              height={800}
-              className="mx-auto aspect-square w-44 rounded-card bg-cloud object-cover float-sm sm:w-56 lg:w-full"
-            />
-          ) : (
-            <span className="mx-auto grid aspect-square w-44 place-items-center rounded-card bg-cloud float-sm sm:w-56 lg:w-full">
-              <LowPolyFlower color={seedPalette.flowers.rosePink} className="size-20 lg:size-28" />
-            </span>
-          )}
+          <BouquetSnapshot
+            src={order.snapshotImageUrl}
+            alt={t('snapshotAlt', { orderNo: order.orderNo })}
+            size={800}
+            className="mx-auto aspect-square w-44 rounded-card float-sm sm:w-56 lg:w-full"
+            iconClassName="size-20 lg:size-28"
+          />
         </div>
 
         <Panel as="div" className="flex min-w-0 flex-col gap-5">

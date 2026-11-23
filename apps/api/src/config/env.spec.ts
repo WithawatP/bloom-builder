@@ -30,7 +30,6 @@ describe('validateEnv', () => {
       STRIPE_SECRET_KEY: '',
       STRIPE_WEBHOOK_SECRET: '',
       BLOB_READ_WRITE_TOKEN: '',
-      API_PUBLIC_URL: 'http://localhost:4000',
       SNAPSHOT_DIR: expect.stringMatching(/storage[\\/]snapshots$/),
     });
   });
@@ -84,14 +83,10 @@ describe('validateEnv', () => {
       expect(validateEnv({ ...prod, ...stripe, ...blob })).toMatchObject(blob);
     });
 
-    it('checks the BLOB_READ_WRITE_TOKEN format and trims API_PUBLIC_URL', () => {
+    it('checks the BLOB_READ_WRITE_TOKEN format', () => {
       expect(() => validateEnv({ MONGODB_URI: uri, BLOB_READ_WRITE_TOKEN: 'abc' })).toThrow(
         /BLOB_READ_WRITE_TOKEN/,
       );
-      expect(
-        validateEnv({ MONGODB_URI: uri, API_PUBLIC_URL: 'https://api.example.com/' })
-          .API_PUBLIC_URL,
-      ).toBe('https://api.example.com');
     });
   });
 

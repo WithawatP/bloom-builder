@@ -55,7 +55,6 @@ export function pickLanAddress(command) {
  *     cookie stays same-site on both and sign-in keeps working (apps/web/lib/api.ts). Read by the
  *     dev server at run time, and baked into the bundle by `next build`;
  *   - WEB_ORIGIN: CORS for both origins (apps/api/src/config/env.ts);
- *   - API_PUBLIC_URL: links to locally stored bouquet snapshots work on the phone;
  *   - DEV_ALLOWED_ORIGINS: Next's allowedDevOrigins (dev assets / HMR from another device).
  */
 export function lanEnv(ip, ports = { web: WEB_PORT, api: API_PORT }) {
@@ -63,7 +62,6 @@ export function lanEnv(ip, ports = { web: WEB_PORT, api: API_PORT }) {
     ...process.env,
     NEXT_PUBLIC_API_SAME_HOST_PORT: String(ports.api),
     WEB_ORIGIN: `http://localhost:${ports.web},http://${ip}:${ports.web}`,
-    API_PUBLIC_URL: `http://${ip}:${ports.api}`,
     DEV_ALLOWED_ORIGINS: ip,
   };
 }
