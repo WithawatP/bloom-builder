@@ -1,0 +1,182 @@
+import {
+  type AuthResponse,
+  type CatalogResponse,
+  type CheckoutResponse,
+  deliveryDates,
+} from '@bloom-builder/shared';
+import type { APIRequestContext } from '@playwright/test';
+import { DEV_API_URL, seedAdmin } from './e2e-env';
+import { expect, type Page, test } from './fixtures';
+
+// Back office end to end (SPEC §8, M5) on the e2e api + test database: an admin receives a lot and
+// the shop's stock goes up; an admin moves an order and the customer sees it in their timeline; an
+// admin cancels an order and its stems go back. Desktop only (the admin works at a desk; phones
+// are covered by the review screens), serial: the tests share one flower's stock figure.
+test.describe.configure({ mode: 'serial' });
+test.skip(({ isMobile }) => isMobile, 'desktop only');
+
+/** Lanes 0–5 belong to checkout.spec / stripe-js.spec (checkout-flow.ts). */
+const LANE = 6;
+
+/** Header-only PNG: enough for the api's snapshot check. */
+const PNG =
+  'data:image/png;base64,' +
+  Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]),
+    Buffer.from('IHDR'),
+    Buffer.from([0, 0, 0, 8, 0, 0, 0, 8, 8, 6, 0, 0, 0, 0, 0, 0, 0]),
+  ]).toString('base64');
+
+async function catalogFlower(request: APIRequestContext, api: string) {
+  const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
+  const flower = catalog.flowers.filter((f) => f.sellableStock >= 4)[LANE];
+  expect(flower, 'a seventh flower in stock in the test database').toBeDefined();
+  return { catalog, flower: flower! };
+}
+
+const stockOf = async (request: APIRequestContext, api: string, flowerId: string) =>
+  ((await (await request.get(`${api}/catalog`)).json()) as CatalogResponse).flowers.find(
+    (f) => f.id === flowerId,
+  )!.sellableStock;
+
+async function signIn(page: Page, email: string, password: string, next: string) {
+  await page.goto(`/en/login?next=${encodeURIComponent(next)}`);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/login'));
+  // Sign-in switches to the account's language (the seed admin's is Thai): come back in English
+  // once that page has settled (a reload during its session restore would reuse the refresh token).
+  await page.waitForLoadState('networkidle');
+  await page.goto(`/en${next}`);
+}
+
+/** A customer with an address who has paid (mock) for 2 stems of `flowerId`. */
+async function paidOrder(
+  request: APIRequestContext,
+  api: string,
+  flowerId: string,
+  catalog: CatalogResponse,
+) {
+  const email = `admin-e2e-${Date.now()}@example.com`;
+  const password = 'admin-e2e-password';
+  const auth = (await (
+    await request.post(`${api}/auth/register`, {
+      data: { email, password, name: 'Admin E2E customer', locale: 'en' },
+    })
+  ).json()) as AuthResponse;
+  const headers = { Authorization: `Bearer ${auth.accessToken}` };
+  const [address] = (await (
+    await request.post(`${api}/me/addresses`, {
+      headers,
+      data: {
+        label: 'Home',
+        recipientName: 'Somchai Jaidee',
+        recipientPhone: '0812345678',
+        line1: '99/1 Soi Sukhumvit 21',
+        subdistrict: 'แขวงคลองเตยเหนือ',
+        district: 'เขตวัฒนา',
+        province: 'bangkok',
+        postcode: '10110',
+      },
+    })
+  ).json()) as { id: string }[];
+  const res = (await (
+    await request.post(`${api}/checkout`, {
+      headers,
+      data: {
+        stems: [
+          { flowerId, slot: 3 },
+          { flowerId, slot: 0 },
+        ],
+        paperId: catalog.papers[0]!.id,
+        ribbonId: catalog.ribbons[0]!.id,
+        addressId: address!.id,
+        deliveryDate: deliveryDates()[1],
+        deliverySlot: '12-15',
+        snapshotImage: PNG,
+      },
+    })
+  ).json()) as CheckoutResponse;
+  expect(res.orderId).toBeTruthy();
+  await request.post(`${api}/payments/mock/${res.mockPaymentId}/succeed`, { headers });
+  return { orderId: res.orderId, orderNo: res.orderNo, email, password };
+}
+
+test('admin receives a lot → the shop’s stock goes up', async ({ page, request, api }) => {
+  const { flower } = await catalogFlower(request, api);
+  const before = await stockOf(request, api, flower.id);
+  const admin = seedAdmin();
+  await signIn(page, admin.email, admin.password, `/admin/flowers/${flower.id}`);
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(flower.name.en);
+  await page.getByRole('button', { name: 'Receive a lot' }).click();
+  const dialog = page.getByRole('dialog', { name: new RegExp(`Receive a lot: ${flower.name.en}`) });
+  await dialog.getByLabel('Quantity (stems)').fill('7');
+  await dialog.getByRole('button', { name: 'Receive', exact: true }).click();
+  await expect(page.getByText(`Received 7 ${flower.name.en}`)).toBeVisible();
+  // The new lot is in the table, recorded by the admin.
+  await expect(page.getByRole('region', { name: /Lots/ })).toContainText('Admin');
+
+  await expect.poll(() => stockOf(request, api, flower.id)).toBe(before + 7);
+});
+
+test('admin moves an order one step → the customer sees it in the timeline', async ({
+  page,
+  browser,
+  request,
+  api,
+}) => {
+  const { flower, catalog } = await catalogFlower(request, api);
+  const order = await paidOrder(request, api, flower.id, catalog);
+  const admin = seedAdmin();
+  await signIn(page, admin.email, admin.password, '/admin/orders');
+
+  // Found by its number in the list, opened from there.
+  await page.getByRole('searchbox', { name: 'Search orders' }).fill(order.orderNo);
+  await page.getByRole('link', { name: order.orderNo }).first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(order.orderNo);
+  await page.getByRole('button', { name: 'Start arranging' }).click();
+  await expect(page.getByText('Moved to “Preparing”')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Out for delivery' })).toBeVisible();
+
+  const customer = await (await browser.newContext()).newPage();
+  // A second browser context (the customer) needs the same reroute to the e2e api as fixtures.ts.
+  await customer
+    .context()
+    .route(`${DEV_API_URL}/**`, (route) =>
+      route.continue({ url: api + route.request().url().slice(DEV_API_URL.length) }),
+    );
+  await signIn(customer, order.email, order.password, `/account/orders/${order.orderId}`);
+  await expect(customer.getByText('Preparing').first()).toBeVisible();
+  await customer.context().close();
+});
+
+test('admin cancels an order with a reason → stems go back, refund flagged', async ({
+  page,
+  request,
+  api,
+}) => {
+  const { flower, catalog } = await catalogFlower(request, api);
+  const before = await stockOf(request, api, flower.id);
+  const order = await paidOrder(request, api, flower.id, catalog);
+  expect(await stockOf(request, api, flower.id)).toBe(before - 2);
+
+  const admin = seedAdmin();
+  await signIn(page, admin.email, admin.password, `/admin/orders/${order.orderId}`);
+  await page.getByRole('button', { name: 'Cancel order' }).click();
+  const dialog = page.getByRole('dialog', { name: `Cancel ${order.orderNo}?` });
+  // A reason is required.
+  await dialog.getByRole('button', { name: 'Cancel order' }).click();
+  await expect(dialog.getByText('Give a reason first')).toBeVisible();
+  await dialog.getByLabel('Reason').fill('Customer asked to cancel');
+  await dialog.getByRole('button', { name: 'Cancel order' }).click();
+
+  await expect(page.getByText(/Refund .* to the customer/)).toBeVisible();
+  await expect(page.getByText('Cancelled because: Customer asked to cancel')).toBeVisible();
+  await expect.poll(() => stockOf(request, api, flower.id)).toBe(before);
+
+  // Listed under "Refund owed".
+  await page.goto('/en/admin/orders?needsRefund=true');
+  await expect(page.getByRole('link', { name: order.orderNo })).toBeVisible();
+});

@@ -18,10 +18,10 @@ export default defineConfig({
   },
   webServer: [
     {
-      // Seed (idempotent) then serve. ts-node rather than `nest start`, which would overwrite the
+      // Seed (idempotent; demo orders for the back office once per database) then serve. ts-node rather than `nest start`, which would overwrite the
       // dist/ of a running `pnpm dev`.
       command:
-        'pnpm exec ts-node --transpile-only src/seed/main.ts && pnpm exec ts-node --transpile-only src/main.ts',
+        'pnpm exec ts-node --transpile-only src/seed/main.ts --demo-orders && pnpm exec ts-node --transpile-only src/main.ts',
       cwd: '../api',
       url: `${E2E_API_URL}/health`,
       env: {

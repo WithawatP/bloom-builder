@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { AuthResponse, CatalogResponse, CheckoutResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { deliveryDates } from '@bloom-builder/shared';
+import { seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 
 // The review pack: one set of screenshots for every round (replaces the per-round mNN-screens
@@ -365,4 +366,97 @@ test('home', async ({ browser }, info) => {
     `${JSON.stringify(results, null, 2)}
 `,
   );
+});
+
+// ---- admin: every back-office page on desktop, the busiest ones on a phone, the print sheet ----
+test('admin', async ({ page, request, api }, info) => {
+  test.setTimeout(240_000);
+  const mobile = info.project.name === 'mobile';
+  const shot = shooter(page, 'admin', info.project.name);
+  const admin = seedAdmin();
+  const auth = (await (
+    await request.post(`${api}/auth/login`, { data: admin })
+  ).json()) as AuthResponse;
+  const headers = { Authorization: `Bearer ${auth.accessToken}` };
+  const get = async <T>(path: string) =>
+    (await (await request.get(`${api}${path}`, { headers })).json()) as T;
+  const orders = await get<{ items: { id: string; status: string }[] }>('/admin/orders');
+  const refunds = await get<{ items: { id: string }[] }>('/admin/orders?needsRefund=true');
+  const flowers = await get<{ id: string; slug: string }[]>('/admin/flowers');
+  const customers = await get<{ items: { id: string; orderCount: number }[] }>(
+    '/admin/customers?sort=orders_desc',
+  );
+  const order = orders.items.find((o) => o.status === 'paid') ?? orders.items[0]!;
+
+  await page.goto('/th/login?next=/admin');
+  await page.getByLabel('อีเมล').fill(admin.email);
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill(admin.password);
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/login'));
+  await expect(page.getByRole('heading', { name: 'แดชบอร์ด' })).toBeVisible();
+
+  const pages: [string, string][] = [
+    ['1-dashboard', '/th/admin'],
+    ['2-orders', '/th/admin/orders'],
+    ['3-order', `/th/admin/orders/${order.id}`],
+    ...(refunds.items[0]
+      ? ([['4-order-refund', `/th/admin/orders/${refunds.items[0].id}`]] as [string, string][])
+      : []),
+    ['5-flowers', '/th/admin/flowers'],
+    ['6-flower-lots', `/th/admin/flowers/${flowers.find((f) => f.slug === 'tulip')!.id}`],
+    ['7-options', '/th/admin/options'],
+    ['8-customers', '/th/admin/customers'],
+    ['9-customer', `/th/admin/customers/${customers.items[0]!.id}`],
+    ['10-presets', '/th/admin/presets'],
+    ['11-delivery', '/th/admin/delivery'],
+  ];
+  const onPhone = new Set(['1-dashboard', '2-orders', '3-order', '6-flower-lots']);
+  for (const [name, path] of pages) {
+    if (mobile && !onPhone.has(name)) continue;
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
+    await page.waitForTimeout(500);
+    await shot(name, true);
+  }
+
+  if (mobile) {
+    await page.goto('/th/admin');
+    await page.getByRole('button', { name: 'เปิดเมนู' }).click();
+    await page.waitForTimeout(500);
+    await shot('12-menu-sheet');
+    return;
+  }
+
+  // Order detail: the 3D view and the cancel dialog.
+  await page.goto(`/th/admin/orders/${order.id}`);
+  await page.getByRole('button', { name: 'ดูแบบ 3D' }).click();
+  await page.waitForTimeout(4000);
+  await shot('13-order-3d');
+  if (order.status === 'paid') {
+    await page.getByRole('button', { name: 'ยกเลิกคำสั่งซื้อ' }).click();
+    await page.waitForTimeout(400);
+    await shot('14-cancel-dialog');
+    await page.keyboard.press('Escape');
+  }
+  // Receive-lot and write-off dialogs.
+  await page.goto(pages.find(([n]) => n === '6-flower-lots')![1]);
+  await page.getByRole('button', { name: 'รับล็อตใหม่' }).click();
+  await page.waitForTimeout(400);
+  await shot('15-receive-lot');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'ตัดของเสีย' }).last().click();
+  await page.waitForTimeout(400);
+  await shot('16-write-off');
+  await page.keyboard.press('Escape');
+
+  // The arrangement sheet, on screen and as printed (A4 PDF + the print-media picture).
+  await page.goto(`/th/admin/orders/${order.id}/print`);
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(500);
+  await shot('17-print-screen', true);
+  await page.emulateMedia({ media: 'print' });
+  await shot('18-print-media', true);
+  await page.pdf({ path: join(root, 'admin', 'arrangement-sheet.pdf'), format: 'A4' });
+  await page.emulateMedia({ media: 'screen' });
 });
