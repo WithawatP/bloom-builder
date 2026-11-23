@@ -2,7 +2,7 @@
 
 import { MAX_PRESETS_PER_USER } from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { ApiRequestError } from '@/lib/api';
@@ -18,7 +18,8 @@ import { BookmarkIcon } from '../icons';
 import { PresetNameModal } from './PresetNameModal';
 
 /**
- * "Preset n/5" chip + Save (SPEC §6, Figma builder header chip). Save names the bouquet in a
+ * Save button with the "n/5" count on it (SPEC §6; M4.1 merged the separate "Preset n/5" chip into
+ * the button on desktop too). Save names the bouquet in a
  * modal ("ช่อของฉัน n" by default) and stores it; with all presets used it opens the Presets tab
  * instead, to delete or overwrite one. Without a session (it expired) it goes to the login page
  * and back — the bouquet waits in sessionStorage (builder-store).
@@ -35,6 +36,7 @@ export function SavePresetControl({ className }: { className?: string }) {
   const setCategory = useBuilderUiStore((s) => s.setCategory);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const countId = useId();
 
   const count = presets.data?.length ?? 0;
   const full = count >= MAX_PRESETS_PER_USER;
@@ -89,30 +91,22 @@ export function SavePresetControl({ className }: { className?: string }) {
 
   return (
     <div className={cn('flex items-center gap-2', className)}>
-      <span
-        className="hidden items-center gap-2 rounded-full bg-cloud py-1 pr-3 pl-1 text-sm font-medium text-ink float-sm tabular-nums md:inline-flex"
-        aria-label={t('chipLabel', { count, max: MAX_PRESETS_PER_USER })}
-        data-testid="preset-chip"
-      >
-        <span
-          aria-hidden
-          className="grid size-[30px] place-items-center rounded-full bg-sky text-cloud"
-        >
-          <BookmarkIcon className="size-4" />
-        </span>
-        <span aria-hidden>{t('chip', { count, max: MAX_PRESETS_PER_USER })}</span>
-      </span>
       <button
         type="button"
         onClick={onClick}
         aria-label={full ? t('manageLabel', { max: MAX_PRESETS_PER_USER }) : t('saveLabel')}
+        aria-describedby={countId}
+        data-testid="preset-save"
         className="inline-flex h-11 items-center gap-2 rounded-full bg-cloud px-3.5 text-sm font-medium text-ink float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:px-4"
       >
         <BookmarkIcon className="size-[18px]" />
         <span>{t('save')}</span>
-        {/* Phones: the count rides on the button instead of the separate chip. */}
-        <span aria-hidden className="text-xs text-muted tabular-nums md:hidden">
+        {/* The count rides on the button (one control on every screen size). */}
+        <span aria-hidden className="text-xs text-muted tabular-nums">
           {count}/{MAX_PRESETS_PER_USER}
+        </span>
+        <span id={countId} className="sr-only">
+          {t('chipLabel', { count, max: MAX_PRESETS_PER_USER })}
         </span>
       </button>
       <PresetNameModal

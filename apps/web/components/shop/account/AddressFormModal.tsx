@@ -59,6 +59,8 @@ export interface AddressFormModalProps {
   address?: Address;
   /** The first address always becomes the default, so the checkbox is hidden. */
   isFirst: boolean;
+  /** After a successful save, with the full address list the api returned. */
+  onSaved?: (addresses: Address[]) => void;
 }
 
 /** Add/edit address. Bottom sheet on phones (Modal), centred card from 768px. */
@@ -68,7 +70,7 @@ export function AddressFormModal(props: AddressFormModalProps) {
   return <AddressFormDialog key={props.address?.id ?? 'new'} {...props} />;
 }
 
-function AddressFormDialog({ open, onClose, address, isFirst }: AddressFormModalProps) {
+function AddressFormDialog({ open, onClose, address, isFirst, onSaved }: AddressFormModalProps) {
   const t = useTranslations('Address');
   const tCommon = useTranslations('Common');
   const tProvince = useTranslations('Province');
@@ -108,16 +110,18 @@ function AddressFormDialog({ open, onClose, address, isFirst }: AddressFormModal
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
+      let saved: Address[];
       if (address) {
         const { isDefault: _ignored, ...body } = toAddressRequest(values);
         // PATCH skips omitted fields, so a cleared note is sent as "" to actually clear it.
-        await updateAddress.mutateAsync({
+        saved = await updateAddress.mutateAsync({
           id: address.id,
           body: { ...body, note: body.note ?? '' },
         });
       } else {
-        await createAddress.mutateAsync(toAddressRequest(values));
+        saved = await createAddress.mutateAsync(toAddressRequest(values));
       }
+      onSaved?.(saved);
       toast(address ? t('updated') : t('added'), { tone: 'success' });
       onClose();
     } catch (error) {

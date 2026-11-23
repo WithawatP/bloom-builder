@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutModeFor } from '@/lib/builder/layout-mode';
 import {
+  BASE_POLAR,
   BOB,
   CAMERA_RULES,
   cameraModeFor,
@@ -25,11 +26,17 @@ describe('camera rules by screen size', () => {
     expect(mode(1920, 1080)).toBe('desktop');
   });
 
-  it('compact: ±25° horizontally, ±10° vertically', () => {
-    const { compact } = CAMERA_RULES;
+  it('compact: ±25° horizontally; looks down into the bouquet as far as desktop, 10° below the default', () => {
+    const { compact, desktop } = CAMERA_RULES;
     expect(toDeg(compact.minAzimuth)).toBe(-25);
     expect(toDeg(compact.maxAzimuth)).toBe(25);
-    expect(toDeg(compact.maxPolar - compact.minPolar)).toBe(20);
+    expect(compact.minPolar).toBe(desktop.minPolar);
+    expect(toDeg(compact.minPolar)).toBe(55);
+    expect(toDeg(BASE_POLAR)).toBe(84);
+    expect(toDeg(compact.maxPolar)).toBe(94);
+    // The default (and reset) view is inside the range.
+    expect(BASE_POLAR).toBeGreaterThan(compact.minPolar);
+    expect(BASE_POLAR).toBeLessThan(compact.maxPolar);
   });
 
   it('desktop: free horizontal orbit, never top-down and never from below', () => {

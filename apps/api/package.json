@@ -9,6 +9,9 @@
     "start": "nest start",
     "start:prod": "node dist/main",
     "seed": "ts-node --transpile-only src/seed/main.ts",
+    "cleanup:e2e": "ts-node --transpile-only src/scripts/cleanup-e2e.main.ts",
+    "restock": "ts-node --transpile-only src/scripts/restock.main.ts",
+    "migrate:snapshot-keys": "ts-node --transpile-only src/scripts/snapshot-keys.main.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
@@ -23,7 +26,9 @@
     "@nestjs/mongoose": "^12.0.1",
     "@nestjs/passport": "^12.0.2",
     "@nestjs/platform-express": "^12.5.0",
+    "@nestjs/schedule": "^12.0.4",
     "@nestjs/swagger": "^12.1.2",
+    "@vercel/blob": "^2.9.0",
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "mongoose": "^9.12.1",
@@ -31,6 +36,7 @@
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "stripe": "^23.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

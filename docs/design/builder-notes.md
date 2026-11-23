@@ -191,6 +191,26 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   what was left out (sold-out / short flowers) or replaced (discontinued paper/ribbon).
 - The bouquet in progress is persisted in sessionStorage (`bb_bouquet`: stems, paper, ribbon) and
   rehydrated after mount (`rehydrateBouquet`), so login round trips and reloads keep it.
-- e2e: `pnpm --filter web e2e` (Playwright, against the running dev servers; registers a fresh
-  customer per run): sign in → arrange → save → clear → load → delete, desktop and mobile.
+- e2e: `pnpm --filter web e2e` (Playwright: its own api on :4200 against the Atlas test database,
+  the web dev server is shared; registers a fresh customer per run): sign in → arrange → save → clear → load → delete, desktop and mobile.
   `SCREENS=1` also writes review screenshots to `docs/review/<branch>/presets/`.
+- (M4) Each card also has **Order this bouquet**: in the builder it loads the preset (same
+  confirm/skip toasts) and then starts the Order flow with `sourcePresetId`; on /account/presets it
+  goes to `/builder?preset=:id&order=1`. Disabled when no stem can be added today.
+
+## Checkout (M4)
+
+- Order button (`useStartOrder`): clears the stem selection, waits two frames (600 ms more after a
+  preset load so the fade-in finishes), then `captureBouquetSnapshot` — `SnapshotCapture` renders one
+  800×800 frame from the standard front camera (`fitDistance(1)`, `BASE_POLAR`, azimuth 0) by
+  resizing the drawing buffer for that render only, so the visitor's own view never moves. Without
+  WebGL a flat 2D picture stands in. The snapshot goes to sessionStorage (`bb_checkout`), the bouquet
+  is already in `bb_bouquet`.
+- `/checkout`: the price shown uses the shared pricing function with the address's zone fee (display
+  only; the api recomputes). Addresses are added in place with `AddressFormModal` (`onSaved` picks
+  the new one) instead of a round trip to /account/addresses.
+- `/orders/:id` is also the payment screen: `bb_payment` holds what GET /me/orders/:id does not give
+  (mock payment id / Stripe client secret). Paid → success banner, builder stems cleared (paper and
+  ribbon kept); expired → retry, the bouquet stays.
+- e2e (test database): `e2e/checkout.spec.ts` (success → /orders, failure → stock back);
+  `SCREENS=1 … checkout-screens` writes `docs/review/<branch>/checkout/`.

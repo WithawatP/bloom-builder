@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { AuthResponse, RegisterRequest, UserRole } from '@bloom-builder/shared';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { type Connection, Types } from 'mongoose';
@@ -13,17 +13,26 @@ export interface TestContext {
   replSet: MongoMemoryReplSet;
 }
 
+export interface TestAppOptions {
+  /** Extra environment for this app (set before AppModule loads), e.g. STRIPE_WEBHOOK_SECRET. */
+  env?: Record<string, string>;
+  /** Override providers, e.g. the payment provider. */
+  configure?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+}
+
 /** Boots the full AppModule against an in-memory replica set rs0 (same as production topology). */
-export async function createTestApp(): Promise<TestContext> {
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestContext> {
   const replSet = await MongoMemoryReplSet.create({ replSet: { name: 'rs0', count: 1 } });
   process.env.MONGODB_URI = replSet.getUri('bloom_builder_test');
+  Object.assign(process.env, options.env);
 
   // Imported after MONGODB_URI is set: ConfigModule validates env when the module loads.
   const { AppModule } = await import('../../src/app.module.js');
   const { setupApp } = await import('../../src/app.setup.js');
 
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<INestApplication<App>>();
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  const moduleRef = await (options.configure?.(builder) ?? builder).compile();
+  const app = moduleRef.createNestApplication<INestApplication<App>>({ rawBody: true });
   setupApp(app);
   await app.init();
   const connection = app.get<Connection>(getConnectionToken());

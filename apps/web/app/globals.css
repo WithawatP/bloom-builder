@@ -88,6 +88,10 @@
   --animate-soft-pulse: soft-pulse 1.6s ease-in-out infinite;
   /* Stem counter when the bouquet is full: shakes twice, 200ms each (DESIGN.md §6). */
   --animate-shake: shake 200ms cubic-bezier(0.2, 0.8, 0.2, 1) 2;
+  /* A dragged flower card (desktop): its copy under the pointer shrinks in (DESIGN.md §8). */
+  --animate-card-lift: card-lift 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* "More to the right" arrow on a sideways card row: a soft 4px nudge (DESIGN.md §8). */
+  --animate-nudge-x: nudge-x 1.4s ease-in-out infinite;
 
   @keyframes sheet-in {
     from {
@@ -111,6 +115,16 @@
       transform: translateX(-4px);
     }
     75% {
+      transform: translateX(4px);
+    }
+  }
+  @keyframes card-lift {
+    from {
+      scale: 1.35;
+    }
+  }
+  @keyframes nudge-x {
+    50% {
       transform: translateX(4px);
     }
   }
@@ -171,6 +185,60 @@
   :focus-visible {
     outline: 3px solid rgba(139, 143, 60, 0.55);
     outline-offset: 3px;
+  }
+
+  /*
+   * Cursors (M4.3, DESIGN.md §8): everything that can be pressed shows the pointer — buttons, links,
+   * button-like roles (chips, cards, menu items, tabs), the labels of inputs, <summary>, <select> —
+   * and anything disabled shows not-allowed. Text fields keep the text cursor even inside a label.
+   * The 3D scene sets grab / grabbing on its canvas itself.
+   */
+  button,
+  a[href],
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='option'],
+  [role='radio'],
+  [role='checkbox'],
+  [role='switch'],
+  summary,
+  select,
+  label[for],
+  label:has(input, select, textarea),
+  input:is(
+    [type='checkbox'],
+    [type='radio'],
+    [type='file'],
+    [type='range'],
+    [type='color'],
+    [type='button'],
+    [type='submit'],
+    [type='reset']
+  ) {
+    cursor: pointer;
+  }
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='file'],
+    [type='range'],
+    [type='color'],
+    [type='button'],
+    [type='submit'],
+    [type='reset']
+  ),
+  textarea {
+    cursor: auto;
+  }
+  /* (two :is() groups: outranks `a[href]` and `label:has(…)` above) */
+  :is(a, button, input, select, textarea, summary, label, [role]):is(
+    :disabled,
+    [aria-disabled='true'],
+    :has(> input:disabled)
+  ) {
+    cursor: not-allowed;
   }
 
   /* No page scroll behind an open modal / sheet. */

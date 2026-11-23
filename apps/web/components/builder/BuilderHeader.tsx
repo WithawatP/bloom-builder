@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { AccountControls } from '@/components/shop/AccountControls';
+import { BackButton } from '@/components/shop/BackButton';
 import { LanguageSwitcher } from '@/components/shop/LanguageSwitcher';
 import { Link } from '@/i18n/navigation';
 import { routes } from '@/lib/routes';
@@ -17,7 +18,7 @@ export function BuilderHeader() {
   const tNav = useTranslations('Nav');
 
   return (
-    <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-2 md:px-6 desk:px-11 desk:pt-7 desk:pb-3 short:pt-2 short:pb-1">
+    <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2.5 pb-1 md:px-6 md:pt-3 md:pb-2 desk:px-11 desk:pt-7 desk:pb-3 short:pt-2 short:pb-1">
       <a
         href="#builder-main"
         className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
@@ -25,10 +26,12 @@ export function BuilderHeader() {
         {tNav('skipToContent')}
       </a>
       <div className="flex min-w-0 items-center gap-2.5 desk:gap-3">
+        {/* Mobile layout: ← home (the bouquet waits in sessionStorage); desktop: the logo box. */}
+        <BackButton to={routes.home} className="desk:hidden" />
         <Link
           href={routes.home}
           aria-label={t('home')}
-          className="grid size-[38px] shrink-0 place-items-center rounded-[14px] bg-cloud text-ink float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md desk:size-11 desk:rounded-field"
+          className="hidden size-[38px] shrink-0 place-items-center rounded-[14px] bg-cloud text-ink float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md desk:grid desk:size-11 desk:rounded-field"
         >
           <FlowerIcon className="size-[19px] desk:size-[22px]" />
         </Link>

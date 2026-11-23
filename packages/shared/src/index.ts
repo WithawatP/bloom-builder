@@ -13,4 +13,5 @@ export * from './delivery-zone';
 export * from './catalog';
 export * from './slots';
 export * from './preset';
+export * from './order';
 export * from './theme';

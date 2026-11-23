@@ -52,10 +52,16 @@ export function MobileNav({ open, onClose }: { open: boolean; onClose: () => voi
       {status === 'authenticated' && (
         <div className="mt-5 flex flex-col gap-1 border-t border-line pt-5">
           <p className="px-4 pb-2 text-sm text-muted">{user?.name}</p>
-          {(['profile', 'addresses'] as const).map((key) => (
+          {(
+            [
+              ['profile', routes.profile],
+              ['addresses', routes.addresses],
+              ['orders', routes.orders],
+            ] as const
+          ).map(([key, href]) => (
             <Link
               key={key}
-              href={key === 'profile' ? routes.profile : routes.addresses}
+              href={href}
               onClick={onClose}
               className="flex min-h-12 items-center rounded-field px-4 text-base text-ink hover:bg-cloud-2"
             >

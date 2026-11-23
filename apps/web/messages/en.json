@@ -32,7 +32,11 @@
     "account": "Account",
     "profile": "Profile",
     "addresses": "Addresses",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "myOrders": "My orders",
+    "myPresets": "My presets",
+    "admin": "Back office",
+    "back": "Back"
   },
   "Language": {
     "label": "Language",
@@ -54,14 +58,32 @@
     "profile": "Profile",
     "addresses": "Delivery addresses",
     "login": "Sign in",
-    "register": "Create account"
+    "register": "Create account",
+    "checkout": "Checkout",
+    "order": "Order"
   },
   "Home": {
-    "title": "Arrange your bouquet, one stem at a time",
-    "lead": "Pick each flower, watch it float into the bouquet in 3D, then choose a wrapping paper and ribbon to match.",
+    "title": "Build a bouquet, <nb>stem by stem</nb>",
+    "lead": "Pick each flower, watch it float into a 3D bouquet, then add paper and ribbon.",
     "cta": "Start arranging",
-    "note": "Delivery in {provinces} · Up to {max} stems per bouquet",
-    "and": " and "
+    "continue": "Continue from this bouquet",
+    "shuffle": "Shuffle",
+    "shuffled": "Now showing {name}",
+    "sample": "Sample bouquet · {name}",
+    "sceneLabel": "{name} on a cloud — drag to turn it",
+    "rulesLabel": "Rules",
+    "rules": {
+      "stems": "Up to {max} stems",
+      "wrap": "Pick paper and ribbon",
+      "delivery": "Delivery: {provinces}"
+    },
+    "bouquets": {
+      "peach-tulips": "Peach tulips",
+      "tulips-and-roses": "Tulips and pink roses",
+      "white-garden": "White garden",
+      "sky-blue": "Clear sky",
+      "red-tulips": "Tulips and red roses"
+    }
   },
   "Builder": {
     "title": "Bouquet Room",
@@ -130,7 +152,6 @@
     "orderLabel": "Order, total {total} baht",
     "excludesDelivery": "Delivery not included",
     "needStem": "Add at least one stem to order",
-    "orderSoon": "Ordering opens soon",
     "toast": {
       "bouquetFull": "The bouquet is full (up to {max} stems)",
       "notEnoughStock": "Only {count} {name} left",
@@ -142,19 +163,30 @@
       "loading": "Loading the 3D scene",
       "noWebgl": "This device can't show the 3D scene, but you can still pick flowers and see the price from the panel"
     },
-    "seePresets": "Manage on my account page"
+    "seePresets": "Manage on my account page",
+    "dragHintDesktop": "Drag a flower card onto the bouquet, or a flower onto another to swap them · tap one, then the bin, to remove it"
   },
   "Orders": {
     "title": "Orders",
     "empty": "You have no paid orders yet.",
-    "startArranging": "Start arranging"
+    "startArranging": "Start arranging",
+    "loadError": "We couldn't load your orders.",
+    "deliveryOn": "Delivery {date} · {slot}",
+    "stems": "{count, plural, one {# stem} other {# stems}}",
+    "sortLabel": "Sort by",
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "price_desc": "Price: high to low",
+      "price_asc": "Price: low to high"
+    },
+    "count": "{count, plural, one {# order} other {# orders}}"
   },
   "Presets": {
     "title": "My presets",
     "empty": "No presets yet. Arrange a bouquet and save up to {max} designs.",
     "startArranging": "Start arranging",
     "count": "{count} of {max} saved",
-    "chip": "Preset {count}/{max}",
     "chipLabel": "{count} of {max} bouquets saved",
     "save": "Save",
     "saveLabel": "Save this bouquet as a preset",
@@ -204,7 +236,20 @@
     "paperReplaced": "{from} paper is no longer sold: using {to}",
     "ribbonReplaced": "{from} ribbon is no longer sold: using {to}",
     "notFound": "That preset no longer exists",
-    "loadError": "Couldn't load your presets"
+    "loadError": "Couldn't load your presets",
+    "orderThis": "Order",
+    "orderThisLabel": "Order “{name}”",
+    "priceToday": "Today",
+    "savedAgo": {
+      "now": "Saved just now",
+      "minute": "Saved {n, plural, one {# minute} other {# minutes}} ago",
+      "hour": "Saved {n, plural, one {# hour} other {# hours}} ago",
+      "yesterday": "Saved yesterday",
+      "day": "Saved {n, plural, one {# day} other {# days}} ago",
+      "week": "Saved {n, plural, one {# week} other {# weeks}} ago",
+      "month": "Saved {n, plural, one {# month} other {# months}} ago",
+      "year": "Saved {n, plural, one {# year} other {# years}} ago"
+    }
   },
   "Validation": {
     "required": "Please fill in this field",
@@ -245,7 +290,8 @@
     "nav": {
       "profile": "Profile",
       "addresses": "Addresses",
-      "presets": "Presets"
+      "presets": "Presets",
+      "orders": "Orders"
     }
   },
   "Profile": {
@@ -330,6 +376,153 @@
     "UNKNOWN": "An unknown error occurred",
     "PRESET_LIMIT": "You already have {max} saved bouquets. Delete or overwrite one to save this one",
     "PRESET_SLOT_TAKEN": "Two flowers are in the same spot",
-    "PRESET_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available"
+    "PRESET_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available",
+    "CHECKOUT_UNKNOWN_ITEM": "A flower, paper or ribbon in this bouquet is no longer available",
+    "CHECKOUT_ADDRESS_INVALID": "Please choose one of your delivery addresses",
+    "CHECKOUT_DELIVERY_DATE_INVALID": "Please choose a delivery date between tomorrow and {max} days ahead",
+    "CHECKOUT_OUT_OF_STOCK": "Some flowers don't have enough stems left for this delivery date",
+    "SNAPSHOT_INVALID": "We couldn't attach the bouquet picture. Please go back and try again",
+    "PAYMENT_PROVIDER_ERROR": "The payment service isn't responding. Nothing was charged — please try again",
+    "WEBHOOK_SIGNATURE_INVALID": "Invalid payment notification"
+  },
+  "Checkout": {
+    "title": "Checkout",
+    "loading": "Loading checkout",
+    "loadError": "We couldn't load the shop. Please try again.",
+    "empty": "Your bouquet is empty. Arrange one first.",
+    "toBuilder": "Arrange a bouquet",
+    "pay": "Pay",
+    "payTotal": "Pay {total}",
+    "reserveNote": "When you press Pay, we hold the flowers for you for {minutes} minutes",
+    "bouquet": {
+      "title": "Your bouquet",
+      "edit": "Edit",
+      "snapshotAlt": "Your bouquet",
+      "paper": "Paper: {name}",
+      "ribbon": "Ribbon: {name}"
+    },
+    "address": {
+      "title": "Deliver to",
+      "add": "Add address",
+      "none": "Add a delivery address in Bangkok or Pathum Thani.",
+      "default": "Default",
+      "fee": "Delivery {fee}",
+      "change": "Change",
+      "changeLabel": "Change the delivery address",
+      "pickTitle": "Choose a delivery address"
+    },
+    "delivery": {
+      "title": "Delivery date and time",
+      "date": "Delivery date",
+      "slot": "Time",
+      "slotPlaceholder": "Choose a time",
+      "choose": "Choose delivery date and time",
+      "slotRequired": "Choose a time slot first"
+    },
+    "card": {
+      "title": "Card message",
+      "label": "Message on the card",
+      "hint": "Optional — we'll handwrite it on a small card.",
+      "placeholder": "Happy birthday!",
+      "count": "{count}/{max}"
+    },
+    "price": {
+      "title": "Price",
+      "stems": "Flowers",
+      "paper": "Paper",
+      "ribbon": "Ribbon",
+      "arrangement": "Arranging",
+      "delivery": "Delivery ({province})",
+      "deliveryPending": "Delivery",
+      "total": "Total"
+    },
+    "shortage": {
+      "title": "Some flowers ran short for this date",
+      "soldOut": "{name}: sold out (you need {needed})",
+      "short": "{name}: {available} left (you need {needed})",
+      "hint": "Nothing was reserved. Edit the bouquet, or pick another date.",
+      "back": "Edit the bouquet"
+    },
+    "missing": {
+      "title": "Still missing",
+      "address": "No delivery address chosen yet",
+      "slot": "No delivery time chosen yet",
+      "one": "Missing: {item}",
+      "many": "{count, plural, one {# thing} other {# things}} missing",
+      "short": {
+        "addressId": "delivery address",
+        "deliverySlot": "delivery time"
+      }
+    }
+  },
+  "OrderStatus": {
+    "pending_payment": "Awaiting payment",
+    "paid": "Paid",
+    "preparing": "Preparing",
+    "out_for_delivery": "Out for delivery",
+    "delivered": "Delivered",
+    "cancelled": "Cancelled",
+    "expired": "Expired"
+  },
+  "Payment": {
+    "waiting": "Waiting for your payment. This page updates by itself.",
+    "reservedFor": "Stems held for {time}",
+    "timeUp": "Time's up — finishing up…",
+    "oneMinuteLeft": "One minute left to pay",
+    "mock": {
+      "qrLabel": "Test QR code (not a real payment)",
+      "note": "Test mode: no money moves. Choose an outcome.",
+      "succeed": "Simulate a successful payment",
+      "fail": "Simulate a failed payment"
+    },
+    "stripe": {
+      "note": "Pay with PromptPay: scan the QR code in your banking app.",
+      "pay": "Pay with PromptPay",
+      "failed": "The payment didn't go through. You can try again.",
+      "unavailable": "The payment window couldn't open. Please try again.",
+      "loadFailed": "Couldn't load the payment system (Stripe). Check your connection, or turn off a blocker for this site, then try again.",
+      "reload": "Try again"
+    },
+    "amount": "Amount due"
+  },
+  "OrderPage": {
+    "loadingTitle": "Loading order",
+    "notFoundTitle": "Order not found",
+    "notFound": "We couldn't find this order.",
+    "toOrders": "My orders",
+    "loadError": "We couldn't load this order.",
+    "payTitle": "Pay for your bouquet",
+    "expiredTitle": "Payment time ran out",
+    "failedBody": "The payment didn't go through, so the order was cancelled and the stems went back to the shop. Your bouquet is still in the bouquet room.",
+    "expiredBody": "The 15 minutes to pay ran out, so the stems went back to the shop. Your bouquet is still in the bouquet room.",
+    "tryAgain": "Try again",
+    "editBouquet": "Edit the bouquet",
+    "successTitle": "Order placed",
+    "title": "Order {orderNo}",
+    "successBody": "Thank you! We've got your bouquet.",
+    "arrangeAnother": "Arrange another bouquet",
+    "snapshotAlt": "Bouquet of order {orderNo}",
+    "placedAt": "Placed {at}",
+    "paper": "Paper: {name}",
+    "ribbon": "Ribbon: {name}",
+    "deliveryFee": "Delivery ({province})",
+    "when": "Delivery",
+    "card": "Card message",
+    "noCard": "No card message",
+    "timeline": "Status",
+    "failedTitle": "Payment failed",
+    "deliverTo": "Deliver to",
+    "total": "Total",
+    "priceDetails": "Price details",
+    "items": "In this bouquet · {count, plural, one {# stem} other {# stems}}",
+    "stopped": {
+      "expired": "Payment time ran out · the flowers went back to the shop",
+      "failed": "Payment failed · the flowers went back to the shop",
+      "cancelled": "This order was cancelled"
+    }
+  },
+  "BouquetLines": {
+    "showAll": "Show all ({count})",
+    "showLess": "Show less"
   }
 }

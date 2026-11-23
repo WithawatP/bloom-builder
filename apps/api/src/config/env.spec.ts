@@ -1,4 +1,14 @@
-import { DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET, validateEnv } from './env';
+import { DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET, validateEnv, webOrigins } from './env';
+
+describe('webOrigins', () => {
+  it('reads one origin or a comma-separated list (pnpm dev:lan)', () => {
+    expect(webOrigins('http://localhost:3000')).toEqual(['http://localhost:3000']);
+    expect(webOrigins(' http://localhost:3000, http://192.168.1.20:3000/ ,')).toEqual([
+      'http://localhost:3000',
+      'http://192.168.1.20:3000',
+    ]);
+  });
+});
 
 describe('validateEnv', () => {
   const uri =
@@ -16,6 +26,67 @@ describe('validateEnv', () => {
       JWT_REFRESH_SECRET: DEV_JWT_REFRESH_SECRET,
       JWT_ACCESS_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
+      PAYMENT_PROVIDER: 'mock',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+      BLOB_READ_WRITE_TOKEN: '',
+      SNAPSHOT_DIR: expect.stringMatching(/storage[\\/]snapshots$/),
+    });
+  });
+
+  describe('payments and snapshots', () => {
+    const prod = {
+      MONGODB_URI: uri,
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: accessSecret,
+      JWT_REFRESH_SECRET: refreshSecret,
+    };
+    const stripe = {
+      PAYMENT_PROVIDER: 'stripe',
+      STRIPE_SECRET_KEY: 'sk_test_abc123',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+    };
+
+    it('treats the .env.example placeholders as unset', () => {
+      expect(
+        validateEnv({
+          MONGODB_URI: uri,
+          STRIPE_SECRET_KEY: 'sk_test_',
+          STRIPE_WEBHOOK_SECRET: 'whsec_',
+        }),
+      ).toMatchObject({
+        PAYMENT_PROVIDER: 'mock',
+        STRIPE_SECRET_KEY: '',
+        STRIPE_WEBHOOK_SECRET: '',
+      });
+    });
+
+    it('needs both Stripe keys for PAYMENT_PROVIDER=stripe', () => {
+      expect(validateEnv({ MONGODB_URI: uri, ...stripe })).toMatchObject(stripe);
+      expect(() =>
+        validateEnv({ MONGODB_URI: uri, ...stripe, STRIPE_WEBHOOK_SECRET: 'whsec_' }),
+      ).toThrow(/STRIPE_WEBHOOK_SECRET/);
+      expect(() => validateEnv({ MONGODB_URI: uri, ...stripe, STRIPE_SECRET_KEY: '' })).toThrow(
+        /STRIPE_SECRET_KEY/,
+      );
+      expect(() => validateEnv({ MONGODB_URI: uri, PAYMENT_PROVIDER: 'paypal' })).toThrow(
+        /PAYMENT_PROVIDER/,
+      );
+    });
+
+    it('allows neither the mock provider nor local snapshots in production', () => {
+      const blob = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456' };
+      expect(() => validateEnv({ ...prod, ...blob })).toThrow(/PAYMENT_PROVIDER=mock/);
+      expect(() => validateEnv({ ...prod, ...stripe })).toThrow(
+        /BLOB_READ_WRITE_TOKEN is required/,
+      );
+      expect(validateEnv({ ...prod, ...stripe, ...blob })).toMatchObject(blob);
+    });
+
+    it('checks the BLOB_READ_WRITE_TOKEN format', () => {
+      expect(() => validateEnv({ MONGODB_URI: uri, BLOB_READ_WRITE_TOKEN: 'abc' })).toThrow(
+        /BLOB_READ_WRITE_TOKEN/,
+      );
     });
   });
 
@@ -52,6 +123,10 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         JWT_ACCESS_SECRET: accessSecret,
         JWT_REFRESH_SECRET: refreshSecret,
+        PAYMENT_PROVIDER: 'stripe',
+        STRIPE_SECRET_KEY: 'sk_test_abc123',
+        STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+        BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
       }).JWT_ACCESS_SECRET,
     ).toBe(accessSecret);
   });

@@ -2,6 +2,7 @@
 // open, which stem is selected in the scene, where a new stem should fly in from, and one-shot
 // signals for the camera, the "bouquet is full" shake and the last rearrangement.
 import { type StoreApi, type UseBoundStore, create } from 'zustand';
+import type { CardDropTarget } from '@/lib/builder/card-drop';
 import type { BuilderCategory } from '@/lib/builder/types';
 
 export interface ScreenPoint {
@@ -27,6 +28,13 @@ export interface BuilderUiState {
   /** Bumped when a stem could not be added because the bouquet is full. */
   shakeNonce: number;
   arrangeEvent: ArrangeEvent | null;
+  /** A flower card dragged over the page (desktop, M4.3) and what is under the pointer. */
+  cardDrag: { flowerId: string; target: CardDropTarget | null } | null;
+  /**
+   * Registered by the scene while it is mounted: what a card let go at viewport point (x, y) would
+   * land on, or null outside the bouquet.
+   */
+  cardTargetAt: ((x: number, y: number) => CardDropTarget | null) | null;
 
   setCategory: (category: BuilderCategory) => void;
   selectStem: (stemId: string | null) => void;
@@ -38,6 +46,8 @@ export interface BuilderUiState {
   reportArrange: (
     event: { kind: 'swap'; stemId: string; otherStemId: string } | { kind: 'move'; stemId: string },
   ) => void;
+  setCardDrag: (drag: BuilderUiState['cardDrag']) => void;
+  setCardTargetAt: (resolve: BuilderUiState['cardTargetAt']) => void;
 }
 
 export function createBuilderUiStore(): UseBoundStore<StoreApi<BuilderUiState>> {
@@ -48,6 +58,8 @@ export function createBuilderUiStore(): UseBoundStore<StoreApi<BuilderUiState>> 
     camera: null,
     shakeNonce: 0,
     arrangeEvent: null,
+    cardDrag: null,
+    cardTargetAt: null,
 
     setCategory: (category) => set({ category }),
     selectStem: (selectedStemId) => set({ selectedStemId }),
@@ -68,6 +80,17 @@ export function createBuilderUiStore(): UseBoundStore<StoreApi<BuilderUiState>> 
       set((state) => ({
         arrangeEvent: { ...event, nonce: (state.arrangeEvent?.nonce ?? 0) + 1 },
       })),
+    setCardDrag(cardDrag) {
+      const now = get().cardDrag;
+      const same =
+        now === cardDrag ||
+        (now !== null &&
+          cardDrag !== null &&
+          now.flowerId === cardDrag.flowerId &&
+          JSON.stringify(now.target) === JSON.stringify(cardDrag.target));
+      if (!same) set({ cardDrag });
+    },
+    setCardTargetAt: (cardTargetAt) => set({ cardTargetAt }),
   }));
 }
 

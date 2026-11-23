@@ -1,4 +1,6 @@
-// Environment validation. Stripe / Cloudinary variables become required in M4.
+// Environment validation.
+import { resolve } from 'node:path';
+import type { PaymentProviderName } from '@bloom-builder/shared';
 
 export type NodeEnv = 'development' | 'test' | 'production';
 
@@ -6,6 +8,7 @@ export interface Env {
   NODE_ENV: NodeEnv;
   MONGODB_URI: string;
   PORT: number;
+  /** CORS origin(s) of the web app, comma-separated (see `webOrigins`). */
   WEB_ORIGIN: string;
   JWT_ACCESS_SECRET: string;
   JWT_REFRESH_SECRET: string;
@@ -13,9 +16,30 @@ export interface Env {
   JWT_ACCESS_TTL_SECONDS: number;
   /** Refresh token / session lifetime; extended on every refresh. */
   REFRESH_TOKEN_TTL_DAYS: number;
+  /** `mock` (default; never in production) or `stripe` (needs both STRIPE_* keys). */
+  PAYMENT_PROVIDER: PaymentProviderName;
+  /** '' when unset (or left at the `sk_test_` placeholder). */
+  STRIPE_SECRET_KEY: string;
+  /** '' when unset — POST /webhooks/stripe then answers 404. */
+  STRIPE_WEBHOOK_SECRET: string;
+  /** Vercel Blob read-write token (`vercel_blob_rw_…`); '' = snapshots on local disk (non-production only). */
+  BLOB_READ_WRITE_TOKEN: string;
+  /** Where local snapshots are written (gitignored). */
+  SNAPSHOT_DIR: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
+
+/**
+ * WEB_ORIGIN may list several origins, comma-separated — `pnpm dev:lan` allows both
+ * http://localhost:3000 and http://<LAN IP>:3000 (a phone on the Wi-Fi).
+ */
+export function webOrigins(value: string): string[] {
+  return value
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
 
 /** Used only outside production so `pnpm dev` / tests work without setting secrets. */
 export const DEV_JWT_ACCESS_SECRET = 'dev-only-access-secret-change-me-0123456789';
@@ -80,6 +104,42 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const accessTtl = intInRange(raw, 'JWT_ACCESS_TTL_SECONDS', 900, 60, 86_400, errors);
   const refreshTtlDays = intInRange(raw, 'REFRESH_TOKEN_TTL_DAYS', 30, 1, 365, errors);
 
+  // Payments (M4). The .env.example placeholders (`sk_test_`, `whsec_`) count as unset.
+  const unlessPlaceholder = (key: string, placeholders: string[]) => {
+    const value = str(raw, key);
+    return placeholders.includes(value) ? '' : value;
+  };
+  const provider = str(raw, 'PAYMENT_PROVIDER') || 'mock';
+  if (provider !== 'mock' && provider !== 'stripe') {
+    errors.push(`PAYMENT_PROVIDER must be stripe or mock, got "${provider}"`);
+  }
+  const stripeKey = unlessPlaceholder('STRIPE_SECRET_KEY', ['sk_test_', 'sk_live_']);
+  const stripeWebhookSecret = unlessPlaceholder('STRIPE_WEBHOOK_SECRET', ['whsec_']);
+  if (provider === 'stripe') {
+    if (!/^(sk|rk)_(test|live)_\w+$/.test(stripeKey)) {
+      errors.push('PAYMENT_PROVIDER=stripe needs STRIPE_SECRET_KEY (sk_test_…)');
+    }
+    if (!/^whsec_\w+$/.test(stripeWebhookSecret)) {
+      errors.push('PAYMENT_PROVIDER=stripe needs STRIPE_WEBHOOK_SECRET (whsec_…)');
+    }
+  }
+  if (isProduction && provider === 'mock') {
+    errors.push('PAYMENT_PROVIDER=mock is for development only; use stripe in production');
+  }
+
+  const blobToken = str(raw, 'BLOB_READ_WRITE_TOKEN');
+  if (blobToken !== '' && !/^vercel_blob_rw_[A-Za-z\d]+_[A-Za-z\d]+$/.test(blobToken)) {
+    errors.push('BLOB_READ_WRITE_TOKEN must look like vercel_blob_rw_<store>_<secret>');
+  }
+  if (isProduction && blobToken === '') {
+    errors.push(
+      'BLOB_READ_WRITE_TOKEN is required in production (local snapshot storage is dev-only)',
+    );
+  }
+  const snapshotDir = resolve(
+    str(raw, 'SNAPSHOT_DIR') || resolve(__dirname, '../../storage/snapshots'),
+  );
+
   if (errors.length > 0) {
     throw new Error(`Invalid environment:\n  - ${errors.join('\n  - ')}`);
   }
@@ -93,5 +153,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     JWT_REFRESH_SECRET: refreshSecret,
     JWT_ACCESS_TTL_SECONDS: accessTtl,
     REFRESH_TOKEN_TTL_DAYS: refreshTtlDays,
+    PAYMENT_PROVIDER: provider as PaymentProviderName,
+    STRIPE_SECRET_KEY: stripeKey,
+    STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
+    BLOB_READ_WRITE_TOKEN: blobToken,
+    SNAPSHOT_DIR: snapshotDir,
   };
 }

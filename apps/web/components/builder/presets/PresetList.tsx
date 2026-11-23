@@ -25,9 +25,12 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { useErrorText } from '@/lib/errors';
+import { relativeTime } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useDeletePreset, usePresets, useUpdatePreset } from '@/lib/queries/presets';
 import { useBuilderStore } from '@/stores/builder-store';
+import { CartIcon } from '../icons';
+import { MoreHint, useMoreToTheRight } from '../MoreHint';
 import { PresetNameModal } from './PresetNameModal';
 
 /** Where each slot's head sits in the card's small 2-3-1 picture (viewBox 0 0 64 56). */
@@ -56,7 +59,8 @@ function PresetPreview({
       viewBox="0 0 64 56"
       className={cn(
         'shrink-0 rounded-field bg-cloud-2',
-        compact ? 'size-14' : 'size-16 md:size-[72px]',
+        // As tall as the three lines beside it (24 + 28 + 16 px + gaps).
+        compact ? 'size-[76px]' : 'size-[76px] md:size-20',
       )}
     >
       {[...preset.stems]
@@ -78,6 +82,11 @@ export interface PresetListProps {
   /** What "Open" does: load into the builder, or go to the builder with the preset. */
   onOpen: (preset: Preset) => void;
   openLabel: string;
+  /**
+   * "Order this bouquet" (M4): load it into the builder and go straight to checkout. Disabled
+   * when no stem of the preset can be added today.
+   */
+  onOrder?: (preset: Preset) => void;
   /** builder: compact cards, a sideways row in the mobile layout; account: a full list. */
   variant: 'builder' | 'account';
 }
@@ -86,13 +95,14 @@ export interface PresetListProps {
  * The customer's presets (SPEC §6): name, stems, today's price and state per card, Open, and a
  * menu to rename, overwrite with the bouquet in progress, or delete (each confirmed).
  */
-export function PresetList({ catalog, onOpen, openLabel, variant }: PresetListProps) {
+export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: PresetListProps) {
   const t = useTranslations('Presets');
   const tCommon = useTranslations('Common');
   const locale = useLocale() as Locale;
   const toast = useToast();
   const errorText = useErrorText();
   const presets = usePresets();
+  const [row, more] = useMoreToTheRight<HTMLUListElement>();
   const update = useUpdatePreset();
   const remove = useDeletePreset();
   const [renaming, setRenaming] = useState<Preset | null>(null);
@@ -179,116 +189,147 @@ export function PresetList({ catalog, onOpen, openLabel, variant }: PresetListPr
 
   return (
     <>
-      <ul
-        aria-label={t('title')}
-        className={cn(
-          variant === 'builder'
-            ? // Mobile layout: one sideways row like the other tabs; desktop: a column.
-              '-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3 desk:mx-0 desk:flex-col desk:overflow-visible desk:px-0 desk:pb-1'
-            : 'grid gap-4 md:grid-cols-2',
-        )}
-      >
-        {list.map((preset) => {
-          const { availability } = preset;
-          const statusDot: ChipDot =
-            availability.status === 'ok'
-              ? 'olive'
-              : availability.status === 'sold_out'
-                ? 'danger'
-                : 'salmon';
-          const statusText =
-            availability.status === 'ok'
-              ? t('status.ok')
-              : availability.status === 'sold_out'
-                ? t('status.sold_out', {
-                    names: availability.soldOutFlowers
-                      .map((f) => name(f.name, t('unknownFlower')))
-                      .join(', '),
-                  })
-                : t('status.discontinued', {
-                    names: [availability.paper, availability.ribbon]
-                      .filter((o) => o !== null)
-                      .map((o) => name(o.name, t('unknownOption')))
-                      .join(', '),
-                  });
-          const compact = variant === 'builder';
-          const openButton = (
-            <Button
-              variant="secondary"
-              size="sm"
-              className={compact ? 'shrink-0' : 'mt-auto'}
-              disabled={!catalog && compact}
-              onClick={() => onOpen(preset)}
-            >
-              {openLabel}
-            </Button>
-          );
-          return (
-            <li
-              key={preset.id}
-              className={cn(variant === 'builder' && 'w-[19rem] shrink-0 snap-start desk:w-auto')}
-            >
-              <article
-                aria-label={preset.name}
-                className={cn(
-                  'flex h-full flex-col gap-3 rounded-card bg-cloud float-sm',
-                  compact ? 'p-3' : 'p-3.5 md:p-4',
-                )}
-              >
-                <div className="flex items-start gap-3">
-                  <PresetPreview preset={preset} flowers={flowers} compact={compact} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <h3 className="truncate font-medium text-ink">{preset.name}</h3>
-                    <p className="text-xs text-muted tabular-nums">
-                      {t('stems', { count: preset.stems.length })} ·{' '}
-                      {availability.priceSatang === null
-                        ? t('priceUnknown')
-                        : t('priceNow', { price: formatBaht(availability.priceSatang) })}
-                    </p>
-                    <Chip dot={statusDot} className="mt-1 max-w-full self-start">
-                      <span className="truncate">{statusText}</span>
-                    </Chip>
-                  </div>
-                  <div
-                    className={cn('flex shrink-0 flex-col items-end gap-1', !compact && 'contents')}
+      <div className="relative">
+        <ul
+          ref={row}
+          aria-label={t('title')}
+          className={cn(
+            variant === 'builder'
+              ? // Mobile layout: one sideways row like the other tabs; desktop: a column.
+                '-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3 desk:mx-0 desk:flex-col desk:overflow-visible desk:px-0 desk:pb-1'
+              : 'grid gap-4 md:grid-cols-2',
+          )}
+        >
+          {list.map((preset) => {
+            const { availability } = preset;
+            const statusDot: ChipDot =
+              availability.status === 'ok'
+                ? 'olive'
+                : availability.status === 'sold_out'
+                  ? 'danger'
+                  : 'salmon';
+            const statusText =
+              availability.status === 'ok'
+                ? t('status.ok')
+                : availability.status === 'sold_out'
+                  ? t('status.sold_out', {
+                      names: availability.soldOutFlowers
+                        .map((f) => name(f.name, t('unknownFlower')))
+                        .join(', '),
+                    })
+                  : t('status.discontinued', {
+                      names: [availability.paper, availability.ribbon]
+                        .filter((o) => o !== null)
+                        .map((o) => name(o.name, t('unknownOption')))
+                        .join(', '),
+                    });
+            const compact = variant === 'builder';
+            const saved = relativeTime(preset.updatedAt);
+            const actions = (
+              <div className={cn('flex gap-2', !compact && 'mt-auto')}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="flex-1"
+                  disabled={!catalog && compact}
+                  onClick={() => onOpen(preset)}
+                >
+                  {openLabel}
+                </Button>
+                {onOrder && (
+                  // The card's main action (M4.2): ink fill; "open" stays secondary.
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="flex-1"
+                    icon={<CartIcon className="size-4" />}
+                    disabled={(!catalog && compact) || availability.priceSatang === null}
+                    aria-label={t('orderThisLabel', { name: preset.name })}
+                    onClick={() => onOrder(preset)}
                   >
-                    <Menu
-                      label={t('more', { name: preset.name })}
-                      className="-mt-1 -mr-1"
-                      items={[
-                        {
-                          key: 'rename',
-                          label: t('rename'),
-                          icon: <Pencil strokeWidth={1.8} className="size-4" />,
-                          onSelect: () => {
-                            setRenameError(null);
-                            setRenaming(preset);
-                          },
-                        },
-                        {
-                          key: 'overwrite',
-                          label: t('overwrite'),
-                          icon: <Save strokeWidth={1.8} className="size-4" />,
-                          onSelect: () => setOverwriting(preset),
-                        },
-                        {
-                          key: 'delete',
-                          label: t('delete'),
-                          tone: 'danger',
-                          icon: <Trash2 strokeWidth={1.8} className="size-4" />,
-                          onSelect: () => setDeleting(preset),
-                        },
-                      ]}
-                    />
-                    {compact && openButton}
+                    {t('orderThis')}
+                  </Button>
+                )}
+              </div>
+            );
+            return (
+              <li
+                key={preset.id}
+                className={cn(variant === 'builder' && 'w-[19rem] shrink-0 snap-start desk:w-auto')}
+              >
+                <article
+                  aria-label={preset.name}
+                  className={cn(
+                    'flex h-full flex-col gap-3 rounded-card bg-cloud float-sm',
+                    compact ? 'p-3' : 'p-3.5 md:p-4',
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <PresetPreview preset={preset} flowers={flowers} compact={compact} />
+                    {/* Three lines beside the picture: name + menu · price + state · stems + saved. */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="min-w-0 flex-1 truncate text-base leading-6 font-medium text-ink">
+                          {preset.name}
+                        </h3>
+                        <Menu
+                          label={t('more', { name: preset.name })}
+                          className="-my-2.5 -mr-2 shrink-0"
+                          items={[
+                            {
+                              key: 'rename',
+                              label: t('rename'),
+                              icon: <Pencil strokeWidth={1.8} className="size-4" />,
+                              onSelect: () => {
+                                setRenameError(null);
+                                setRenaming(preset);
+                              },
+                            },
+                            {
+                              key: 'overwrite',
+                              label: t('overwrite'),
+                              icon: <Save strokeWidth={1.8} className="size-4" />,
+                              onSelect: () => setOverwriting(preset),
+                            },
+                            {
+                              key: 'delete',
+                              label: t('delete'),
+                              tone: 'danger',
+                              icon: <Trash2 strokeWidth={1.8} className="size-4" />,
+                              onSelect: () => setDeleting(preset),
+                            },
+                          ]}
+                        />
+                      </div>
+                      <div className="flex min-h-7 items-center justify-between gap-2">
+                        {availability.priceSatang === null ? (
+                          <p className="text-sm text-muted">{t('priceUnknown')}</p>
+                        ) : (
+                          <p className="flex shrink-0 items-baseline gap-1.5">
+                            <span className="text-xs text-muted">{t('priceToday')}</span>
+                            <span className="text-lg leading-7 font-semibold text-price tabular-nums">
+                              {formatBaht(availability.priceSatang)}
+                            </span>
+                          </p>
+                        )}
+                        <Chip dot={statusDot} className="min-w-0" title={statusText}>
+                          <span className="truncate">{statusText}</span>
+                        </Chip>
+                      </div>
+                      <p className="truncate text-xs text-muted tabular-nums">
+                        {t('stems', { count: preset.stems.length })} ·{' '}
+                        {t(`savedAgo.${saved.unit}`, { n: saved.n })}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                {!compact && openButton}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+                  {actions}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+        {variant === 'builder' && <MoreHint show={more} />}
+      </div>
 
       <PresetNameModal
         open={renaming !== null}

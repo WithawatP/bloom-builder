@@ -6,7 +6,8 @@ import { setupApp } from './app.setup';
 import type { Env } from './config/env';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: the Stripe webhook verifies its signature on the exact bytes received.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   setupApp(app);
 
   const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });

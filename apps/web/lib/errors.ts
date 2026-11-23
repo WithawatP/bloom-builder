@@ -1,4 +1,5 @@
 import {
+  DELIVERY_MAX_DAYS_AHEAD,
   ErrorCode,
   isErrorCode,
   MAX_ADDRESSES_PER_USER,
@@ -20,6 +21,7 @@ export interface ErrorMessage {
 const MESSAGE_VALUES: Partial<Record<MessageCode, Record<string, number>>> = {
   [ErrorCode.ADDRESS_LIMIT_REACHED]: { max: MAX_ADDRESSES_PER_USER },
   [ErrorCode.PRESET_LIMIT]: { max: MAX_PRESETS_PER_USER },
+  [ErrorCode.CHECKOUT_DELIVERY_DATE_INVALID]: { max: DELIVERY_MAX_DAYS_AHEAD },
 };
 
 export function messageForCode(code: string): ErrorMessage {

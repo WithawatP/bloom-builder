@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AddressesModule } from './addresses/addresses.module';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -9,6 +10,7 @@ import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
 import { FlowersModule } from './flowers/flowers.module';
 import { HealthModule } from './health/health.module';
 import { OptionsModule } from './options/options.module';
+import { OrdersModule } from './orders/orders.module';
 import { PresetsModule } from './presets/presets.module';
 import { StockModule } from './stock/stock.module';
 import { UsersModule } from './users/users.module';
@@ -16,6 +18,7 @@ import { UsersModule } from './users/users.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
     UsersModule,
@@ -27,6 +30,7 @@ import { UsersModule } from './users/users.module';
     DeliveryZonesModule,
     CatalogModule,
     PresetsModule,
+    OrdersModule,
   ],
 })
 export class AppModule {}

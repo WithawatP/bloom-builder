@@ -25,7 +25,8 @@ function knownNames(preset: Preset): Map<string, LocalizedText> {
  * (the default ones when discontinued) as one undo step, and says what was left out or replaced.
  */
 export function usePresetLoader(catalog: CatalogResponse): {
-  request: (preset: Preset) => void;
+  /** `then` runs once the preset is in the builder (e.g. "order this bouquet"). */
+  request: (preset: Preset, then?: () => void) => void;
   dialog: ReactNode;
 } {
   const t = useTranslations('Presets');
@@ -33,7 +34,7 @@ export function usePresetLoader(catalog: CatalogResponse): {
   const locale = useLocale() as Locale;
   const toast = useToast();
   const loadBouquet = useBuilderStore((s) => s.loadBouquet);
-  const [pending, setPending] = useState<Preset | null>(null);
+  const [pending, setPending] = useState<{ preset: Preset; then?: () => void } | null>(null);
 
   const apply = useCallback(
     (preset: Preset) => {
@@ -65,9 +66,11 @@ export function usePresetLoader(catalog: CatalogResponse): {
   );
 
   const request = useCallback(
-    (preset: Preset) => {
-      if (useBuilderStore.getState().stems.length === 0) apply(preset);
-      else setPending(preset);
+    (preset: Preset, then?: () => void) => {
+      if (useBuilderStore.getState().stems.length === 0) {
+        apply(preset);
+        then?.();
+      } else setPending({ preset, then });
     },
     [apply],
   );
@@ -76,7 +79,7 @@ export function usePresetLoader(catalog: CatalogResponse): {
     <Modal
       open={pending !== null}
       onClose={() => setPending(null)}
-      title={pending ? t('loadTitle', { name: pending.name }) : ''}
+      title={pending ? t('loadTitle', { name: pending.preset.name }) : ''}
       description={t('loadBody')}
       size="sm"
       footer={
@@ -86,7 +89,10 @@ export function usePresetLoader(catalog: CatalogResponse): {
           </Button>
           <Button
             onClick={() => {
-              if (pending) apply(pending);
+              if (pending) {
+                apply(pending.preset);
+                pending.then?.();
+              }
               setPending(null);
             }}
           >

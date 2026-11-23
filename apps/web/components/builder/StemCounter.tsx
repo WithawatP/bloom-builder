@@ -10,7 +10,7 @@ import { FlowerIcon } from './icons';
 /**
  * DESIGN.md §6 Stem counter. Shakes twice when a stem is refused because the bouquet is full (no
  * shake under reduced motion).
- * - `dots` (desktop): six dots (filled = ink, empty = line) + "5 / 6 ก้าน", centred over the scene.
+ * - `dots` (desktop): six dots (filled = ink, empty = line) + "5 / 6 ดอก", centred over the scene.
  * - `compact` (mobile layout): a small vertical capsule, flower icon over "5/6", on the left of
  *   the scene in one row with the tool buttons on the right, so it never covers the bouquet.
  */

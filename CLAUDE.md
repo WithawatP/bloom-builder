@@ -16,10 +16,13 @@ Portfolio e-commerce app: customers build flower bouquets in a low-poly 3D scene
 pnpm install
 cp apps/api/.env.example apps/api/.env   # set MONGODB_URI to the Atlas dev database
 pnpm dev                      # web :3000, api :4000
+pnpm dev:lan                  # the same, reachable from a phone on the Wi-Fi (prints the URL)
+pnpm preview:lan              # production build of web + api for a phone on the Wi-Fi (real speed)
 pnpm test                     # all unit tests (api: in-memory MongoDB, no network)
 pnpm --filter web e2e         # Playwright (own api on :4200 + the Atlas test database)
 pnpm lint && pnpm typecheck
 pnpm format                   # prettier (format:check in CI)
+pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 (--until=, --qty=)
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
 
@@ -41,7 +44,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - API DTOs/types are defined once in `packages/shared` and imported by both apps. In the api, use `@ZodBody(schema)` / `@ZodQuery(schema)` / `@ApiZodResponse(...)` from `apps/api/src/common/zod-openapi.ts` — they validate and document from the same schema. A field-level domain error is a zod custom issue with `params: { code }` (see `addressProvinceInputSchema`); the pipe responds with that code instead of `VALIDATION_ERROR`.
 - Auth: `@Auth()` (signed in) / `@Auth('admin')` from `apps/api/src/auth/auth.decorator.ts` on any controller. Access token = `Authorization: Bearer`; refresh token = httpOnly cookie `bb_refresh` (path `/auth`), rotated on every refresh, reuse revokes the session. The strategy re-reads user + session per request, so disable/role change/logout apply immediately.
 - Calendar dates (lot `expiresAt`, delivery date) are `YYYY-MM-DD` in Asia/Bangkok; use the helpers in `packages/shared/src/dates.ts`. Sellable stock = `SellableStockService` (`apps/api/src/stock`).
-- Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`). After the demo catalog changes, `pnpm --filter api seed -- --reset-catalog` replaces the seed-owned flowers/lots/options (admin-created rows stay).
+- Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`). After the demo catalog changes, `pnpm --filter api seed -- --reset-catalog` replaces the seed-owned flowers/lots/options (admin-created rows stay). Seed lots are dated from the day it runs; to top up an older dev/test database use `pnpm --filter api restock` (optional `-- --until=YYYY-MM-DD --qty=N`, default today + 7 and 30 stems; refuses production; re-running adds nothing while stock is enough).
 - Soft delete for flowers and customers (`deletedAt` / `isDisabled`).
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
 - 3D: until real `.glb` models exist, use placeholder primitives colored by `flower.colorHex`. Wrapping paper and ribbon are procedural meshes (color change = material color change).

@@ -66,6 +66,8 @@ export interface BuilderDebugApi {
   frames: () => number;
   /** Orbit the camera to this azimuth (radians, 0 = front, + = round to the viewer's right). */
   setAzimuth: (theta: number) => void;
+  /** The camera's angles in degrees: polar from straight up, azimuth from the front. */
+  camera: () => { polarDeg: number; azimuthDeg: number };
   /** Viewport (client) coordinates of a world point. */
   project: (point: [number, number, number]) => { x: number; y: number };
   invalidate: () => void;
@@ -107,6 +109,11 @@ export function SceneDebug() {
         const controls = get().controls as { update?: () => void } | null;
         controls?.update?.();
         invalidate();
+      },
+      camera() {
+        const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(TARGET));
+        const round = (r: number) => Math.round(THREE.MathUtils.radToDeg(r) * 10) / 10;
+        return { polarDeg: round(s.phi), azimuthDeg: round(s.theta) };
       },
       project([x, y, z]) {
         const rect = gl.domElement.getBoundingClientRect();

@@ -5,28 +5,33 @@ import {
   type CatalogResponse,
   type Locale,
   MAX_STEMS_PER_BOUQUET,
+  type Preset,
 } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
+import { type CardDropTarget, planCardDrop } from '@/lib/builder/card-drop';
 import { previewPrice } from '@/lib/builder/price';
+import { heroBouquet, heroToPreset, isHeroKey } from '@/lib/hero/bouquets';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
-import { useBuilderUiStore } from '@/stores/builder-ui-store';
+import { type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BuilderHeader } from './BuilderHeader';
 import { CategoryRail } from './CategoryRail';
 import { OptionPanel } from './OptionPanel';
 import { usePresetLoader } from './presets/usePresetLoader';
+import { useStartOrder } from './useStartOrder';
 import { SceneSkeleton, SceneSlot } from './SceneSlot';
 import { ArrangeAnnouncer, SlotPicker } from './SlotPicker';
 import { StemCounter } from './StemCounter';
 import { ToolButtons } from './ToolButtons';
 import { TotalBar } from './TotalBar';
+import { useCardDrag } from './useCardDrag';
 
 /** The /builder page (docs/SPEC.md §6, DESIGN.md §9, Figma builder frames). */
 export function BuilderView() {
@@ -90,6 +95,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const paperId = useBuilderStore((s) => s.paperId);
   const ribbonId = useBuilderStore((s) => s.ribbonId);
   const addStem = useBuilderStore((s) => s.addStem);
+  const replaceStem = useBuilderStore((s) => s.replaceStem);
   const removeStem = useBuilderStore((s) => s.removeStem);
   const undo = useBuilderStore((s) => s.undo);
   const setPaper = useBuilderStore((s) => s.setPaper);
@@ -102,22 +108,47 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const shake = useBuilderUiStore((s) => s.shake);
   const layout = useLayoutMode();
   const loader = usePresetLoader(catalog);
+  const order = useStartOrder(catalog);
+  const { request: requestPreset } = loader;
+  const { start: startOrder } = order;
+  /** "Order this bouquet": load the preset (skipped stems are reported as usual), then check out. */
+  const orderPreset = useCallback(
+    (preset: Preset) =>
+      requestPreset(preset, () => void startOrder({ sourcePresetId: preset.id, settleMs: 600 })),
+    [requestPreset, startOrder],
+  );
 
   // /builder?preset=:id (from /account/presets): load it once the presets are here, then drop
-  // the parameter so a reload does not load it again.
+  // the parameter so a reload does not load it again. `&order=1` ("order this bouquet") then goes
+  // on to checkout. /builder?hero=<key> (home page, "continue from this bouquet") loads that hero
+  // bouquet the same way.
   const presets = usePresets();
   const router = useRouter();
   const pathname = usePathname();
   const handledParam = useRef<string | null>(null);
+  const tHome = useTranslations('Home');
   useEffect(() => {
-    const presetParam = new URLSearchParams(window.location.search).get('preset');
+    const params = new URLSearchParams(window.location.search);
+    const heroParam = params.get('hero');
+    if (heroParam && handledParam.current !== `hero:${heroParam}`) {
+      handledParam.current = `hero:${heroParam}`;
+      router.replace(pathname);
+      if (isHeroKey(heroParam)) {
+        requestPreset(
+          heroToPreset(heroBouquet(heroParam), catalog, tHome(`bouquets.${heroParam}`)),
+        );
+      }
+      return;
+    }
+    const presetParam = params.get('preset');
     if (!presetParam || handledParam.current === presetParam || !presets.data) return;
     handledParam.current = presetParam;
     const preset = presets.data.find((p) => p.id === presetParam);
-    if (preset) loader.request(preset);
-    else toast(tPresets('notFound'), { tone: 'error' });
     router.replace(pathname);
-  }, [presets.data, loader, toast, router, pathname, tPresets]);
+    if (!preset) toast(tPresets('notFound'), { tone: 'error' });
+    else if (params.get('order') === '1') orderPreset(preset);
+    else requestPreset(preset);
+  }, [presets.data, requestPreset, orderPreset, toast, router, pathname, tPresets, catalog, tHome]);
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
@@ -135,27 +166,58 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
     ribbon: catalog.ribbons.find((r) => r.id === ribbonId),
   });
 
+  /** Says why a stem could not go in (the same for a click and a drop). */
+  const explainBlocked = useCallback(
+    (flower: CatalogFlower, reason: 'bouquet_full' | 'not_enough_stock' | 'sold_out') => {
+      const name = flower.name[locale];
+      if (reason === 'bouquet_full') {
+        shake();
+        toast(t('toast.bouquetFull', { max: MAX_STEMS_PER_BOUQUET }));
+      } else if (reason === 'not_enough_stock') {
+        toast(t('toast.notEnoughStock', { name, count: flower.sellableStock }));
+      } else {
+        toast(t('toast.soldOut', { name }));
+      }
+    },
+    [locale, shake, toast, t],
+  );
+
   const onAddFlower = useCallback(
     (flower: CatalogFlower, event: MouseEvent<HTMLButtonElement>) => {
       const result = addStem(flower);
-      const name = flower.name[locale];
       if (result.ok) {
         const rect = event.currentTarget.getBoundingClientRect();
         setSpawnOrigin(result.stem.id, {
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,
         });
-      } else if (result.reason === 'bouquet_full') {
-        shake();
-        toast(t('toast.bouquetFull', { max: MAX_STEMS_PER_BOUQUET }));
-      } else if (result.reason === 'not_enough_stock') {
-        toast(t('toast.notEnoughStock', { name, count: flower.sellableStock }));
       } else {
-        toast(t('toast.soldOut', { name }));
+        explainBlocked(flower, result.reason);
       }
     },
-    [addStem, locale, setSpawnOrigin, shake, toast, t],
+    [addStem, setSpawnOrigin, explainBlocked],
   );
+
+  // Desktop: drag a card onto the bouquet (M4.3). The new stem flies in from where it was let go.
+  const [tileShake, setTileShake] = useState<{ flowerId: string; nonce: number } | null>(null);
+  const onDropFlower = useCallback(
+    (flower: CatalogFlower, target: CardDropTarget | null, point: ScreenPoint) => {
+      const plan = planCardDrop(stems, flower, target);
+      if (plan.kind === 'cancel') return;
+      if (plan.kind === 'blocked') {
+        // The card that cannot go in shakes too.
+        setTileShake((s) => ({ flowerId: flower.id, nonce: (s?.nonce ?? 0) + 1 }));
+        explainBlocked(flower, plan.reason);
+        return;
+      }
+      const result =
+        plan.kind === 'add' ? addStem(flower, plan.slot) : replaceStem(plan.stemId, flower);
+      if (result.ok) setSpawnOrigin(result.stem.id, point);
+      else explainBlocked(flower, result.reason);
+    },
+    [stems, addStem, replaceStem, setSpawnOrigin, explainBlocked],
+  );
+  const cardDrag = useCardDrag({ enabled: layout === 'desktop', onDrop: onDropFlower });
 
   const removeSelected = useCallback(() => {
     if (!selectedStemId) return;
@@ -209,7 +271,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         "desk:grid-cols-[auto_minmax(380px,1fr)_auto_minmax(0,480px)] desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-x-5 desk:px-8 desk:xl:gap-x-8 desk:xl:px-11 desk:pt-2 desk:pb-8 desk:[grid-template-areas:'rail_stage_tools_panel'_'rail_stage_tools_total']",
       ].join(' ')}
     >
-      <CategoryRail className="px-6 pt-2 pb-1 [grid-area:rail] short:pt-1 short:pb-0 desk:px-0 desk:pt-4" />
+      <CategoryRail className="px-6 pt-1.5 pb-2.5 [grid-area:rail] short:pt-0 short:pb-0.5 md:pt-2 md:pb-1 desk:px-0 desk:pt-4" />
 
       <section
         aria-label={t('scene.label')}
@@ -235,7 +297,9 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           </div>
         )}
         {/* Below the canvas (not over it), so it can never cover the pedestal. */}
-        <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">{t('dragHint')}</p>
+        <p className="hidden pt-1 pb-2 text-center text-xs text-muted md:block">
+          {t(layout === 'desktop' ? 'dragHintDesktop' : 'dragHint')}
+        </p>
         <p className="sr-only">{summary}</p>
         <SlotPicker flowersById={flowersById} />
         <ArrangeAnnouncer flowersById={flowersById} />
@@ -248,7 +312,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         />
       )}
 
-      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-5 shadow-sheet [grid-area:panel] short:pt-3.5 md:px-6 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
+      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-2 shadow-sheet [grid-area:panel] md:px-6 md:pt-5 md:short:pt-3.5 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
         <OptionPanel
           category={category}
           catalog={catalog}
@@ -256,18 +320,32 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
           paperId={paperId}
           ribbonId={ribbonId}
           onAddFlower={onAddFlower}
+          flowerDrag={
+            layout === 'desktop'
+              ? {
+                  onPressStart: cardDrag.start,
+                  isDragClick: cardDrag.consumeClick,
+                  shake: tileShake,
+                }
+              : undefined
+          }
           onSelectPaper={(option) => setPaper(option.id)}
           onSelectRibbon={(option) => setRibbon(option.id)}
           onOpenPreset={loader.request}
+          onOrderPreset={orderPreset}
         />
         {loader.dialog}
+        {cardDrag.ghost}
       </div>
 
-      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:px-6 desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
+      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(8px,env(safe-area-inset-bottom))] [grid-area:total] md:px-6 md:pb-[max(12px,env(safe-area-inset-bottom))] md:short:pb-[max(6px,env(safe-area-inset-bottom))] desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
         <TotalBar
           stemCount={stems.length}
           totalSatang={price?.totalSatang ?? null}
-          onOrder={() => toast(t('orderSoon'))}
+          onOrder={() => void startOrder()}
+          // Phones show no reason line under the bar (M4.4): pressing it says why instead.
+          onUnavailable={layout === 'desktop' ? undefined : () => toast(t('needStem'))}
+          busy={order.starting}
         />
       </div>
     </div>

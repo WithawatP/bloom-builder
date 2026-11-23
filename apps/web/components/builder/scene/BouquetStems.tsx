@@ -10,20 +10,32 @@
 // Filler greenery (Fillers.tsx, lib/builder/fillers.ts) surrounds the heads and fills empty slots
 // of a large bouquet — decoration, not stems: no price, not in state, no pointer events. An empty
 // slot keeps an invisible target at its head, so tapping it (or dropping a stem on it) still works.
+// A flower card dragged from the picker (desktop, M4.3, components/builder/useCardDrag.tsx) asks
+// `cardTargetAt` what is under the pointer; while it is dragged, empty slots show faint rings and
+// the place it would land is highlighted (a ring, or the stem it would replace glows).
 import { type CatalogFlower, sceneLighting, themeColors } from '@bloom-builder/shared';
+import { Billboard } from '@react-three/drei';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { HEAD_RADIUS, headCentre, stemPose } from '@/lib/builder/bouquet-layout';
+import { CONE, gatherPoint, HEAD_RADIUS, headCentre } from '@/lib/builder/bouquet-layout';
+import type { CardDropTarget } from '@/lib/builder/card-drop';
 import { fillerPlacements } from '@/lib/builder/fillers';
-import { arrangeBouquet, type SlotIndex, type Spot, spotKey } from '@/lib/builder/slots';
+import {
+  arrangeBouquet,
+  nextFreeSlot,
+  SLOTS,
+  SMALL_LAYOUTS,
+  type SlotIndex,
+} from '@/lib/builder/slots';
 import { builderActions, type DropTarget } from '@/stores/builder-actions';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { TARGET as CAMERA_TARGET } from './CameraRig';
 import { Fillers } from './Fillers';
 import { FlowerModel } from './models/FlowerModel';
+import { type Pose, poseFor } from './poses';
 
 const DRAG_THRESHOLD_PX = 4;
 /** A drop counts on a target whose head is this close on screen (at least). */
@@ -32,30 +44,14 @@ const GLIDE_SECONDS = 0.45;
 const SELECTED_SCALE = 1.06;
 const HOVER_SCALE = 1.08;
 const UP = new THREE.Vector3(0, 1, 0);
+/** A card counts as over the bouquet within this many head radii around the heads (on screen). */
+const BOUQUET_PADDING_RADII = 2.2;
 const highlight = new THREE.Color(themeColors.olive);
 const black = new THREE.Color(0x000000);
 
-interface Pose {
-  position: THREE.Vector3;
-  quaternion: THREE.Quaternion;
-}
-
-const poseCache = new Map<string, Pose>();
-/** three.js transform of a flower standing in `spot` (cached: poses never change). */
-function poseFor(spot: Spot): Pose {
-  const key = spotKey(spot);
-  let pose = poseCache.get(key);
-  if (!pose) {
-    const { bottom, direction, spin } = stemPose(spot);
-    pose = {
-      position: new THREE.Vector3(bottom.x, bottom.y, bottom.z),
-      quaternion: new THREE.Quaternion()
-        .setFromUnitVectors(UP, new THREE.Vector3(direction.x, direction.y, direction.z))
-        .multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin)),
-    };
-    poseCache.set(key, pose);
-  }
-  return pose;
+/** The canvas cursor: grab over a stem, grabbing while one is held, pointer over a tappable slot. */
+function setCursor(canvas: HTMLCanvasElement, cursor: '' | 'grab' | 'grabbing' | 'pointer') {
+  canvas.style.cursor = cursor;
 }
 
 /** Turn the orbit controls off while a stem is dragged (they share the canvas pointer events). */
@@ -289,6 +285,7 @@ function StemNode({
     (event.target as Element | null)?.releasePointerCapture?.(event.pointerId);
     pointer.current = null;
     setOrbitEnabled(get().controls, true);
+    setCursor(gl.domElement, event.type === 'pointercancel' ? '' : 'grab');
     if (!state.moved) {
       builderActions.tapStem(stemId);
       return;
@@ -329,6 +326,7 @@ function StemNode({
           moved: false,
         };
         setOrbitEnabled(get().controls, false);
+        setCursor(gl.domElement, 'grabbing');
       }}
       onPointerMove={(event) => {
         const state = pointer.current;
@@ -351,6 +349,13 @@ function StemNode({
       }}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        if (!pointer.current) setCursor(gl.domElement, 'grab');
+      }}
+      onPointerOut={() => {
+        if (!pointer.current) setCursor(gl.domElement, '');
+      }}
     >
       <FlowerModel modelKey={flower.modelKey} colorHex={flower.colorHex} />
     </group>
@@ -362,6 +367,7 @@ const emptySlotTarget = new THREE.SphereGeometry(HEAD_RADIUS, 8, 6);
 
 function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
   const centre = headCentre({ size: 'large', slot });
+  const gl = useThree((s) => s.gl);
   return (
     <mesh
       geometry={emptySlotTarget}
@@ -370,9 +376,55 @@ function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
         event.stopPropagation();
         builderActions.tapEmptySlot(slot);
       }}
+      // Tappable only while a stem is selected (it moves there).
+      onPointerOver={() => {
+        if (useBuilderUiStore.getState().selectedStemId) setCursor(gl.domElement, 'pointer');
+      }}
+      onPointerOut={() => setCursor(gl.domElement, '')}
     >
       <meshBasicMaterial visible={false} />
     </mesh>
+  );
+}
+
+/**
+ * Where the drop targets of a card are: an empty slot (large bouquet), or the whole bouquet (a
+ * small one: one ring round its heads). Faint while a card is dragged, clear where it would land.
+ */
+function CardDropRings({
+  rings,
+}: {
+  rings: { key: string; centre: THREE.Vector3; radius: number; strong: boolean }[];
+}) {
+  return (
+    <>
+      {rings.map((ring) => (
+        <Billboard key={ring.key} position={ring.centre}>
+          <mesh renderOrder={10}>
+            <ringGeometry args={[ring.radius * 0.84, ring.radius, 48]} />
+            <meshBasicMaterial
+              color={themeColors.olive}
+              transparent
+              opacity={ring.strong ? 0.95 : 0.4}
+              depthTest={false}
+              depthWrite={false}
+            />
+          </mesh>
+          {ring.strong && (
+            <mesh renderOrder={9}>
+              <circleGeometry args={[ring.radius * 0.84, 48]} />
+              <meshBasicMaterial
+                color={themeColors.olive}
+                transparent
+                opacity={0.16}
+                depthTest={false}
+                depthWrite={false}
+              />
+            </mesh>
+          )}
+        </Billboard>
+      ))}
+    </>
   );
 }
 
@@ -396,6 +448,8 @@ export function BouquetStems({
   const root = useRef<THREE.Group>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const cardDrag = useBuilderUiStore((s) => s.cardDrag);
+  const setCardTargetAt = useBuilderUiStore((s) => s.setCardTargetAt);
   const arrangement = useMemo(() => arrangeBouquet(stems), [stems]);
   const fillers = useMemo(() => fillerPlacements(stems), [stems]);
   const stemsById = useMemo(() => new Map(stems.map((s) => [s.id, s])), [stems]);
@@ -415,8 +469,9 @@ export function BouquetStems({
     [arrangement],
   );
 
-  const findTarget = useCallback(
-    (clientX: number, clientY: number, stemId: string): DropTarget | null => {
+  /** A head (bouquet-local) on screen: its centre and drop radius in viewport pixels. */
+  const project = useCallback(
+    (head: { x: number; y: number; z: number }) => {
       const group = root.current;
       if (!group) return null;
       const rect = gl.domElement.getBoundingClientRect();
@@ -428,24 +483,150 @@ export function BouquetStems({
           y: rect.top + ((1 - v.y) / 2) * rect.height,
         };
       };
+      const centre = group.localToWorld(new THREE.Vector3(head.x, head.y, head.z));
+      const edge = toScreen(centre.clone().addScaledVector(right, HEAD_RADIUS));
+      const c = toScreen(centre);
+      const headPx = Math.hypot(edge.x - c.x, edge.y - c.y);
+      return { x: c.x, y: c.y, headPx, radius: Math.max(MIN_DROP_RADIUS_PX, headPx * 1.2) };
+    },
+    [camera, gl],
+  );
+
+  const findTarget = useCallback(
+    (clientX: number, clientY: number, stemId: string | null): DropTarget | null => {
       let best: DropTarget | null = null;
       let bestDistance = Number.POSITIVE_INFINITY;
       for (const { target, head } of targets) {
         if (target.kind === 'stem' && target.stemId === stemId) continue;
-        const centre = group.localToWorld(new THREE.Vector3(head.x, head.y, head.z));
-        const edge = toScreen(centre.clone().addScaledVector(right, HEAD_RADIUS));
-        const c = toScreen(centre);
-        const radius = Math.max(MIN_DROP_RADIUS_PX, Math.hypot(edge.x - c.x, edge.y - c.y) * 1.2);
-        const distance = Math.hypot(c.x - clientX, c.y - clientY);
-        if (distance <= radius && distance < bestDistance) {
+        const at = project(head);
+        if (!at) return null;
+        const distance = Math.hypot(at.x - clientX, at.y - clientY);
+        if (distance <= at.radius && distance < bestDistance) {
           best = target;
           bestDistance = distance;
         }
       }
       return best;
     },
-    [camera, gl, targets],
+    [project, targets],
   );
+
+  // Every head the bouquet can have (all six slots, and the small layout) and the paper down to the
+  // bow: the area a card counts as dropped "on the bouquet".
+  const allHeads = useMemo(() => {
+    const cone = CONE.large;
+    return [
+      ...SLOTS.map((slot) => headCentre({ size: 'large', slot })),
+      ...SMALL_LAYOUTS[3].map((position) => headCentre({ size: 'small', position })),
+      gatherPoint(cone),
+      { x: -cone.mouthRadiusX, y: cone.mouthY, z: 0 },
+      { x: cone.mouthRadiusX, y: cone.mouthY, z: 0 },
+    ];
+  }, []);
+  const bouquetArea = useCallback(() => {
+    const points = allHeads.map(project);
+    if (points.some((pt) => pt === null)) return null;
+    const pts = points as NonNullable<(typeof points)[number]>[];
+    const pad = Math.max(...pts.map((pt) => pt.headPx)) * BOUQUET_PADDING_RADII;
+    return {
+      left: Math.min(...pts.map((pt) => pt.x)) - pad,
+      right: Math.max(...pts.map((pt) => pt.x)) + pad,
+      top: Math.min(...pts.map((pt) => pt.y)) - pad,
+      bottom: Math.max(...pts.map((pt) => pt.y)) + pad,
+    };
+  }, [allHeads, project]);
+
+  /** What a card let go here would land on (useCardDrag): a stem, an empty slot, the bouquet. */
+  const cardTargetAt = useCallback(
+    (x: number, y: number): CardDropTarget | null => {
+      const exact = findTarget(x, y, null);
+      if (exact) return exact;
+      const area = bouquetArea();
+      if (!area) return null;
+      const inside = x >= area.left && x <= area.right && y >= area.top && y <= area.bottom;
+      return inside ? { kind: 'bouquet' } : null;
+    },
+    [findTarget, bouquetArea],
+  );
+  useEffect(() => {
+    setCardTargetAt(cardTargetAt);
+    return () => setCardTargetAt(null);
+  }, [cardTargetAt, setCardTargetAt]);
+
+  // Development only: where the targets are on screen, for the e2e drag (window.__bbBouquetTargets).
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production') return;
+    const w = window as { __bbBouquetTargets?: () => unknown };
+    w.__bbBouquetTargets = () => {
+      const area = bouquetArea();
+      const bySlot = new Map(arrangement.placements.map((pl) => [pl.slot, pl]));
+      return {
+        bouquet: area && { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 },
+        slots: SLOTS.map((slot) => {
+          const placed = bySlot.get(slot);
+          const at = project(headCentre(placed ? placed.spot : { size: 'large', slot }));
+          return { slot, x: at?.x, y: at?.y, empty: !placed };
+        }),
+      };
+    };
+    return () => {
+      delete w.__bbBouquetTargets;
+    };
+  }, [arrangement, bouquetArea, project]);
+
+  // While a card is dragged: where it can go, and where it would land now.
+  const cardTarget = cardDrag?.target ?? null;
+  const landingSlot =
+    cardTarget?.kind === 'slot'
+      ? cardTarget.slot
+      : cardTarget?.kind === 'bouquet'
+        ? nextFreeSlot(stems)
+        : null;
+  const rings = useMemo(() => {
+    if (!cardDrag) return [];
+    // On a stem: a clear ring round the one it would replace (it glows too).
+    const replaced =
+      cardTarget?.kind === 'stem'
+        ? arrangement.placements.find((pl) => pl.stemId === cardTarget.stemId)
+        : undefined;
+    const replaceRing = replaced
+      ? [
+          {
+            key: `stem-${replaced.stemId}`,
+            centre: new THREE.Vector3().copy(headCentre(replaced.spot)),
+            radius: HEAD_RADIUS * 1.45,
+            strong: true,
+          },
+        ]
+      : [];
+    if (arrangement.size === 'small') {
+      // One ring round the small bouquet: a card goes to the next free slot.
+      const heads = SMALL_LAYOUTS[3].map((position) => headCentre({ size: 'small', position }));
+      const centre = new THREE.Vector3(
+        heads.reduce((n, h) => n + h.x, 0) / heads.length,
+        heads.reduce((n, h) => n + h.y, 0) / heads.length,
+        heads.reduce((n, h) => n + h.z, 0) / heads.length,
+      );
+      const radius =
+        Math.max(...heads.map((h) => centre.distanceTo(new THREE.Vector3(h.x, h.y, h.z)))) +
+        HEAD_RADIUS * 1.6;
+      return [
+        { key: 'small', centre, radius, strong: cardTarget?.kind === 'bouquet' },
+        ...replaceRing,
+      ];
+    }
+    const slotRings = arrangement.emptySlots.map((slot) => {
+      const h = headCentre({ size: 'large', slot });
+      return {
+        key: `slot-${slot}`,
+        centre: new THREE.Vector3(h.x, h.y, h.z),
+        radius: HEAD_RADIUS * 1.25,
+        strong: slot === landingSlot,
+      };
+    });
+    return [...slotRings, ...replaceRing];
+  }, [cardDrag, arrangement, cardTarget, landingSlot]);
+  const replacing = cardTarget?.kind === 'stem' ? cardTarget.stemId : null;
 
   const drag = useMemo<DragApi>(
     () => ({
@@ -471,8 +652,12 @@ export function BouquetStems({
             stemId={placement.stemId}
             flower={flower}
             pose={poseFor(placement.spot)}
-            selected={placement.stemId === selectedStemId || placement.stemId === draggingId}
-            hovered={hoverKey === `stem:${placement.stemId}`}
+            selected={
+              placement.stemId === selectedStemId ||
+              placement.stemId === draggingId ||
+              placement.stemId === replacing
+            }
+            hovered={hoverKey === `stem:${placement.stemId}` || placement.stemId === replacing}
             reducedMotion={reducedMotion}
             onLand={onLand}
             drag={drag}
@@ -482,6 +667,7 @@ export function BouquetStems({
       {arrangement.emptySlots.map((slot) => (
         <EmptySlotTarget key={`slot-${slot}`} slot={slot} />
       ))}
+      {rings.length > 0 && <CardDropRings rings={rings} />}
       <Fillers
         placements={fillers}
         hoveredSlot={

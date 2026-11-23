@@ -9,6 +9,7 @@ const ITEMS = [
   { key: 'profile', href: routes.profile },
   { key: 'addresses', href: routes.addresses },
   { key: 'presets', href: routes.presets },
+  { key: 'orders', href: routes.orders },
 ] as const;
 
 /** Account section tabs; scrolls sideways on narrow phones instead of truncating. */

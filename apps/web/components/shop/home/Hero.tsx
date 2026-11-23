@@ -1,0 +1,242 @@
+'use client';
+
+import { DELIVERY_PROVINCES, MAX_STEMS_PER_BOUQUET } from '@bloom-builder/shared';
+import { Dices } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { isWebGLAvailable } from '@/components/builder/scene/webgl';
+import { Button, buttonClasses } from '@/components/ui/Button';
+import { Link } from '@/i18n/navigation';
+import { cn } from '@/lib/cn';
+import { type HeroKey, heroStillUrl, nextHeroKey } from '@/lib/hero/bouquets';
+import { heroChoiceScript, shuffleHero, useHeroChoice } from '@/lib/hero/choice';
+import { routes } from '@/lib/routes';
+import { useMediaQuery } from '@/lib/use-media-query';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+
+// three.js is heavy: its own chunk, fetched only after the visitor's first interaction (below).
+const HeroScene = dynamic(() => import('@/components/builder/scene/HeroScene'), {
+  ssr: false,
+  loading: () => null,
+});
+
+const STILL_ID = 'hero-still';
+const subscribeNever = () => () => {};
+/** The first interaction that wakes the scene (M4.3); a press on the bouquet loads it at once. */
+const WAKE_EVENTS = ['pointermove', 'scroll', 'touchstart', 'keydown', 'wheel'] as const;
+/** After a wake-up event, wait for a quiet moment (at most this long) before the heavy parse. */
+const WAKE_IDLE_TIMEOUT_MS = 1200;
+
+/**
+ * Loads the 3D scene after the visitor's first interaction (M4.3): a pointer move, a scroll, a
+ * touch, a key, or a press on the bouquet (that one loads it straight away). Until then the page
+ * is the still picture only, so nothing heavy runs while it loads. A wake-up from moving or
+ * scrolling waits for an idle moment, so the parse does not land in the middle of the gesture.
+ * Never when the browser cannot draw it (no WebGL) or asked to save data: the still stays then.
+ */
+function useLoadSceneOnInteraction(stage: HTMLElement | null): boolean {
+  const [load, setLoad] = useState(false);
+  useEffect(() => {
+    if (!stage) return;
+    const connection = (navigator as { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const options = { capture: true, passive: true } as const;
+    let idle = 0;
+    let done = false;
+    const stop = () => {
+      for (const type of WAKE_EVENTS) window.removeEventListener(type, wake, options);
+      stage.removeEventListener('pointerdown', go, options);
+    };
+    // The WebGL probe creates a context (slow on some phones): only when it is time to load.
+    function go() {
+      if (done) return;
+      done = true;
+      stop();
+      if (isWebGLAvailable()) setLoad(true);
+    }
+    function wake() {
+      if (done || idle) return;
+      for (const type of WAKE_EVENTS) window.removeEventListener(type, wake, options);
+      if ('requestIdleCallback' in window) {
+        idle = requestIdleCallback(go, { timeout: WAKE_IDLE_TIMEOUT_MS });
+      } else {
+        go();
+      }
+    }
+    for (const type of WAKE_EVENTS) window.addEventListener(type, wake, options);
+    stage.addEventListener('pointerdown', go, options);
+    return () => {
+      stop();
+      if (idle) cancelIdleCallback(idle);
+    };
+  }, [stage]);
+  return load;
+}
+
+/** On screen (IntersectionObserver) and the tab is open: the scene may turn by itself. */
+function useActive(el: HTMLElement | null): boolean {
+  const [onScreen, setOnScreen] = useState(false);
+  const [tabOpen, setTabOpen] = useState(true);
+  useEffect(() => {
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(!!entry?.isIntersecting), {
+      threshold: 0.15,
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  useEffect(() => {
+    const update = () => setTabOpen(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+  return onScreen && tabOpen;
+}
+
+/**
+ * Home hero as a game's start screen (M4.2): a curated bouquet on the cloud in the middle — a
+ * still first, the live 3D scene after the first interaction (M4.3), cross-faded in over it — the
+ * title, a big "start arranging"
+ * button, "continue from this bouquet" (opens it in the builder), shuffle, and the rules as chips.
+ */
+export function Hero({ initial }: { initial: HeroKey }) {
+  const t = useTranslations('Home');
+  const tProvince = useTranslations('Province');
+  const key = useHeroChoice(initial);
+  const reducedMotion = useReducedMotion();
+  const phone = useMediaQuery('(max-width: 767.98px)');
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const load = useLoadSceneOnInteraction(stage);
+  const [ready, setReady] = useState(false);
+  const active = useActive(stage);
+  // The inline script only matters in the server-rendered page; after hydration (and on client
+  // navigations) it is left out, so React never renders a <script> on the client.
+  const hydrated = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+  const [announcement, setAnnouncement] = useState('');
+
+  const name = t(`bouquets.${key}`);
+  const provinces = DELIVERY_PROVINCES.map((p) => tProvince(p)).join('/');
+
+  function shuffle() {
+    const next = nextHeroKey(key);
+    shuffleHero(key);
+    setAnnouncement(t('shuffled', { name: t(`bouquets.${next}`) }));
+  }
+
+  return (
+    // The whole start screen fits the first screen without scrolling, in Thai and English, on
+    // phones and laptops (M4.4): the section is the viewport under the site header (64 / 72px),
+    // the text keeps its size and the bouquet takes what is left — a square as big as the
+    // remaining height and width allow (container query units), at most 400 / 460 / 520px.
+    <section className="mx-auto flex h-[max(560px,calc(100svh-4rem))] w-full max-w-3xl flex-col items-center px-4 pt-1 pb-4 text-center md:h-[max(600px,calc(100svh-72px))] md:px-6 md:pt-4 md:pb-6">
+      {/* Thai has no spaces between words: the title breaks only between its two phrases. The
+          size follows the width and the height of the screen (28px on phones, up to 44px). */}
+      <h1 className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink">
+        {t.rich('title', {
+          nb: (chunk) => <span className="whitespace-nowrap">{chunk}</span>,
+        })}
+      </h1>
+      <p className="mt-2 max-w-md text-[15px] text-pretty text-muted md:text-lg">{t('lead')}</p>
+
+      {/* The bouquet on its cloud: the focal point, in the space the text leaves. */}
+      <div className="mt-1 flex min-h-[200px] w-full flex-1 items-center justify-center @container-[size]">
+        <div
+          ref={setStage}
+          role="img"
+          aria-label={t('sceneLabel', { name })}
+          data-hero-scene={ready ? 'ready' : 'still'}
+          className="relative aspect-square w-[min(100cqw,100cqh,400px)] md:w-[min(100cqw,100cqh,460px)] lg:w-[min(100cqw,100cqh,520px)]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- the inline script below may
+              repoint it before the first paint, so next/image (and its srcset) does not fit */}
+          <img
+            id={STILL_ID}
+            src={heroStillUrl(key)}
+            data-hero={initial}
+            alt=""
+            aria-hidden
+            width={720}
+            height={720}
+            fetchPriority="high"
+            suppressHydrationWarning
+            // Stays under the scene: the canvas is opaque (the page colour), so the cross-fade only
+            // fades the scene in over the same picture and the page never shows through.
+            className="absolute inset-0 size-full select-none"
+          />
+          {!hydrated && (
+            <script
+              // Picks this visit's bouquet before the first paint (lib/hero/choice.ts).
+              dangerouslySetInnerHTML={{ __html: heroChoiceScript(STILL_ID) }}
+            />
+          )}
+          {load && (
+            <div
+              aria-hidden
+              // The scene opens on the still's view (same camera, front, not turning yet), so the
+              // fade has nothing to jump; it starts turning once it is up.
+              className={cn(
+                'absolute inset-0 transition-opacity duration-500 ease-out will-change-[opacity] motion-reduce:transition-none',
+                ready ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              <HeroScene
+                bouquetKey={key}
+                label={t('sceneLabel', { name })}
+                active={active && ready}
+                reducedMotion={reducedMotion}
+                mode={phone ? 'compact' : 'desktop'}
+                onReady={() => setReady(true)}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Which bouquet this is, and shuffle. */}
+      <div className="-mt-2 flex min-h-11 items-center gap-2">
+        <span className="text-sm text-muted">{t('sample', { name })}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-mr-2 px-3"
+          icon={<Dices aria-hidden strokeWidth={1.8} className="size-[18px]" />}
+          onClick={shuffle}
+        >
+          {t('shuffle')}
+        </Button>
+        <span className="sr-only" aria-live="polite">
+          {announcement}
+        </span>
+      </div>
+
+      <div className="mt-3 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
+        <Link href={routes.builder} className={buttonClasses({ size: 'lg' })}>
+          {t('cta')}
+        </Link>
+        <Link
+          href={`${routes.builder}?hero=${key}`}
+          className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'px-8' })}
+        >
+          {t('continue')}
+        </Link>
+      </div>
+
+      <ul aria-label={t('rulesLabel')} className="mt-5 flex flex-wrap justify-center gap-2">
+        {[
+          t('rules.stems', { max: MAX_STEMS_PER_BOUQUET }),
+          t('rules.wrap'),
+          t('rules.delivery', { provinces }),
+        ].map((rule) => (
+          <li key={rule} className="rounded-full bg-cloud-2 px-3 py-1.5 text-[13px] text-muted">
+            {rule}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
