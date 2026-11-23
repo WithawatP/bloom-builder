@@ -19,7 +19,7 @@ import {
   deliverySlotSchema,
   orderSchema,
   orderStatusSchema,
-  ORDER_STATUSES,
+  type ORDER_STATUSES,
   PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
   REFUND_STATUSES,
