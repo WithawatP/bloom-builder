@@ -79,6 +79,23 @@ export const ErrorCode = {
   PAYMENT_PROVIDER_ERROR: 'PAYMENT_PROVIDER_ERROR',
   /** Stripe webhook without a valid signature (400). */
   WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+
+  // Back office (M5)
+  /**
+   * The order is no longer in the status the admin saw (someone else moved it first) (409).
+   * `details` is `{ current: OrderStatus }`.
+   */
+  ORDER_STATUS_CONFLICT: 'ORDER_STATUS_CONFLICT',
+  /** That status cannot follow the order's status (one step forward, or cancel from paid/preparing) (400). */
+  ORDER_TRANSITION_INVALID: 'ORDER_TRANSITION_INVALID',
+  /** The order has no refund to settle (409). */
+  ORDER_REFUND_NOT_REQUIRED: 'ORDER_REFUND_NOT_REQUIRED',
+  /** Writing off more stems than are left in the lot (409). `details` is `{ remaining }`. */
+  LOT_ADJUST_EXCEEDS_REMAINING: 'LOT_ADJUST_EXCEEDS_REMAINING',
+  /** An admin cannot disable their own account (400). */
+  ADMIN_SELF_DISABLE: 'ADMIN_SELF_DISABLE',
+  /** The reorder list is not exactly the options of that type (400). */
+  OPTION_REORDER_MISMATCH: 'OPTION_REORDER_MISMATCH',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

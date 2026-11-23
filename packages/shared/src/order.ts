@@ -54,11 +54,48 @@ export function isCustomerVisibleStatus(status: OrderStatus): boolean {
   return (CUSTOMER_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
 }
 
+/**
+ * Admin status flow (M5): one step forward at a time. Cancelling is allowed from paid/preparing
+ * only; it returns the stems to their lots and flags the payment for a manual refund.
+ */
+export const ORDER_STATUS_FLOW = [
+  'paid',
+  'preparing',
+  'out_for_delivery',
+  'delivered',
+] as const satisfies readonly OrderStatus[];
+
+/** The status an admin can move the order to next, or null at the end of the flow. */
+export function nextOrderStatus(status: OrderStatus): OrderStatus | null {
+  const i = (ORDER_STATUS_FLOW as readonly OrderStatus[]).indexOf(status);
+  return i >= 0 && i < ORDER_STATUS_FLOW.length - 1 ? ORDER_STATUS_FLOW[i + 1]! : null;
+}
+
+export const CANCELLABLE_ORDER_STATUSES = [
+  'paid',
+  'preparing',
+] as const satisfies readonly OrderStatus[];
+
+export function isCancellableStatus(status: OrderStatus): boolean {
+  return (CANCELLABLE_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
+}
+
+/** Orders that count as sales on the dashboard: paid and later, not cancelled. */
+export const SALES_ORDER_STATUSES = ORDER_STATUS_FLOW;
+
 export const PAYMENT_PROVIDERS = ['stripe', 'mock'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
 
 export const PAYMENT_STATUSES = ['pending', 'succeeded', 'failed', 'canceled'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/**
+ * `manual_required`: money was taken but the order will not be delivered — cancelled by an admin,
+ * or paid after it had expired (docs/SPEC.md §5). Refunding through Stripe is M7; until then an
+ * admin refunds by hand and marks it `refunded`.
+ */
+export const REFUND_STATUSES = ['none', 'manual_required', 'refunded'] as const;
+export type RefundStatus = (typeof REFUND_STATUSES)[number];
 
 // ---------- delivery ----------
 

@@ -10,7 +10,20 @@ import { toBusinessDate } from './dates';
 export const lotQuantitySchema = z.int().min(1).max(100_000);
 const lotNoteSchema = z.string().trim().max(300);
 
+/** Why stems were written off a lot (wilted, broken…). */
+export const lotAdjustmentReasonSchema = z.string().trim().min(1).max(200);
+
 // ---------- responses ----------
+
+export const stockLotAdjustmentSchema = z.object({
+  /** Stems written off. */
+  qty: z.int().positive(),
+  reason: z.string(),
+  at: isoDateTimeSchema,
+  by: objectIdSchema.nullable(),
+  byName: z.string().nullable(),
+});
+export type StockLotAdjustment = z.infer<typeof stockLotAdjustmentSchema>;
 
 export const stockLotSchema = z.object({
   id: objectIdSchema,
@@ -22,8 +35,16 @@ export const stockLotSchema = z.object({
   note: z.string().nullable(),
   /** Admin who created the lot; null for seeded lots. */
   createdBy: objectIdSchema.nullable(),
+  /** That admin's name (null for seeded lots or a deleted account). */
+  createdByName: z.string().nullable(),
   /** expiresAt is before today (Asia/Bangkok). */
   isExpired: z.boolean(),
+  /** Not expired, and the last fresh day is within LOT_EXPIRING_SOON_DAYS of today. */
+  isExpiringSoon: z.boolean(),
+  /** Stems written off (Σ adjustments). */
+  wastedQty: z.int().nonnegative(),
+  /** Write-offs, oldest first. */
+  adjustments: z.array(stockLotAdjustmentSchema),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
 });
@@ -66,3 +87,13 @@ export const updateStockLotRequestSchema = z
   .partial()
   .refine(expiresOnOrAfterReceived, expiryIssue);
 export type UpdateStockLotRequest = z.input<typeof updateStockLotRequestSchema>;
+
+/**
+ * POST /admin/flowers/:flowerId/lots/:lotId/adjustments — write stems off (wilted, broken). Lowers
+ * quantityRemaining only; quantityReceived stays what was delivered.
+ */
+export const adjustStockLotRequestSchema = z.strictObject({
+  qty: lotQuantitySchema,
+  reason: lotAdjustmentReasonSchema,
+});
+export type AdjustStockLotRequest = z.input<typeof adjustStockLotRequestSchema>;

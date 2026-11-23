@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_MESSAGE_MAX, DELIVERY_MAX_DAYS_AHEAD } from './constants';
+import { adminOrderListQuerySchema, updateOrderStatusRequestSchema } from './admin';
 import {
   checkoutRequestSchema,
   CUSTOMER_ORDER_STATUSES,
@@ -7,7 +8,10 @@ import {
   deliveryDateWindow,
   formatOrderNo,
   isCustomerVisibleStatus,
+  isCancellableStatus,
   isDeliveryDateAllowed,
+  nextOrderStatus,
+  ORDER_STATUSES,
   ORDER_NO_PATTERN,
   SNAPSHOT_MAX_DATA_URL_LENGTH,
   snapshotImageSchema,
@@ -105,5 +109,57 @@ describe('checkout request', () => {
     expect(snapshotImageSchema.safeParse('https://example.com/a.png').success).toBe(false);
     const huge = 'data:image/png;base64,' + 'A'.repeat(SNAPSHOT_MAX_DATA_URL_LENGTH);
     expect(snapshotImageSchema.safeParse(huge).success).toBe(false);
+  });
+});
+
+describe('admin status flow (M5)', () => {
+  it('moves one step forward and stops at delivered', () => {
+    expect(nextOrderStatus('paid')).toBe('preparing');
+    expect(nextOrderStatus('preparing')).toBe('out_for_delivery');
+    expect(nextOrderStatus('out_for_delivery')).toBe('delivered');
+    expect(nextOrderStatus('delivered')).toBeNull();
+    expect(nextOrderStatus('pending_payment')).toBeNull();
+    expect(nextOrderStatus('cancelled')).toBeNull();
+    expect(nextOrderStatus('expired')).toBeNull();
+  });
+
+  it('cancels from paid and preparing only', () => {
+    expect(ORDER_STATUSES.filter(isCancellableStatus)).toEqual(['paid', 'preparing']);
+  });
+
+  it('a cancellation needs a reason', () => {
+    expect(
+      updateOrderStatusRequestSchema.safeParse({ status: 'cancelled', from: 'paid' }).success,
+    ).toBe(false);
+    expect(
+      updateOrderStatusRequestSchema.safeParse({ status: 'cancelled', from: 'paid', reason: '  ' })
+        .success,
+    ).toBe(false);
+    expect(
+      updateOrderStatusRequestSchema.safeParse({
+        status: 'cancelled',
+        from: 'paid',
+        reason: 'ลูกค้าขอยกเลิก',
+      }).success,
+    ).toBe(true);
+    expect(
+      updateOrderStatusRequestSchema.safeParse({ status: 'preparing', from: 'paid' }).success,
+    ).toBe(true);
+    // Admins never move an order back to paid or pending.
+    expect(updateOrderStatusRequestSchema.safeParse({ status: 'paid', from: 'paid' }).success).toBe(
+      false,
+    );
+  });
+
+  it('admin list queries default to the nearest delivery and page 1', () => {
+    expect(adminOrderListQuerySchema.parse({})).toMatchObject({
+      sort: 'delivery_nearest',
+      page: 1,
+    });
+    expect(adminOrderListQuerySchema.parse({ page: '3', needsRefund: 'true' })).toMatchObject({
+      page: 3,
+      needsRefund: true,
+    });
+    expect(adminOrderListQuerySchema.safeParse({ page: '0' }).success).toBe(false);
   });
 });

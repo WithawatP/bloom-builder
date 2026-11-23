@@ -43,6 +43,19 @@ export type AuthProviderName = (typeof AUTH_PROVIDERS)[number];
 export const OPTION_TYPES = ['paper', 'ribbon'] as const;
 export type OptionType = (typeof OPTION_TYPES)[number];
 
+// ---- back office (M5, docs/SPEC.md §8 admin) ----
+
+/** A lot "expires soon" when its last fresh day is within this many days from today. */
+export const LOT_EXPIRING_SOON_DAYS = 2;
+/** A flower is "low on stock" when fewer stems than this are sellable tomorrow. */
+export const LOW_STOCK_STEMS = 10;
+/** Rows per page of the admin orders, customers and presets lists. */
+export const ADMIN_PAGE_SIZE = 20;
+/** The dashboard sales chart and "last 30 days" figures. */
+export const DASHBOARD_SALES_DAYS = 30;
+/** Best sellers on the dashboard. */
+export const DASHBOARD_TOP_FLOWERS = 5;
+
 /** Addresses are embedded in the user document, so their number is capped. */
 export const MAX_ADDRESSES_PER_USER = 10;
 
