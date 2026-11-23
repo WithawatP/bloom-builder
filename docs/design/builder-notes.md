@@ -193,7 +193,7 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   rehydrated after mount (`rehydrateBouquet`), so login round trips and reloads keep it.
 - e2e: `pnpm --filter web e2e` (Playwright: its own api on :4200 against the Atlas test database,
   the web dev server is shared; registers a fresh customer per run): sign in → arrange → save → clear → load → delete, desktop and mobile.
-  `SCREENS=1` also writes review screenshots to `docs/review/<branch>/presets/`.
+  Review screenshots: `SCREENS=1 pnpm --filter web e2e screens` (one spec for every area, `-g presets` for one) → `docs/review/<branch>/screens/presets/`.
 - (M4) Each card also has **Order this bouquet**: in the builder it loads the preset (same
   confirm/skip toasts) and then starts the Order flow with `sourcePresetId`; on /account/presets it
   goes to `/builder?preset=:id&order=1`. Disabled when no stem can be added today.
@@ -213,4 +213,4 @@ Bottom sheet  cloud-2, top radius 32, pt 20 · px 18, gap 14 · header h2 17/500
   (mock payment id / Stripe client secret). Paid → success banner, builder stems cleared (paper and
   ribbon kept); expired → retry, the bouquet stays.
 - e2e (test database): `e2e/checkout.spec.ts` (success → /orders, failure → stock back);
-  `SCREENS=1 … checkout-screens` writes `docs/review/<branch>/checkout/`.
+  `SCREENS=1 … e2e screens -g checkout` writes `docs/review/<branch>/screens/checkout/`.
