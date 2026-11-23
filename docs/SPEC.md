@@ -117,7 +117,8 @@ export const CARD_MESSAGE_MAX = 150;
 ```ts
 {
   _id, flowerId, quantityReceived, quantityRemaining,
-  receivedAt, expiresAt, note?, createdBy
+  receivedAt, expiresAt, note?, createdBy,
+  adjustments: [{ qty, reason, at, by }]   // (M5) ตัดของเสีย: ลด quantityRemaining เท่านั้น (conditional $gte) quantityReceived คงเดิม
 }
 // index: { flowerId: 1, receivedAt: 1 }, { expiresAt: 1 }
 ```
@@ -153,12 +154,14 @@ export const CARD_MESSAGE_MAX = 150;
   delivery: { address: {...snapshot}, date, slot, cardMessage? },
   snapshotKey,                             // (M4.4) เก็บแค่ key ของ storage (local `pending|orders/<file>` · Blob = URL ของ blob) pending → orders เมื่อจ่าย, ลบเมื่อ expired · ไม่เก็บ URL: response สร้าง `snapshotImageUrl` ตอนส่ง (local = origin ของ api ที่ client เรียกอยู่ เช่น http://<LAN IP>:4000 · Blob = URL ของ blob · expired = null) · order เก่าย้ายด้วย `pnpm --filter api migrate:snapshot-keys` · เว็บ: รูปโหลดไม่ได้ = placeholder ไอคอนช่อจาง ๆ (ไม่ใช่ไอคอนรูปเสียของเบราว์เซอร์)
   sourcePresetId?,                          // สั่งตรงจาก Preset (เก็บไว้เป็นข้อมูล)
-  payment: { provider: 'stripe'|'mock', paymentIntentId, status: 'pending'|'succeeded'|'failed'|'canceled', paidAt? },
+  payment: { provider: 'stripe'|'mock', paymentIntentId, status: 'pending'|'succeeded'|'failed'|'canceled', paidAt?,
+             refundStatus: 'none'|'manual_required'|'refunded' },   // (M5) manual_required = admin ยกเลิกหลังจ่าย หรือจ่ายหลังหมดเวลา · admin กด "คืนเงินแล้ว" → refunded (คืนผ่าน Stripe จริงใน M7)
+  cancelReason?,                            // (M5) เหตุผลที่ admin ยกเลิก
   reservationExpiresAt,
-  statusHistory: [{ status, at, by }],      // by: customer | payment | system | admin:<id>
+  statusHistory: [{ status, at, by, note? }],  // by: customer | payment | system | admin:<id> · note = เหตุผลยกเลิก
   createdAt, updatedAt
 }
-// index: { userId: 1, createdAt: -1 }, { status: 1, reservationExpiresAt: 1 }, { 'payment.paymentIntentId': 1 }
+// index: { userId: 1, createdAt: -1 }, { status: 1, reservationExpiresAt: 1 }, { 'payment.paymentIntentId': 1 }, (M5) { 'delivery.date': 1, status: 1 }, { 'payment.paidAt': 1 }
 ```
 - `counters` `{ _id: 'orderNo:YYYYMMDD', seq }` — เลข order รายวัน ($inc + upsert นอก transaction; checkout ที่ล้มทำให้เลขข้ามได้)
 - `processedEvents` `{ _id: <event id>, type, processedAt }` — webhook/mock ที่ประมวลผลแล้ว (บันทึกใน transaction เดียวกับการเปลี่ยนสถานะ)
@@ -225,7 +228,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 ```
 - field ที่ api ไม่ได้อ่าน (เช่นราคาที่ web คำนวณ) ถูกตัดทิ้ง ไม่ถูกใช้
 - Cron ทุก 1 นาที: `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
-- จ่ายสำเร็จหลัง order หมดเวลาแล้ว (กรณีแข่งกันพอดี) → order ยังเป็น `expired` แต่ `payment.status = succeeded` + log ให้คืนเงินเอง
+- จ่ายสำเร็จหลัง order หมดเวลาแล้ว (กรณีแข่งกันพอดี) → order ยังเป็น `expired` แต่ `payment.status = succeeded` + `payment.refundStatus = manual_required` (M5: ป้าย "จ่ายหลังหมดเวลา · ต้องคืนเงิน" ในหลังร้าน กรองด้วย `?needsRefund=true`) + log
 - webhook ต้อง **idempotent** (เก็บ event id ที่ประมวลผลแล้ว)
 - **Stripe.js โหลดเฉพาะหน้าชำระเงินของ order ที่ provider = `stripe`** (M4.3): `apps/web/lib/checkout/stripe.ts` เป็นที่เดียวที่แตะ `@stripe/stripe-js` — import แค่ type และ dynamic import `@stripe/stripe-js/pure` ตอนเรียก `loadStripeJs()` (entry หลักของแพ็กเกจแทรกสคริปต์ทันทีที่ import จึงห้ามใช้) · หน้าจ่ายเงินเริ่มโหลดตอนแสดงปุ่ม "จ่ายด้วยพร้อมเพย์" (ปุ่มรอจนพร้อม) · หน้าอื่นทั้งหมด (หน้าแรก, builder, checkout, order แบบ mock) ไม่มี request ไป js.stripe.com · โหลดไม่สำเร็จ (ไม่มี key, ถูกบล็อก, offline) → ข้อความ `Payment.stripe.loadFailed` (th/en) + ปุ่ม "ลองโหลดอีกครั้ง" ไม่ throw ออก console · เทส: `lib/checkout/stripe.test.ts` (loader + ห้ามไฟล์อื่น import แพ็กเกจ), `PaymentPanel.test.tsx`, e2e `stripe-js.spec.ts`
 - dev: `stripe listen --forward-to localhost:4000/webhooks/stripe`
@@ -413,18 +416,26 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 **ทุกหน้า (M4.1)**: ปุ่มบัญชีมุมขวาบน (รวม builder) → dropdown (มือถือเป็น bottom sheet): คำสั่งซื้อของฉัน / Preset ของฉัน / ที่อยู่จัดส่ง / โปรไฟล์ / ระบบหลังร้าน (admin) / ออกจากระบบ · มือถือมีปุ่ม ← ใน header ทุกหน้ายกเว้นหน้าแรก: มีประวัติในแอป → `router.back()` ไม่มี → หน้าแม่ (`/checkout` → `/builder`, `/account/orders/:id` → `/account/orders`, `/account/*` → `/builder`) · (M4.3) navbar มีแค่ จัดช่อ / Preset — คำสั่งซื้ออยู่ในเมนูบัญชีและแท็บบัญชีของฉัน (โปรไฟล์ / ที่อยู่จัดส่ง / Preset / คำสั่งซื้อ) · builder: ← ไปหน้าแรกเสมอ
 
-**แอดมิน** (`/admin/*`, ต้องเป็น role admin)
+**แอดมิน** (`/admin/*`, ต้องเป็น role admin) — M5 · desktop เป็นหลักแต่ใช้บนมือถือได้ทุกหน้า · token ชุดเดียวกับหน้าร้านแบบแบนกว่า (DESIGN.md §9) · ตัวกรองของรายการอยู่ใน URL (การ์ดแดชบอร์ดลิงก์มาแบบกรองไว้แล้ว)
+
 | Route | หน้าที่ |
 |---|---|
-| `/admin` | Dashboard |
-| `/admin/flowers` | CRUD ดอกไม้ + จัดการล็อตสต็อก (รับเข้า/ดูวันหมดอายุ) |
-| `/admin/options` | CRUD กระดาษ/โบว์ |
-| `/admin/presets` | ดู/แก้/ลบ Preset ของลูกค้า (กรองตามลูกค้า) |
-| `/admin/customers` | CRUD ลูกค้า (ระงับบัญชีแทนการลบจริง) |
-| `/admin/orders` | รายการ order + เปลี่ยนสถานะ + ดู snapshot/3D |
-| `/admin/delivery` | ค่าส่งรายจังหวัด |
+| (layout) | sidebar 240px `cloud-2` (แดชบอร์ด, คำสั่งซื้อ, ดอกไม้และสต็อก, กระดาษ/โบว์, ลูกค้า, Preset, ค่าส่ง) + ปุ่มกลับไปหน้าร้าน + บัญชี/ภาษา · จอ < 1024px: แถบบน + ปุ่มเมนูเปิด bottom sheet · ยังไม่ล็อกอิน → /login · ไม่ใช่ admin → ข้อความ "หน้านี้สำหรับผู้ดูแลร้าน" (api ตรวจ role ทุก request อยู่แล้ว) · ลิงก์ "ระบบหลังร้าน" ในเมนูบัญชีมาที่นี่ |
+| `/admin` | Dashboard (ด้านล่าง) |
+| `/admin/orders` | ตาราง (มือถือเป็นการ์ด): รูปย่อ เลข order ลูกค้า วัน/ช่วงส่ง จังหวัด ยอด สถานะ · กรองสถานะ (ค่าเริ่มต้นซ่อน `pending_payment`/`expired`) / วันส่ง / จังหวัด / "ต้องคืนเงิน" · ค้นหาเลข order หรืออีเมล · เรียง: **วันส่งใกล้สุดก่อน** (ค่าเริ่มต้น: วันนี้ขึ้นไปเรียงใกล้→ไกล ตามด้วยที่ผ่านมาแล้ว ล่าสุดก่อน) / วันส่งเก่า→ใหม่ / ใหม่→เก่า / สั่งล่าสุด · 20 รายการต่อหน้า |
+| `/admin/orders/:id` | รูป snapshot + ปุ่ม "ดูแบบ 3D" (read-only ใช้ slot + bouquet-layout + ชิ้นส่วนฉากเดียวกับ builder โหลดเมื่อกด) · รายการดอกพร้อมล็อตที่ตัด (`lotAllocations`: รับเข้า/สดถึง) · ที่อยู่/ผู้รับ/โทร · ข้อความการ์ด · ลูกค้า · ราคา · การชำระเงิน · timeline (ใคร: ลูกค้า/ระบบชำระเงิน/ระบบ/ชื่อแอดมิน + เหตุผล) · ปุ่มขั้นถัดไป (เริ่มจัดช่อ → ส่งออกแล้ว → ส่งถึงแล้ว ทีละขั้น) · ยกเลิกได้จาก paid/preparing (ยืนยัน + เหตุผล) → คืนดอกเข้าล็อตเดิม + `refundStatus = manual_required` · แถบเตือน "ต้องคืนเงิน" (ยกเลิกหลังจ่าย / จ่ายหลังหมดเวลา) + ปุ่ม "คืนเงินแล้ว" |
+| `/admin/orders/:id/print` | ใบจัดช่อ A4 (print stylesheet ซ่อนเมนูและปุ่ม): เลข order วัน/ช่วงส่ง รูป ดอก×จำนวน กระดาษ/โบว์ (สีจริง) ข้อความการ์ด ผู้รับ/ที่อยู่ |
+| `/admin/flowers` | คำอธิบาย FIFO + "สต็อกที่ขายได้" ใต้หัวเพจ · ตาราง: ชื่อ th/en สี ราคา/ดอก ขายได้ (พรุ่งนี้) ใกล้หมดอายุ (ดอก · ล็อต) ของเสีย สถานะ · มุมมอง `?view=low` (< `LOW_STOCK_STEMS`) / `expiring` / `waste` / `off` · เพิ่ม/แก้ (ชื่อ th/en, color picker, ราคากรอกเป็นบาท → สตางค์, modelKey จากรายการโมเดลที่มี (Blender + placeholder), เปิด/ปิดขาย, ลบแบบ soft delete) |
+| `/admin/flowers/:id` | ตัวเลข: ขายได้พรุ่งนี้ / เหลือในล็อตที่ยังไม่หมดอายุ / ใกล้หมดอายุ / ค้างในล็อตหมดอายุ · ล็อตเรียง FIFO (ลำดับตัด #1, #2 … เฉพาะล็อตที่ยังขายได้) รับเข้า สดถึง รับมา/เหลือ หมายเหตุ + ประวัติตัดของเสีย ผู้บันทึก · ไฮไลต์ล็อตหมดอายุ (พื้น `cloud-2` ตัวจาง + ป้าย danger) และล็อตที่จะหมดใน `LOT_EXPIRING_SOON_DAYS` = 2 วัน (พื้น salmon อ่อน) · รับล็อตใหม่ (จำนวน, วันรับเข้า = วันนี้, สดถึง = +7, หมายเหตุ) · ตัดของเสีย (จำนวน ≤ ที่เหลือ + เหตุผล มีชิปเหตุผลสำเร็จรูป) · ลบล็อตได้เฉพาะล็อตที่ยังไม่มีดอกออกไปเลย |
+| `/admin/options` | กระดาษ / โบว์ แยกกลุ่ม: สี ชื่อ th/en ราคา เปิด/ปิดขาย · ลำดับด้วยปุ่มขึ้น/ลง (= ลำดับใน builder) · ปิดขาย → Preset ที่ใช้ขึ้น "เลิกขาย" (กติกา §0) · ลบถาวรมีคำเตือน |
+| `/admin/customers` | ค้นหาชื่อ/อีเมล/เบอร์ · กรองบทบาท/สถานะบัญชี · เรียงสมัครล่าสุด/ก่อน/ยอดซื้อ/จำนวนสั่ง · จำนวน order + ยอดซื้อรวม (paid ขึ้นไป ไม่นับยกเลิก) + วันสมัคร |
+| `/admin/customers/:id` | ข้อมูล ที่อยู่ order Preset (สถานะ + ราคาวันนี้) · แก้ชื่อ/เบอร์ · ระงับ/เปิดบัญชี (ระงับ = เพิกถอน session ทุกเครื่องทันที ล็อกอินไม่ได้) · ระงับตัวเองไม่ได้ |
+| `/admin/presets` | Preset ทุกบัญชี (แก้ล่าสุดก่อน) กรองตามลูกค้า (`?customerId=`) / ค้นหา · ชื่อ ลูกค้า สีของช่อ สถานะ (พร้อมสั่ง/ดอกหมด/เลิกขาย) ราคาวันนี้ · เปลี่ยนชื่อ / ลบ (ยืนยัน) |
+| `/admin/delivery` | การ์ดต่อจังหวัด: ค่าส่ง (บาท) + สวิตช์เปิด/ปิดเขต · ปิดแล้ว catalog ไม่แสดงและ checkout ปฏิเสธ (`CHECKOUT_ADDRESS_INVALID`) |
 
-**Dashboard**: ยอดขายวันนี้ / 7 วัน / 30 วัน (กราฟเส้น) · order แยกตามสถานะ · ดอกขายดี top 5 · สต็อกใกล้หมด · ล็อตจะหมดอายุภายใน 2 วัน · ของเสียจากล็อตหมดอายุ · ลูกค้าใหม่
+**Dashboard** (`GET /admin/dashboard` คำนวณตอนเรียก ไม่ใช้ cron จึงใช้ได้บนทุก host): ยอดขายวันนี้ / 7 วัน / 30 วัน (order `paid` ขึ้นไป ไม่นับ `cancelled` นับตามวันที่ `payment.paidAt` เวลา Asia/Bangkok) + กราฟเส้น 30 วัน (SVG วาดเอง สี olive, crosshair + tooltip, ตารางสำหรับ screen reader) · order แยกตามสถานะ (ทุกสถานะ) · ดอกขายดี top 5 (30 วัน) · สต็อกใกล้หมด (เปิดขาย และขายได้พรุ่งนี้ < 10) · ล็อตที่จะหมดอายุใน 2 วัน · ของเสีย 30 วัน (ดอกที่ค้างในล็อตที่หมดอายุในช่วงนั้น × ราคาวันนี้ + จำนวนที่ตัดของเสียด้วยมือ) · ลูกค้าใหม่ 7/30 วัน · order ที่ต้องคืนเงิน · ทุกการ์ดลิงก์ไปหน้าที่เกี่ยวข้องแบบกรองไว้แล้ว
+
+**Demo data**: `pnpm --filter api seed -- --demo-orders` (dev/test เท่านั้น ครั้งเดียวต่อ database) เพิ่มลูกค้าตัวอย่าง 6 คน (รหัสผ่าน = `SEED_CUSTOMER_PASSWORD`) และ order ~2 รายการ/วัน ย้อนหลัง 30 วันทุกสถานะ (เลข `BB-YYYYMMDD-9nnn`) · order ที่ยังถือดอกตัดสต็อกจากล็อต seed แบบ FIFO ใน transaction · Playwright seed database test ด้วยค่านี้ · review pack: `SCREENS=1 pnpm --filter web e2e screens -g admin`
 
 ---
 
@@ -440,12 +451,21 @@ POST   /checkout                GET /me/orders       GET /me/orders/:id   # list
 POST   /webhooks/stripe         # raw body + signature, idempotent (processedEvents)
 POST   /payments/mock/:id/succeed | /fail               # PAYMENT_PROVIDER=mock + non-production เท่านั้น (เจ้าของ order)
 GET    /snapshots/:folder/:file # รูป snapshot บนดิสก์ local (dev, ไม่มี BLOB_READ_WRITE_TOKEN)
-# admin
+# admin (M5) — ทุกตัว @Auth('admin'): ไม่มี token 401 · customer 403 FORBIDDEN (e2e ทุกกลุ่ม) · schema ใน packages/shared/src/admin.ts
 GET    /admin/dashboard
-CRUD   /admin/flowers           CRUD /admin/flowers/:id/lots
-CRUD   /admin/options           CRUD /admin/presets   CRUD /admin/customers
-GET    /admin/orders            PATCH /admin/orders/:id/status
-CRUD   /admin/delivery-zones
+GET    /admin/flowers           # + stock: sellableTomorrow, expiringSoonQty/Lots, expiredLeftoverQty, nextExpiry
+POST/GET/PATCH/DELETE /admin/flowers[/:id]                        # DELETE = soft delete
+GET/POST/PATCH/DELETE /admin/flowers/:id/lots[/:lotId]            # DELETE เฉพาะล็อตที่ยังไม่มีดอกออก (LOT_IN_USE)
+POST   /admin/flowers/:id/lots/:lotId/adjustments { qty, reason }  # ตัดของเสีย · เกินที่เหลือ = 409 LOT_ADJUST_EXCEEDS_REMAINING
+GET/POST/PATCH/DELETE /admin/options[/:id]   POST /admin/options/reorder { type, ids }   # ids ครบทุกตัวของ type (OPTION_REORDER_MISMATCH)
+GET    /admin/orders?status&deliveryDate&province&q&needsRefund&customerId&sort&page   # { items, total, page, pageSize=20 }
+GET    /admin/orders/:id
+PATCH  /admin/orders/:id/status { status, from, reason? }  # ทีละขั้น / ยกเลิกจาก paid|preparing (reason บังคับ) · transaction + conditional update บน `from` (กดซ้อน = 409 ORDER_STATUS_CONFLICT { current }) · ข้ามขั้น = 400 ORDER_TRANSITION_INVALID · ยกเลิกคืนดอกเข้าล็อตเดิม
+PATCH  /admin/orders/:id/refund { refundStatus: 'refunded' } # 409 ORDER_REFUND_NOT_REQUIRED ถ้าไม่มีเงินต้องคืน
+GET    /admin/customers?q&role&disabled&sort&page   GET /admin/customers/:id
+PATCH  /admin/customers/:id { name?, phone?, isDisabled? }  # ระงับ = เพิกถอน session ทั้งหมด · ระงับตัวเอง 400 ADMIN_SELF_DISABLE
+GET    /admin/presets?customerId&q&page   PATCH /admin/presets/:id { name }   DELETE /admin/presets/:id
+GET/POST/PATCH/DELETE /admin/delivery-zones[/:id]
 ```
 - Auth: access token อายุสั้น + refresh token ใน httpOnly cookie, hash รหัสผ่านด้วย argon2
 - Error format เดียวกันทุก endpoint: `{ code, message, details? }` (`code` ใช้แปลข้อความ th/en ฝั่ง web)
@@ -467,7 +487,7 @@ CRUD   /admin/delivery-zones
 | M4 | Checkout + Stripe/mock + FIFO allocation + orders + snapshot + cron หมดเวลา + สั่งจาก Preset · `pnpm --filter api cleanup:e2e` | ทีม API + Web | ✅ เสร็จ (merge แล้ว — รวม M4.1–M4.5) |
 | M4.1 | UI polish หลังรีวิว M4: ปุ่มบันทึก Preset รวม n/5, การ์ด Preset 3 บรรทัด, checkout ไม่ต้องเลื่อนบนเดสก์ท็อป + bottom sheet วันเวลาบนมือถือ, หน้า order 2 ฝั่ง + stepper, เมนูบัญชี, ปุ่ม ←, โปรไฟล์ 2 คอลัมน์, snapshot WebP บน Vercel Blob | ทีม Web + API | ✅ เสร็จ (merge แล้ว) |
 | M4.2 | แก้หลังรีวิว M4.1 (การ์ดช่อ checkout, QR, stepper บนสุด + แถบ expired, ที่อยู่ container เดียวกัน, รหัสผ่านใน sheet, ปุ่ม Preset, ลูกศรแถวการ์ด, แถบสิ่งที่ขาด 1 บรรทัด) + Hero 3D หน้าแรก | ทีม Web | ✅ เสร็จ (merge แล้ว) |
-| M5 | Admin ทั้งหมด + dashboard | ทีม Admin | ⬜ ยังไม่เริ่ม |
+| M5 | Admin ทั้งหมด + dashboard: layout/sidebar, ดอกไม้+ล็อต (ตัดของเสีย), กระดาษ/โบว์ (เรียงลำดับ), คำสั่งซื้อ (สถานะทีละขั้น, ยกเลิกคืนสต็อก, ป้ายคืนเงิน, 3D read-only, ใบจัดช่อ), ลูกค้า (ระงับ), Preset, ค่าส่ง, dashboard, `seed --demo-orders` | ทีม API + Admin | 🟡 รอรีวิว (branch `feat/m5-admin`) |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |

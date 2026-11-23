@@ -23,6 +23,8 @@ pnpm --filter web e2e         # Playwright (own api on :4200 + the Atlas test da
 pnpm lint && pnpm typecheck
 pnpm format                   # prettier (format:check in CI)
 pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 (--until=, --qty=)
+pnpm --filter api seed -- --demo-orders   # dev/test: demo customers + 30 days of orders (back office)
+SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
 
