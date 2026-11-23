@@ -58,10 +58,10 @@ export function Tile({
   return (
     <div
       ref={root}
-      // Fixed width in the mobile carousel (96px on wide screens); fills its grid column
-      // (minmax) on desktop.
+      // Fixed width in the mobile carousel (64px on phones so the panel stays low, M4.4; 96px on
+      // wide screens); fills its grid column (minmax) on desktop.
       className={cn(
-        'flex w-[74px] shrink-0 snap-start flex-col items-center select-none md:w-24 desk:w-full',
+        'flex w-16 shrink-0 snap-start flex-col items-center select-none md:w-24 desk:w-full',
         className,
       )}
     >
@@ -82,7 +82,7 @@ export function Tile({
         <span
           aria-hidden
           className={cn(
-            'grid size-[46px] place-items-center md:size-[66px] desk:aspect-square desk:h-auto desk:w-[68%]',
+            'grid size-10 place-items-center md:size-[66px] desk:aspect-square desk:h-auto desk:w-[68%]',
             state === 'disabled' && 'opacity-[.38] grayscale',
           )}
         >
@@ -91,7 +91,7 @@ export function Tile({
         {state === 'active' && (
           <span
             aria-hidden
-            className="absolute -top-2 -right-2 grid size-[26px] place-items-center rounded-full border-2 border-cloud bg-olive text-xs font-medium text-cloud"
+            className="absolute -top-1.5 -right-1.5 grid size-[22px] place-items-center rounded-full border-2 border-cloud bg-olive text-[11px] font-medium text-cloud md:-top-2 md:-right-2 md:size-[26px] md:text-xs"
           >
             {count !== undefined && count > 1 ? (
               count
@@ -101,10 +101,12 @@ export function Tile({
           </span>
         )}
       </button>
-      <span className="mt-1.5 w-full truncate text-center text-xs text-muted">{name}</span>
+      <span className="mt-1 w-full truncate text-center text-xs leading-[1.35] text-muted md:mt-1.5 md:leading-normal">
+        {name}
+      </span>
       <span
         className={cn(
-          'text-center text-[13px] font-medium tabular-nums',
+          'text-center text-xs leading-[1.35] font-medium tabular-nums md:text-[13px] md:leading-normal',
           detailTone === 'ink' && 'text-ink',
           detailTone === 'muted' && 'text-muted',
           detailTone === 'danger' && 'text-danger',

@@ -18,7 +18,7 @@ export function BuilderHeader() {
   const tNav = useTranslations('Nav');
 
   return (
-    <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-2 md:px-6 desk:px-11 desk:pt-7 desk:pb-3 short:pt-2 short:pb-1">
+    <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2.5 pb-1 md:px-6 md:pt-3 md:pb-2 desk:px-11 desk:pt-7 desk:pb-3 short:pt-2 short:pb-1">
       <a
         href="#builder-main"
         className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"

@@ -271,7 +271,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         "desk:grid-cols-[auto_minmax(380px,1fr)_auto_minmax(0,480px)] desk:grid-rows-[minmax(0,1fr)_auto] desk:gap-x-5 desk:px-8 desk:xl:gap-x-8 desk:xl:px-11 desk:pt-2 desk:pb-8 desk:[grid-template-areas:'rail_stage_tools_panel'_'rail_stage_tools_total']",
       ].join(' ')}
     >
-      <CategoryRail className="px-6 pt-2 pb-1 [grid-area:rail] short:pt-1 short:pb-0 desk:px-0 desk:pt-4" />
+      <CategoryRail className="px-6 pt-1.5 pb-2.5 [grid-area:rail] short:pt-0 short:pb-0.5 md:pt-2 md:pb-1 desk:px-0 desk:pt-4" />
 
       <section
         aria-label={t('scene.label')}
@@ -312,7 +312,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         />
       )}
 
-      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-5 shadow-sheet [grid-area:panel] short:pt-3.5 md:px-6 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
+      <div className="rounded-t-sheet bg-cloud-2 px-[18px] pt-0.5 shadow-sheet [grid-area:panel] md:px-6 md:pt-5 md:short:pt-3.5 desk:self-start desk:rounded-panel desk:px-[26px] desk:pt-6 desk:pb-7 desk:float-tray">
         <OptionPanel
           category={category}
           catalog={catalog}
@@ -338,11 +338,13 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         {cardDrag.ghost}
       </div>
 
-      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(12px,env(safe-area-inset-bottom))] [grid-area:total] short:pb-[max(6px,env(safe-area-inset-bottom))] md:px-6 desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
+      <div className="flex justify-center bg-cloud-2 px-[18px] pb-[max(6px,env(safe-area-inset-bottom))] [grid-area:total] md:px-6 md:pb-[max(12px,env(safe-area-inset-bottom))] md:short:pb-[max(6px,env(safe-area-inset-bottom))] desk:justify-end desk:self-end desk:bg-transparent desk:p-0 desk:pt-2">
         <TotalBar
           stemCount={stems.length}
           totalSatang={price?.totalSatang ?? null}
           onOrder={() => void startOrder()}
+          // Phones show no reason line under the bar (M4.4): pressing it says why instead.
+          onUnavailable={layout === 'desktop' ? undefined : () => toast(t('needStem'))}
           busy={order.starting}
         />
       </div>

@@ -142,7 +142,9 @@ export function OptionPanel({
       aria-labelledby={headingId}
       className="flex min-w-0 flex-col gap-3.5 short:gap-2 md:mx-auto md:w-full md:max-w-[56rem] desk:max-w-none desk:gap-5"
     >
-      <div className="flex items-baseline justify-between gap-3">
+      {/* Phones: the open tab already names the list, so the heading row is for screen readers
+          only and the cards sit right under the sheet edge (M4.4). */}
+      <div className="flex items-baseline justify-between gap-3 max-md:sr-only">
         <h2 id={headingId} className="text-h2-sm font-medium text-ink desk:text-xl">
           {t(`panel.${category}`)}
         </h2>
@@ -172,7 +174,7 @@ function TileList({
         aria-labelledby={labelledBy}
         className={cn(
           // Mobile layout: one row that scrolls sideways (SPEC §6 carousel); room for the ✓ badge.
-          'flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2.5 pb-1 [scrollbar-width:none] md:scroll-px-6 md:gap-4 md:px-6',
+          'flex snap-x snap-mandatory scroll-px-[18px] gap-2.5 overflow-x-auto px-[18px] pt-2 pb-1 [scrollbar-width:none] md:scroll-px-6 md:gap-4 md:px-6 md:pt-2.5',
           // Desktop: 4 flexible columns filling the panel (narrower cards on small laptops), gap
           // 16 / 18 (DESIGN.md §6).
           'desk:grid desk:grid-cols-[repeat(4,minmax(0,1fr))] desk:gap-x-4 desk:gap-y-[18px] desk:overflow-visible desk:px-0 desk:pt-0',

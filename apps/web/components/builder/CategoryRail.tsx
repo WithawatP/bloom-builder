@@ -15,8 +15,9 @@ const CATEGORIES: { key: BuilderCategory; Icon: ComponentType<SVGProps<SVGSVGEle
 ];
 
 /**
- * DESIGN.md §6 Category rail: vertical in the desktop layout, a row in the mobile layout (48px
- * bubbles, 60px and capped in width on wide portrait screens).
+ * DESIGN.md §6 Category rail: vertical in the desktop layout, a row in the mobile layout: icons
+ * with a small label on phones (40px bubbles, M4.4, so the scene gets the height), 60px bubbles
+ * capped in width on wide portrait screens.
  * Selected = cloud bubble + shadow-md, ink label weight 500; others = no bubble, muted.
  */
 export function CategoryRail({ className }: { className?: string }) {
@@ -36,21 +37,23 @@ export function CategoryRail({ className }: { className?: string }) {
                 aria-pressed={selected}
                 onClick={() => setCategory(key)}
                 className={cn(
-                  'group flex min-w-14 flex-col items-center gap-2 rounded-card text-[13px] transition-colors',
+                  'group flex min-w-14 flex-col items-center gap-0.5 rounded-card text-[11px] transition-colors md:gap-2 md:text-[13px]',
                   selected ? 'font-medium text-ink' : 'text-muted hover:text-ink',
                 )}
               >
                 <span
                   className={cn(
-                    'grid size-12 place-items-center rounded-full transition-[box-shadow,background-color,translate] md:size-[60px]',
+                    'grid size-10 place-items-center rounded-full transition-[box-shadow,background-color,translate] md:size-[60px]',
                     selected
                       ? 'bg-cloud float-md'
                       : 'group-hover:bg-cloud-2 group-active:translate-y-px',
                   )}
                 >
-                  <Icon className="size-6 md:size-[26px]" />
+                  <Icon className="size-[22px] md:size-[26px]" />
                 </span>
-                <span className="leading-[1.5] max-md:short:sr-only">{t(key)}</span>
+                <span className="leading-[1.3] max-md:short:sr-only md:leading-[1.5]">
+                  {t(key)}
+                </span>
               </button>
             </li>
           );
