@@ -1,6 +1,7 @@
 import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
 import { addDays, startOfBusinessDay, todayInBusinessTz } from '@bloom-builder/shared';
 import request from 'supertest';
+import { assertDemoOrdersAllowed, DEMO_ORDER_NO, seedDemoOrders } from '../src/seed/demo-orders';
 import { readSeedEnv, runSeed, type SeedEnv } from '../src/seed/seed';
 import { SEED_FLOWERS, SEED_OPTIONS } from '../src/seed/seed-data';
 import { closeTestApp, createTestApp, type TestContext } from './utils/test-app';
@@ -180,5 +181,51 @@ describe('seed (e2e)', () => {
 
   it('refuses to run without valid seed credentials', () => {
     expect(() => readSeedEnv({ SEED_ADMIN_EMAIL: 'x@y.co' })).toThrow(/SEED_ADMIN_PASSWORD/);
+  });
+
+  it('--demo-orders: every status over 30 days, stock taken FIFO, once per database', async () => {
+    await runSeed(ctx.app, env);
+    const lotsBefore = await ctx.connection
+      .collection('stockLots')
+      .aggregate([{ $group: { _id: null, n: { $sum: '$quantityRemaining' } } }])
+      .toArray();
+    const demo = await seedDemoOrders(ctx.app, {
+      customerEmail: env.SEED_CUSTOMER_EMAIL,
+      customerPassword: env.SEED_CUSTOMER_PASSWORD,
+      adminEmail: env.SEED_ADMIN_EMAIL,
+    });
+    expect(demo.skipped).toBe(false);
+    expect(demo.created).toBeGreaterThanOrEqual(30);
+    expect(demo.customers).toBe(6);
+    for (const status of ['paid', 'delivered', 'cancelled', 'expired'] as const) {
+      expect(demo.byStatus[status]).toBeGreaterThan(0);
+    }
+    const orders = ctx.connection.collection('orders');
+    expect(await orders.countDocuments({ orderNo: DEMO_ORDER_NO })).toBe(demo.created);
+    expect(await orders.countDocuments({ status: 'expired', 'payment.status': 'succeeded' })).toBe(
+      1,
+    );
+    // Orders that still hold stems took them from the lots.
+    const held = await orders
+      .aggregate([
+        { $match: { status: { $in: ['paid', 'preparing', 'out_for_delivery'] } } },
+        { $unwind: '$lotAllocations' },
+        { $group: { _id: null, n: { $sum: '$lotAllocations.qty' } } },
+      ])
+      .toArray();
+    const lotsAfter = await ctx.connection
+      .collection('stockLots')
+      .aggregate([{ $group: { _id: null, n: { $sum: '$quantityRemaining' } } }])
+      .toArray();
+    expect((lotsBefore[0]?.n as number) - (lotsAfter[0]?.n as number)).toBe(held[0]?.n ?? 0);
+
+    const again = await seedDemoOrders(ctx.app, {
+      customerEmail: env.SEED_CUSTOMER_EMAIL,
+      customerPassword: env.SEED_CUSTOMER_PASSWORD,
+      adminEmail: env.SEED_ADMIN_EMAIL,
+    });
+    expect(again).toMatchObject({ skipped: true, created: 0 });
+    expect(() => assertDemoOrdersAllowed('production', 'bloom-builder-dev')).toThrow();
+    expect(() => assertDemoOrdersAllowed('development', 'bloom-builder-prod')).toThrow();
   });
 });
