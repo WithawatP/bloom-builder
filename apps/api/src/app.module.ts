@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AddressesModule } from './addresses/addresses.module';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { validateEnv } from './config/env';
@@ -31,6 +32,7 @@ import { UsersModule } from './users/users.module';
     CatalogModule,
     PresetsModule,
     OrdersModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

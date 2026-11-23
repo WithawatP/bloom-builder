@@ -1,11 +1,23 @@
 import type { Order as OrderDto, OrderSummary } from '@bloom-builder/shared';
+import type { Request } from 'express';
+import type { SnapshotStorage } from '../snapshots/snapshot-storage';
 import type { LeanOrder } from './order.schema';
 
 /** Builds a snapshot's image URL from its storage key for this response (null = none). */
 export type SnapshotUrl = (key: string) => string | null;
 
+/**
+ * Snapshot URLs on the api origin this request came in on (M4.4): a phone that calls
+ * http://<LAN IP>:4000 gets images from there, this computer from http://localhost:4000. Vercel
+ * Blob URLs are the same everywhere.
+ */
+export function snapshotUrls(storage: SnapshotStorage, req: Request): SnapshotUrl {
+  const origin = `${req.protocol}://${req.get('host') ?? 'localhost'}`;
+  return (key) => storage.publicUrl(key, origin);
+}
+
 /** No image once the order expired (its file is being removed) or when it never had one. */
-function snapshotImageUrl(o: LeanOrder, snapshotUrl: SnapshotUrl): string | null {
+export function snapshotImageUrl(o: LeanOrder, snapshotUrl: SnapshotUrl): string | null {
   if (!o.snapshotKey || o.status === 'expired') return null;
   return snapshotUrl(o.snapshotKey);
 }

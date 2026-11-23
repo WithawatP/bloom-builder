@@ -179,7 +179,7 @@ export class PresetsService {
   }
 
   /** Presets with their availability, one batch of catalog and stock queries for all of them. */
-  private async toDtos(rows: readonly LeanPreset[]): Promise<PresetDto[]> {
+  async toDtos(rows: readonly LeanPreset[]): Promise<PresetDto[]> {
     if (rows.length === 0) return [];
     const flowerIds = [
       ...new Set(rows.flatMap((p) => p.stems.map((s) => s.flowerId.toHexString()))),
