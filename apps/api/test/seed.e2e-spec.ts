@@ -1,4 +1,5 @@
 import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
+import { addDays, startOfBusinessDay, todayInBusinessTz } from '@bloom-builder/shared';
 import request from 'supertest';
 import { readSeedEnv, runSeed, type SeedEnv } from '../src/seed/seed';
 import { SEED_FLOWERS, SEED_OPTIONS } from '../src/seed/seed-data';
@@ -75,6 +76,29 @@ describe('seed (e2e)', () => {
     expect(
       lots.some((l) => (l.expiresAt as Date) < now && (l.quantityRemaining as number) > 0),
     ).toBe(true);
+  });
+
+  it('dates the lots from the day it runs: old (−2 / +3) and new (today / +7) per flower', async () => {
+    const flowers = ctx.connection.collection('flowers');
+    const lots = ctx.connection.collection('stockLots');
+    const today = todayInBusinessTz();
+    const day = (n: number) => startOfBusinessDay(addDays(today, n)).getTime();
+    for (const seed of SEED_FLOWERS) {
+      const flower = await flowers.findOne({ slug: seed.slug });
+      const rows = await lots.find({ flowerId: flower!._id }).sort({ receivedAt: 1 }).toArray();
+      const received = rows.map((l) => (l.receivedAt as Date).getTime());
+      const expires = rows.map((l) => (l.expiresAt as Date).getTime());
+      const sellable = rows.filter((l) => (l.expiresAt as Date).getTime() >= day(1));
+      if (seed.soldOut) {
+        expect(sellable.every((l) => l.quantityRemaining === 0)).toBe(true);
+        continue;
+      }
+      // Received 09:00 on the day: 8 days ago (expired yesterday), 2 days ago, today.
+      expect(received).toEqual([day(-8), day(-2), day(0)].map((t) => t + 9 * 3_600_000));
+      expect(expires).toEqual([day(-1), day(3), day(7)]);
+      expect(sellable).toHaveLength(2);
+      expect(sellable.every((l) => (l.quantityRemaining as number) > 0)).toBe(true);
+    }
   });
 
   it('a plain re-run switches off retired seed options (olive) and the new default shows', async () => {

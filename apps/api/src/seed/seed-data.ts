@@ -108,7 +108,13 @@ export interface SeedLot {
   quantityRemaining: number;
 }
 
-/** Several dated lots per flower: near-expiry (good until tomorrow), fresh, and already expired. */
+/**
+ * Dated lots per flower, counted from the day the seed runs (Asia/Bangkok, M4.4): an old lot
+ * (received 2 days ago, good for 3 more days) and a new one (received today, good for 7), so FIFO
+ * across lots shows; plus a lot that expired yesterday with stems left (never sold). Lots are
+ * written on insert only, so a database seeded earlier keeps its dates: top it up with
+ * `pnpm --filter api restock`. The sold-out flower (lily) only has an expired and an empty lot.
+ */
 export function seedLotsFor(flower: SeedFlower, index: number): SeedLot[] {
   if (flower.soldOut) {
     return [
@@ -119,10 +125,10 @@ export function seedLotsFor(flower: SeedFlower, index: number): SeedLot[] {
   const base = 10 + index * 2;
   return [
     { receivedDaysAgo: 8, expiresInDays: -1, quantityReceived: base, quantityRemaining: 4 },
-    { receivedDaysAgo: 4, expiresInDays: 1, quantityReceived: base, quantityRemaining: base },
+    { receivedDaysAgo: 2, expiresInDays: 3, quantityReceived: base, quantityRemaining: base },
     {
-      receivedDaysAgo: 1,
-      expiresInDays: 6,
+      receivedDaysAgo: 0,
+      expiresInDays: 7,
       quantityReceived: base * 2,
       quantityRemaining: base * 2,
     },
