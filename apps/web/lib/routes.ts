@@ -15,6 +15,22 @@ export const routes = {
   admin: '/admin',
 } as const;
 
+/** Back office pages (M5, docs/SPEC.md §8), without the locale prefix. */
+export const adminRoutes = {
+  dashboard: '/admin',
+  orders: '/admin/orders',
+  flowers: '/admin/flowers',
+  options: '/admin/options',
+  customers: '/admin/customers',
+  presets: '/admin/presets',
+  delivery: '/admin/delivery',
+} as const;
+
+export const adminOrderPath = (id: string) => `${adminRoutes.orders}/${id}`;
+export const adminOrderPrintPath = (id: string) => `${adminRoutes.orders}/${id}/print`;
+export const adminFlowerPath = (id: string) => `${adminRoutes.flowers}/${id}`;
+export const adminCustomerPath = (id: string) => `${adminRoutes.customers}/${id}`;
+
 /** /account/orders/:id — order detail, and the payment / result screen right after checkout. */
 export function orderPath(id: string): string {
   return `${routes.orders}/${id}`;
