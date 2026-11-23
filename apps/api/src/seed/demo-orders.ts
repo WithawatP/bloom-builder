@@ -282,7 +282,12 @@ export async function seedDemoOrders(
       else status = random() < 0.4 ? 'preparing' : 'paid';
     }
     const paid = status !== 'expired' || entry.late === true;
-    const paidAt = paid ? minutes(createdAt, 2 + Math.floor(random() * 5)) : null;
+    const paidAt = !paid
+      ? null
+      : entry.late
+        ? // Paid after the 15-minute reservation had expired (docs/SPEC.md §5).
+          minutes(createdAt, 20)
+        : minutes(createdAt, 2 + Math.floor(random() * 5));
 
     const history: { status: OrderStatus; at: Date; by: StatusActor; note?: string | null }[] = [
       { status: 'pending_payment', at: createdAt, by: 'customer' },
