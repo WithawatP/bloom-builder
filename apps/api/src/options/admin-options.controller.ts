@@ -6,6 +6,7 @@ import {
   listOptionsQuerySchema,
   type Option,
   optionSchema,
+  reorderOptionsRequestSchema,
   updateOptionRequestSchema,
 } from '@bloom-builder/shared';
 import { z } from 'zod';
@@ -42,6 +43,21 @@ export class AdminOptionsController {
     @ZodBody(createOptionRequestSchema) body: z.output<typeof createOptionRequestSchema>,
   ): Promise<Option> {
     return this.options.create(body);
+  }
+
+  /** Every option of a type in its new order (sortOrder = position). */
+  @Post('reorder')
+  @HttpCode(HttpStatus.OK)
+  @ApiZodResponse(HttpStatus.OK, z.array(optionSchema))
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.OPTION_REORDER_MISMATCH,
+  )
+  reorder(
+    @ZodBody(reorderOptionsRequestSchema) body: z.output<typeof reorderOptionsRequestSchema>,
+  ): Promise<Option[]> {
+    return this.options.reorder(body);
   }
 
   @Patch(':id')

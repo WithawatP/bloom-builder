@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AdminFlowersController } from '../flowers/admin-flowers.controller';
 import { FlowersModule } from '../flowers/flowers.module';
+import { FlowerStockService } from './flower-stock.service';
+import { UsersModule } from '../users/users.module';
 import { AdminStockLotsController } from './admin-stock-lots.controller';
 import { SellableStockService } from './sellable-stock.service';
 import { StockAllocator } from './stock-allocator';
@@ -11,9 +14,10 @@ import { StockLotsService } from './stock-lots.service';
   imports: [
     MongooseModule.forFeature([{ name: StockLot.name, schema: StockLotSchema }]),
     FlowersModule,
+    UsersModule,
   ],
-  controllers: [AdminStockLotsController],
-  providers: [StockLotsService, SellableStockService, StockAllocator],
-  exports: [SellableStockService, StockAllocator, MongooseModule],
+  controllers: [AdminFlowersController, AdminStockLotsController],
+  providers: [StockLotsService, SellableStockService, StockAllocator, FlowerStockService],
+  exports: [SellableStockService, StockAllocator, FlowerStockService, MongooseModule],
 })
 export class StockModule {}
