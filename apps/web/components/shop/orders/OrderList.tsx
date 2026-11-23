@@ -121,9 +121,13 @@ export function OrderList() {
                   </span>
                 )}
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-ink tabular-nums">{order.orderNo}</span>
-                    <OrderStatusChip status={order.status} />
+                  {/* Order no row: the status badge sits at its right end, like the default
+                      badge on an address card (M4.4). */}
+                  <span className="flex min-h-7 items-center gap-2">
+                    <span className="min-w-0 flex-1 font-medium text-ink tabular-nums">
+                      {order.orderNo}
+                    </span>
+                    <OrderStatusChip status={order.status} className="shrink-0" />
                   </span>
                   <span className="text-sm text-muted">
                     {t('deliveryOn', {
