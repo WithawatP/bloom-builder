@@ -5,8 +5,9 @@
 // - desktop layout (≥ 1024px landscape): free 360° orbit round the bouquet, tilt limited so the
 //   camera never looks straight down or from underneath, limited zoom, no pan. The rotate button
 //   turns +90° at a time.
-// - compact (mobile layout, portrait iPads included): the diorama view — ±25° horizontally, ±10° vertically;
-//   the rotate button cycles 0 → +25° → −25°.
+// - compact (mobile layout, portrait iPads included): the diorama view — ±25° horizontally; tilt
+//   from the desktop's top limit (55° from vertical, so the visitor can look down into the bouquet,
+//   M4.5) to 10° below the default view; the rotate button cycles 0 → +25° → −25°.
 import type { LayoutMode } from '@/lib/builder/layout-mode';
 
 const deg = (degrees: number) => (degrees * Math.PI) / 180;
@@ -53,7 +54,9 @@ export const CAMERA_RULES: Readonly<Record<CameraMode, CameraRules>> = {
   compact: {
     minAzimuth: -deg(25),
     maxAzimuth: deg(25),
-    minPolar: BASE_POLAR - deg(10),
+    // Look down into the bouquet as far as on desktop (M4.5); no lower than before (a 4° look up
+    // at the cloud's side, never its underside).
+    minPolar: deg(55),
     maxPolar: BASE_POLAR + deg(10),
     minZoom: 0.7,
     maxZoom: 1.25,
