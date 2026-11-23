@@ -129,65 +129,72 @@ export function Hero({ initial }: { initial: HeroKey }) {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-1 pb-14 text-center md:px-6 md:pt-4">
-      {/* Thai has no spaces between words: the title breaks only between its two phrases. */}
-      <h1 className="text-[28px] leading-[1.3] font-medium text-balance text-ink md:text-[44px]">
+    // The whole start screen fits the first screen without scrolling, in Thai and English, on
+    // phones and laptops (M4.4): the section is the viewport under the site header (64 / 72px),
+    // the text keeps its size and the bouquet takes what is left — a square as big as the
+    // remaining height and width allow (container query units), at most 400 / 460 / 520px.
+    <section className="mx-auto flex h-[max(560px,calc(100svh-4rem))] w-full max-w-3xl flex-col items-center px-4 pt-1 pb-4 text-center md:h-[max(600px,calc(100svh-72px))] md:px-6 md:pt-4 md:pb-6">
+      {/* Thai has no spaces between words: the title breaks only between its two phrases. The
+          size follows the width and the height of the screen (28px on phones, up to 44px). */}
+      <h1 className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink">
         {t.rich('title', {
           nb: (chunk) => <span className="whitespace-nowrap">{chunk}</span>,
         })}
       </h1>
-      <p className="mt-2 max-w-md text-[15px] text-muted md:text-lg">{t('lead')}</p>
+      <p className="mt-2 max-w-md text-[15px] text-pretty text-muted md:text-lg">{t('lead')}</p>
 
-      {/* The bouquet on its cloud: the focal point. */}
-      <div
-        ref={setStage}
-        role="img"
-        aria-label={t('sceneLabel', { name })}
-        data-hero-scene={ready ? 'ready' : 'still'}
-        className="relative mt-1 aspect-square w-full max-w-[400px] md:max-w-[460px] lg:max-w-[520px]"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- the inline script below may
-            repoint it before the first paint, so next/image (and its srcset) does not fit */}
-        <img
-          id={STILL_ID}
-          src={heroStillUrl(key)}
-          data-hero={initial}
-          alt=""
-          aria-hidden
-          width={720}
-          height={720}
-          fetchPriority="high"
-          suppressHydrationWarning
-          // Stays under the scene: the canvas is opaque (the page colour), so the cross-fade only
-          // fades the scene in over the same picture and the page never shows through.
-          className="absolute inset-0 size-full select-none"
-        />
-        {!hydrated && (
-          <script
-            // Picks this visit's bouquet before the first paint (lib/hero/choice.ts).
-            dangerouslySetInnerHTML={{ __html: heroChoiceScript(STILL_ID) }}
-          />
-        )}
-        {load && (
-          <div
+      {/* The bouquet on its cloud: the focal point, in the space the text leaves. */}
+      <div className="mt-1 flex min-h-[200px] w-full flex-1 items-center justify-center @container-[size]">
+        <div
+          ref={setStage}
+          role="img"
+          aria-label={t('sceneLabel', { name })}
+          data-hero-scene={ready ? 'ready' : 'still'}
+          className="relative aspect-square w-[min(100cqw,100cqh,400px)] md:w-[min(100cqw,100cqh,460px)] lg:w-[min(100cqw,100cqh,520px)]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- the inline script below may
+              repoint it before the first paint, so next/image (and its srcset) does not fit */}
+          <img
+            id={STILL_ID}
+            src={heroStillUrl(key)}
+            data-hero={initial}
+            alt=""
             aria-hidden
-            // The scene opens on the still's view (same camera, front, not turning yet), so the
-            // fade has nothing to jump; it starts turning once it is up.
-            className={cn(
-              'absolute inset-0 transition-opacity duration-500 ease-out will-change-[opacity] motion-reduce:transition-none',
-              ready ? 'opacity-100' : 'opacity-0',
-            )}
-          >
-            <HeroScene
-              bouquetKey={key}
-              label={t('sceneLabel', { name })}
-              active={active && ready}
-              reducedMotion={reducedMotion}
-              mode={phone ? 'compact' : 'desktop'}
-              onReady={() => setReady(true)}
+            width={720}
+            height={720}
+            fetchPriority="high"
+            suppressHydrationWarning
+            // Stays under the scene: the canvas is opaque (the page colour), so the cross-fade only
+            // fades the scene in over the same picture and the page never shows through.
+            className="absolute inset-0 size-full select-none"
+          />
+          {!hydrated && (
+            <script
+              // Picks this visit's bouquet before the first paint (lib/hero/choice.ts).
+              dangerouslySetInnerHTML={{ __html: heroChoiceScript(STILL_ID) }}
             />
-          </div>
-        )}
+          )}
+          {load && (
+            <div
+              aria-hidden
+              // The scene opens on the still's view (same camera, front, not turning yet), so the
+              // fade has nothing to jump; it starts turning once it is up.
+              className={cn(
+                'absolute inset-0 transition-opacity duration-500 ease-out will-change-[opacity] motion-reduce:transition-none',
+                ready ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              <HeroScene
+                bouquetKey={key}
+                label={t('sceneLabel', { name })}
+                active={active && ready}
+                reducedMotion={reducedMotion}
+                mode={phone ? 'compact' : 'desktop'}
+                onReady={() => setReady(true)}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Which bouquet this is, and shuffle. */}

@@ -63,8 +63,8 @@
     "order": "Order"
   },
   "Home": {
-    "title": "Arrange your bouquet, <nb>one stem at a time</nb>",
-    "lead": "Pick each flower, watch it float into the bouquet in 3D, then choose a wrapping paper and ribbon to match.",
+    "title": "Build a bouquet, <nb>stem by stem</nb>",
+    "lead": "Pick each flower, watch it float into a 3D bouquet, then add paper and ribbon.",
     "cta": "Start arranging",
     "continue": "Continue from this bouquet",
     "shuffle": "Shuffle",
