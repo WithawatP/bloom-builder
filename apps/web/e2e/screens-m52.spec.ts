@@ -330,7 +330,7 @@ test('m5.2 customers', async ({ page, request, api }, info) => {
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('/th/admin/customers?verification=unverified');
-    await expect(page.getByText('รอ ยืนยัน').first()).toBeVisible();
+    await expect(page.getByText('รอ ยืนยัน').filter({ visible: true }).first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     await shot(`${size}-1-unverified`, true);
 
