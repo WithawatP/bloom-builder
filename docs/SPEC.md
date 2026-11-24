@@ -533,13 +533,14 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M5 | Admin ทั้งหมด + dashboard: layout/sidebar, ดอกไม้+ล็อต (ตัดของเสีย), กระดาษ/โบว์ (เรียงลำดับ), คำสั่งซื้อ (สถานะทีละขั้น, ยกเลิกคืนสต็อก, ป้ายคืนเงิน, 3D read-only, ใบจัดช่อ), ลูกค้า (ระงับ), Preset, ค่าส่ง, dashboard, `seed --demo-orders` | ทีม API + Admin | ✅ เสร็จ (merge แล้ว) |
 | M5.1 | แก้หลังรีวิว M5: dialog ยืนยันทุกการเปลี่ยนสถานะ + "แก้ไขสถานะ" ย้อน 1 ขั้น (ลูกค้าไม่เห็น revert), เขตปิดส่งใน checkout (`DELIVERY_ZONE_CLOSED`), admin responsive (iPad rail/sidebar, คอลัมน์ตามความกว้าง, การ์ดบนมือถือ, modal ตามคีย์บอร์ด), guest builder + sheet ชวน login แล้วทำ action ต่อ, ลบ demo order ใน dev + `cleanup:demo` + `--demo-orders` เฉพาะ DB test | ทีม API + Web + Admin | ✅ เสร็จ (merge แล้ว) |
 | M5.2 | ยืนยันอีเมลก่อน login (guest builder กลับมาพร้อมช่อเดิม) + ลืมรหัสผ่าน + เชิญ admin (`/admin/team`) ทางอีเมล (Brevo) + เจ้าของระบบถาวร (`OWNER_EMAIL`) + เจ้าของระบบลบบัญชีลูกค้า (order คงไว้) + หน้าลูกค้ากรองบัญชีที่รอยืนยันอีเมล + rate limit ใน MongoDB + ย้าย dev DB เป็น `bloom-builder-dev` (`db:copy`) | ทีม API + Web + Admin | ✅ เสร็จ (merge แล้ว) |
+| M5.4 | Polish + แบรนด์: ชื่อร้าน **laidokk** (`BRAND_NAME`) ทุกจุดที่ลูกค้าเห็น, motion tokens (กดยุบ, วงแหวนหายใจ, ช่อเด้ง, ราคาไหล, กลีบโปรย), เสียงเอฟเฟกต์ Web Audio + ปุ่มลำโพง, dashboard ตัวเลขวิ่ง + กราฟยอดขาย/order รายวัน 7/30 วัน | ทีม Web + Admin | 🟡 รอรีวิว (branch `feat/m5.4-polish-brand`) |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp) | ทีม Assets | ⬜ หลัง M5.4 |
 | M5.3 | Clean code (โครงสร้าง, ตัดโค้ดซ้ำ, เอกสาร) | session เดียว | ⬜ หลัง M6.5 |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
 
-**ลำดับต่อจากนี้ (M5.1)**: M5.1 ✅ → M5.2 ✅ ยืนยันอีเมล + เชิญ admin (Brevo) → M6.5 โมเดล 3D ทุกดอก + ดอกใหม่ → M5.3 clean code → M7 deploy
+**ลำดับต่อจากนี้ (M5.1)**: M5.1 ✅ → M5.2 ✅ ยืนยันอีเมล + เชิญ admin (Brevo) → M5.4 (รอรีวิว) polish + แบรนด์ → M6.5 โมเดล 3D ทุกดอก + ดอกใหม่ → M5.3 clean code → M7 deploy
 
 กติกาการแยกทีม: แต่ละทีมแก้ได้เฉพาะโฟลเดอร์ของตัวเอง · ถ้าต้องเปลี่ยน `packages/shared` ให้แจ้ง lead ก่อน · ใช้ git worktree / branch แยก
 
