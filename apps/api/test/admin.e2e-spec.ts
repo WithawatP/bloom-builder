@@ -690,7 +690,7 @@ describe('back office (e2e)', () => {
   });
 
   describe('delivery zones', () => {
-    it('a switched-off zone is refused at checkout', async () => {
+    it('a switched-off zone is refused at checkout with DELIVERY_ZONE_CLOSED and its province', async () => {
       const zones = (await http().get('/admin/delivery-zones').set(asAdmin()).expect(200)).body as {
         id: string;
         province: string;
@@ -723,8 +723,17 @@ describe('back office (e2e)', () => {
           deliverySlot: '09-12',
           snapshotImage: png(),
         })
-        .expect(400);
-      expect((res.body as ApiError).code).toBe(ErrorCode.CHECKOUT_ADDRESS_INVALID);
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: ErrorCode.DELIVERY_ZONE_CLOSED,
+        details: { province: 'pathum_thani' },
+      });
+      // Nothing was reserved.
+      expect(
+        await ctx.connection
+          .collection('orders')
+          .countDocuments({ userId: new Types.ObjectId(other.userId) }),
+      ).toBe(0);
       await http()
         .patch(`/admin/delivery-zones/${pathum.id}`)
         .set(asAdmin())

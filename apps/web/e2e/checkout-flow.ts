@@ -17,6 +17,17 @@ const address = {
   postcode: '10110',
 };
 
+const pathumAddress = {
+  label: 'Condo',
+  recipientName: 'Somying Jaidee',
+  recipientPhone: '0898765432',
+  line1: '88 Phahonyothin Road',
+  subdistrict: 'ตำบลคลองหนึ่ง',
+  district: 'อำเภอคลองหลวง',
+  province: 'pathum_thani',
+  postcode: '12120',
+};
+
 /**
  * `lane` picks which in-stock flower to arrange, so specs running in parallel workers never touch
  * the same stock figure: checkout.spec uses 0–3, stripe-js.spec 4–5.
@@ -27,6 +38,8 @@ export async function signUpAndArrange(
   api: string,
   tag: string,
   lane: number,
+  /** `defaultProvince: 'pathum_thani'`: the default address ("Condo") is there, plus "Home" in Bangkok. */
+  options: { defaultProvince?: 'bangkok' | 'pathum_thani' } = {},
 ): Promise<{ flowerId: string; catalog: CatalogResponse }> {
   const email = `checkout-${tag}-${Date.now()}@example.com`;
   const password = 'checkout-e2e-password';
@@ -35,11 +48,15 @@ export async function signUpAndArrange(
       data: { email, password, name: 'Checkout E2E', locale: 'en' },
     })
   ).json()) as { accessToken: string };
+  const headers = { Authorization: `Bearer ${auth.accessToken}` };
+  if (options.defaultProvince === 'pathum_thani') {
+    // The first address saved is the default.
+    await request
+      .post(`${api}/me/addresses`, { headers, data: pathumAddress })
+      .then((res) => expect(res.status()).toBe(201));
+  }
   await request
-    .post(`${api}/me/addresses`, {
-      headers: { Authorization: `Bearer ${auth.accessToken}` },
-      data: address,
-    })
+    .post(`${api}/me/addresses`, { headers, data: address })
     .then((res) => expect(res.status()).toBe(201));
   const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
   const flower = catalog.flowers.filter((f) => f.sellableStock >= 4)[lane];

@@ -400,7 +400,8 @@
     "ORDER_REFUND_NOT_REQUIRED": "This order has no refund to settle.",
     "LOT_ADJUST_EXCEEDS_REMAINING": "That is more than is left in the lot.",
     "ADMIN_SELF_DISABLE": "You cannot disable your own account.",
-    "OPTION_REORDER_MISMATCH": "The list changed meanwhile. Reload and try again."
+    "OPTION_REORDER_MISMATCH": "The list changed meanwhile. Reload and try again.",
+    "DELIVERY_ZONE_CLOSED": "Delivery to {province, select, bangkok {Bangkok} pathum_thani {Pathum Thani} other {this province}} is paused for now"
   },
   "Checkout": {
     "title": "Checkout",
@@ -426,7 +427,13 @@
       "fee": "Delivery {fee}",
       "change": "Change",
       "changeLabel": "Change the delivery address",
-      "pickTitle": "Choose a delivery address"
+      "pickTitle": "Choose a delivery address",
+      "closed": "Delivery to {province} is paused for now",
+      "closedHint": "Choose an address in another province, or add a new one",
+      "closedChip": "Paused for now",
+      "defaultClosed": "Your default address is in {province}, where delivery is paused for now. Choose another address or add a new one.",
+      "pick": "Choose address",
+      "changeAddress": "Change address"
     },
     "delivery": {
       "title": "Delivery date and time",

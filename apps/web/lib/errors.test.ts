@@ -51,6 +51,22 @@ describe('error code → message', () => {
     }
   });
 
+  it('names the closed province from the error details (M5.1)', () => {
+    const closed = (province: unknown) =>
+      messageForError(
+        new ApiRequestError(ErrorCode.DELIVERY_ZONE_CLOSED, 'closed', 409, { province }),
+      );
+    const pathum = closed('pathum_thani');
+    expect(pathum).toEqual({ code: 'DELIVERY_ZONE_CLOSED', values: { province: 'pathum_thani' } });
+    expect(translators.th(pathum.code, pathum.values)).toBe('ขณะนี้งดจัดส่งในปทุมธานี');
+    expect(translators.en(pathum.code, pathum.values)).toBe(
+      'Delivery to Pathum Thani is paused for now',
+    );
+    // Unknown province: a generic sentence, never a raw key.
+    const other = closed('chiang_mai');
+    expect(translators.th(other.code, other.values)).toBe('ขณะนี้งดจัดส่งในจังหวัดนี้');
+  });
+
   it('shows Thai and English text for the same code', () => {
     expect(translators.th('AUTH_REFRESH_INVALID')).toBe(th.Errors.AUTH_REFRESH_INVALID);
     expect(translators.en('AUTH_REFRESH_INVALID')).toBe(en.Errors.AUTH_REFRESH_INVALID);

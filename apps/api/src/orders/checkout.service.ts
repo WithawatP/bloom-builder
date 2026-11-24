@@ -66,12 +66,7 @@ export class CheckoutService {
       .findById(userId, { email: 1, addresses: 1 })
       .lean<Pick<User, 'email' | 'addresses'>>();
     const address = user?.addresses.find((a) => a._id.toHexString() === input.addressId);
-    const zone = address
-      ? await this.zones
-          .findOne({ province: address.province, isActive: true })
-          .lean<LeanDeliveryZone>()
-      : null;
-    if (!user || !address || !zone) {
+    if (!user || !address) {
       throw badRequest(
         ErrorCode.CHECKOUT_ADDRESS_INVALID,
         'Choose one of your delivery addresses',
@@ -82,6 +77,18 @@ export class CheckoutService {
             code: ErrorCode.CHECKOUT_ADDRESS_INVALID,
           },
         ],
+      );
+    }
+    const zone = await this.zones
+      .findOne({ province: address.province, isActive: true })
+      .lean<LeanDeliveryZone>();
+    if (!zone) {
+      // The address is fine; the shop has stopped delivering there for now (admin, M5.1).
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        ErrorCode.DELIVERY_ZONE_CLOSED,
+        `Delivery to ${address.province} is closed for now`,
+        { province: address.province },
       );
     }
     if (!isDeliveryDateAllowed(input.deliveryDate, now)) {

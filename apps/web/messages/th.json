@@ -400,7 +400,8 @@
     "ORDER_REFUND_NOT_REQUIRED": "order นี้ไม่มีเงินที่ต้องคืน",
     "LOT_ADJUST_EXCEEDS_REMAINING": "จำนวนมากกว่าที่เหลือในล็อต",
     "ADMIN_SELF_DISABLE": "ระงับบัญชีของตัวเองไม่ได้",
-    "OPTION_REORDER_MISMATCH": "รายการเปลี่ยนไประหว่างนั้น ลองโหลดหน้าใหม่"
+    "OPTION_REORDER_MISMATCH": "รายการเปลี่ยนไประหว่างนั้น ลองโหลดหน้าใหม่",
+    "DELIVERY_ZONE_CLOSED": "ขณะนี้งดจัดส่งใน{province, select, bangkok {กรุงเทพฯ} pathum_thani {ปทุมธานี} other {จังหวัดนี้}}"
   },
   "Checkout": {
     "title": "ชำระเงิน",
@@ -426,7 +427,13 @@
       "fee": "ค่าส่ง {fee}",
       "change": "เปลี่ยน",
       "changeLabel": "เปลี่ยนที่อยู่จัดส่ง",
-      "pickTitle": "เลือกที่อยู่จัดส่ง"
+      "pickTitle": "เลือกที่อยู่จัดส่ง",
+      "closed": "ขณะนี้งดจัดส่งใน{province}",
+      "closedHint": "เลือกที่อยู่ในจังหวัดอื่น หรือเพิ่มที่อยู่ใหม่",
+      "closedChip": "งดจัดส่งชั่วคราว",
+      "defaultClosed": "ที่อยู่หลักของคุณอยู่ใน{province} ซึ่งขณะนี้งดจัดส่ง เลือกที่อยู่อื่นหรือเพิ่มที่อยู่ใหม่",
+      "pick": "เลือกที่อยู่",
+      "changeAddress": "เปลี่ยนที่อยู่"
     },
     "delivery": {
       "title": "วันและเวลาจัดส่ง",

@@ -64,8 +64,13 @@ export const ErrorCode = {
    * ValidationIssue[] naming the fields (`stems.0.flowerId`, `paperId`, `ribbonId`).
    */
   CHECKOUT_UNKNOWN_ITEM: 'CHECKOUT_UNKNOWN_ITEM',
-  /** `addressId` is not one of the user's addresses, or its province has no active zone (400). */
+  /** `addressId` is not one of the user's addresses (400). A closed province is DELIVERY_ZONE_CLOSED. */
   CHECKOUT_ADDRESS_INVALID: 'CHECKOUT_ADDRESS_INVALID',
+  /**
+   * The address is the user's, but delivery to its province is switched off for now (409, M5.1).
+   * `details` is `{ province: DeliveryProvince }`; the web shows "ขณะนี้งดจัดส่งใน<จังหวัด>".
+   */
+  DELIVERY_ZONE_CLOSED: 'DELIVERY_ZONE_CLOSED',
   /** The delivery date is outside tomorrow … +DELIVERY_MAX_DAYS_AHEAD days (400). */
   CHECKOUT_DELIVERY_DATE_INVALID: 'CHECKOUT_DELIVERY_DATE_INVALID',
   /**

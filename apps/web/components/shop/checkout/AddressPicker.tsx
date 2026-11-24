@@ -32,6 +32,7 @@ export function AddressPickerModal({
   addresses,
   value,
   feeOf,
+  isClosed,
   onChange,
   onAdd,
   onClose,
@@ -40,6 +41,8 @@ export function AddressPickerModal({
   addresses: readonly Address[];
   value: string | null;
   feeOf: (address: Address) => string | null;
+  /** Delivery to its province is paused for now (M5.1): still pickable, marked instead of a fee. */
+  isClosed: (address: Address) => boolean;
   onChange: (id: string) => void;
   onAdd: () => void;
   onClose: () => void;
@@ -66,6 +69,7 @@ export function AddressPickerModal({
         {addresses.map((a) => {
           const checked = a.id === value;
           const fee = feeOf(a);
+          const closed = isClosed(a);
           return (
             <label
               key={a.id}
@@ -97,8 +101,12 @@ export function AddressPickerModal({
                 <AddressAddress address={a} />
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                {fee && (
-                  <span className="text-xs text-muted tabular-nums">{t('fee', { fee })}</span>
+                {closed ? (
+                  <span className="text-xs text-danger">{t('closedChip')}</span>
+                ) : (
+                  fee && (
+                    <span className="text-xs text-muted tabular-nums">{t('fee', { fee })}</span>
+                  )
                 )}
                 {checked && (
                   <Check aria-hidden strokeWidth={2} className="size-5 text-olive-text" />

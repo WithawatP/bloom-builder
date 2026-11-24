@@ -61,7 +61,11 @@ export class CheckoutController {
     ErrorCode.CHECKOUT_DELIVERY_DATE_INVALID,
     ErrorCode.SNAPSHOT_INVALID,
   )
-  @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.CHECKOUT_OUT_OF_STOCK)
+  @ApiErrorResponse(
+    HttpStatus.CONFLICT,
+    ErrorCode.CHECKOUT_OUT_OF_STOCK,
+    ErrorCode.DELIVERY_ZONE_CLOSED,
+  )
   @ApiErrorResponse(HttpStatus.BAD_GATEWAY, ErrorCode.PAYMENT_PROVIDER_ERROR)
   create(
     @CurrentUser() user: AuthUser,
