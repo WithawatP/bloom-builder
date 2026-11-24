@@ -6,6 +6,10 @@ import {
   type ChangePasswordRequest,
   createAddressRequestSchema,
   type CreateAddressRequest,
+  forgotPasswordRequestSchema,
+  inviteRegisterRequestSchema,
+  type InviteRegisterRequest,
+  passwordSchema,
   type Locale,
   localeSchema,
   loginRequestSchema,
@@ -34,7 +38,7 @@ export const loginFormSchema = loginRequestSchema;
 export type LoginFormValues = z.input<typeof loginFormSchema>;
 
 export const registerFormSchema = registerRequestSchema
-  .omit({ locale: true })
+  .omit({ locale: true, next: true, bouquet: true })
   .extend({
     phone: optionalText(phoneSchema),
     confirmPassword: z.string().min(1),
@@ -53,6 +57,44 @@ export function toRegisterRequest(
 ): RegisterRequest {
   const { confirmPassword: _confirm, ...request } = values;
   return { ...request, locale };
+}
+
+// ---------- email links (M5.2) ----------
+
+export const forgotPasswordFormSchema = forgotPasswordRequestSchema;
+export type ForgotPasswordFormValues = z.input<typeof forgotPasswordFormSchema>;
+
+/** /reset-password: the new password twice (the token comes from the link). */
+export const resetPasswordFormSchema = z
+  .strictObject({ password: passwordSchema, confirmPassword: z.string().min(1) })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ['confirmPassword'],
+    params: mismatch,
+    when: () => true,
+  });
+export type ResetPasswordFormValues = z.input<typeof resetPasswordFormSchema>;
+
+/** /invite for a new account: the email is the invitation's (not a field). */
+export const inviteRegisterFormSchema = inviteRegisterRequestSchema
+  .omit({ token: true, locale: true })
+  .extend({
+    phone: optionalText(phoneSchema),
+    confirmPassword: z.string().min(1),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ['confirmPassword'],
+    params: mismatch,
+    when: () => true,
+  });
+export type InviteRegisterFormValues = z.input<typeof inviteRegisterFormSchema>;
+
+export function toInviteRegisterRequest(
+  values: z.output<typeof inviteRegisterFormSchema>,
+  token: string,
+  locale: Locale,
+): InviteRegisterRequest {
+  const { confirmPassword: _confirm, ...rest } = values;
+  return { ...rest, token, locale };
 }
 
 // ---------- profile ----------
