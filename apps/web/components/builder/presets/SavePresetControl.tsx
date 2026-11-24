@@ -2,15 +2,13 @@
 
 import { MAX_PRESETS_PER_USER } from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
-import { usePathname, useRouter } from '@/i18n/navigation';
 import { ApiRequestError } from '@/lib/api';
 import { useSession } from '@/lib/auth/use-session';
 import { nextPresetName } from '@/lib/builder/presets';
 import { useErrorText } from '@/lib/errors';
 import { useCreatePreset, usePresets } from '@/lib/queries/presets';
-import { routes } from '@/lib/routes';
 import { cn } from '@/lib/cn';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
@@ -21,19 +19,20 @@ import { PresetNameModal } from './PresetNameModal';
  * Save button with the "n/5" count on it (SPEC §6; M4.1 merged the separate "Preset n/5" chip into
  * the button on desktop too). Save names the bouquet in a
  * modal ("ช่อของฉัน n" by default) and stores it; with all presets used it opens the Presets tab
- * instead, to delete or overwrite one. Without a session (it expired) it goes to the login page
- * and back — the bouquet waits in sessionStorage (builder-store).
+ * instead, to delete or overwrite one. A guest (M5.1) gets the sign-in sheet; back from signing in
+ * (`?resume=save`) the dialog opens by itself — the bouquet waits in sessionStorage (builder-store).
  */
 export function SavePresetControl({ className }: { className?: string }) {
   const t = useTranslations('Presets');
   const toast = useToast();
   const errorText = useErrorText();
-  const router = useRouter();
-  const pathname = usePathname();
   const { status } = useSession();
   const presets = usePresets();
   const create = useCreatePreset();
   const setCategory = useBuilderUiStore((s) => s.setCategory);
+  const openGuestGate = useBuilderUiStore((s) => s.openGuestGate);
+  const saveRequested = useBuilderUiStore((s) => s.saveRequested);
+  const setSaveRequested = useBuilderUiStore((s) => s.setSaveRequested);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const countId = useId();
@@ -51,13 +50,8 @@ export function SavePresetControl({ className }: { className?: string }) {
   }
 
   function onClick() {
-    if (status !== 'authenticated') {
-      router.push({
-        pathname: routes.login,
-        query: { next: `${pathname}${window.location.search}` },
-      });
-      return;
-    }
+    if (status === 'anonymous') return openGuestGate('save');
+    if (status !== 'authenticated') return;
     if (full) return manage();
     if (useBuilderStore.getState().stems.length === 0) {
       toast(t('needStem'), { tone: 'error' });
@@ -65,6 +59,24 @@ export function SavePresetControl({ className }: { className?: string }) {
     }
     setError(null);
     setOpen(true);
+  }
+
+  // Back from signing in with Save pending (M5.1): once the preset count is known, the dialog
+  // opens by itself — or, with every preset used / an empty bouquet, the same answer as a press.
+  const stemCount = useBuilderStore((s) => s.stems.length);
+  const resumeReady = saveRequested && status === 'authenticated' && presets.isSuccess;
+  const resumeOpen = resumeReady && !full && stemCount > 0;
+  useEffect(() => {
+    if (!resumeReady || resumeOpen) return;
+    setSaveRequested(false);
+    if (full) manage();
+    else toast(t('needStem'), { tone: 'error' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
+  }, [resumeReady, resumeOpen]);
+
+  function close() {
+    setOpen(false);
+    setSaveRequested(false);
   }
 
   async function save(name: string) {
@@ -77,11 +89,11 @@ export function SavePresetControl({ className }: { className?: string }) {
         paperId,
         ribbonId,
       });
-      setOpen(false);
+      close();
       toast(t('saved', { name }), { tone: 'success' });
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === 'PRESET_LIMIT') {
-        setOpen(false);
+        close();
         manage();
         return;
       }
@@ -95,22 +107,26 @@ export function SavePresetControl({ className }: { className?: string }) {
         type="button"
         onClick={onClick}
         aria-label={full ? t('manageLabel', { max: MAX_PRESETS_PER_USER }) : t('saveLabel')}
-        aria-describedby={countId}
+        aria-describedby={status === 'authenticated' ? countId : undefined}
         data-testid="preset-save"
         className="inline-flex h-11 items-center gap-2 rounded-full bg-cloud px-3.5 text-sm font-medium text-ink float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:px-4"
       >
         <BookmarkIcon className="size-[18px]" />
         <span>{t('save')}</span>
-        {/* The count rides on the button (one control on every screen size). */}
-        <span aria-hidden className="text-xs text-muted tabular-nums">
-          {count}/{MAX_PRESETS_PER_USER}
-        </span>
-        <span id={countId} className="sr-only">
-          {t('chipLabel', { count, max: MAX_PRESETS_PER_USER })}
-        </span>
+        {/* The count rides on the button (one control on every screen size); guests have none. */}
+        {status === 'authenticated' && (
+          <>
+            <span aria-hidden className="text-xs text-muted tabular-nums">
+              {count}/{MAX_PRESETS_PER_USER}
+            </span>
+            <span id={countId} className="sr-only">
+              {t('chipLabel', { count, max: MAX_PRESETS_PER_USER })}
+            </span>
+          </>
+        )}
       </button>
       <PresetNameModal
-        open={open}
+        open={open || resumeOpen}
         title={t('saveTitle')}
         description={t('saveDescription', { max: MAX_PRESETS_PER_USER })}
         initialName={defaultName}
@@ -118,7 +134,7 @@ export function SavePresetControl({ className }: { className?: string }) {
         pending={create.isPending}
         error={error}
         onSubmit={(name) => void save(name)}
-        onClose={() => setOpen(false)}
+        onClose={close}
       />
     </div>
   );

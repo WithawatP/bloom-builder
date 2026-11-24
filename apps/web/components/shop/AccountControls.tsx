@@ -38,7 +38,12 @@ const ADMIN_LINK = { key: 'admin', href: routes.admin, icon: LayoutDashboard } a
  * my orders, my presets, addresses, profile, the back office for admins, sign out. A dropdown from
  * `md` (menu keyboard: ↑/↓, Home/End, Esc), a bottom sheet on phones (rows 48px tall).
  */
-export function AccountControls() {
+export function AccountControls({
+  loginTextOnPhones = false,
+}: {
+  /** The builder (M5.1): guests see "Sign in" as a text button on phones too, not an icon. */
+  loginTextOnPhones?: boolean;
+} = {}) {
   const t = useTranslations('Nav');
   const { status, user } = useSession();
   const pathname = usePathname();
@@ -48,6 +53,20 @@ export function AccountControls() {
   if (status === 'anonymous') {
     const next = pathname === routes.home ? undefined : { next: pathname };
     const href = { pathname: routes.login, query: next };
+    if (loginTextOnPhones) {
+      return (
+        <Link
+          href={href}
+          className={buttonClasses({
+            variant: 'secondary',
+            size: 'sm',
+            className: 'max-md:px-3.5 whitespace-nowrap',
+          })}
+        >
+          {t('login')}
+        </Link>
+      );
+    }
     return (
       <>
         <Link

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ComponentType, SVGProps } from 'react';
+import { useSession } from '@/lib/auth/use-session';
 import type { BuilderCategory } from '@/lib/builder/types';
 import { cn } from '@/lib/cn';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
@@ -24,6 +25,8 @@ export function CategoryRail({ className }: { className?: string }) {
   const t = useTranslations('Builder.categories');
   const category = useBuilderUiStore((s) => s.category);
   const setCategory = useBuilderUiStore((s) => s.setCategory);
+  const openGuestGate = useBuilderUiStore((s) => s.openGuestGate);
+  const { status } = useSession();
 
   return (
     <nav aria-label={t('label')} className={className}>
@@ -35,7 +38,12 @@ export function CategoryRail({ className }: { className?: string }) {
               <button
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setCategory(key)}
+                onClick={() =>
+                  // Presets belong to an account: a guest gets the sign-in sheet (M5.1).
+                  key === 'presets' && status === 'anonymous'
+                    ? openGuestGate('presets')
+                    : setCategory(key)
+                }
                 className={cn(
                   'group flex min-w-14 flex-col items-center gap-0.5 rounded-card text-[11px] transition-colors md:gap-2 md:text-[13px]',
                   selected ? 'font-medium text-ink' : 'text-muted hover:text-ink',

@@ -42,7 +42,7 @@ export function BuilderHeader() {
         <div className="hidden md:block">
           <LanguageSwitcher />
         </div>
-        <AccountControls />
+        <AccountControls loginTextOnPhones />
       </div>
     </header>
   );

@@ -673,3 +673,33 @@ test('m5.1 admin', async ({ page }, info) => {
     }
   }
 });
+
+test('m5.1 guest', async ({ page, request, api }, info) => {
+  test.setTimeout(180_000);
+  const project = info.project.name;
+  const shot = roundShooter(page, 'guest');
+  const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
+  const tulip = catalog.flowers.find((f) => f.slug === 'tulip')!;
+  await page.goto('/th/builder');
+  await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ' }).first()).toBeVisible();
+  const add = page.getByRole('button', { name: new RegExp(`^เพิ่ม${tulip.name.th} ฿`) });
+  await add.click();
+  await add.click();
+  await page.getByRole('button', { name: /^เพิ่มกุหลาบชมพู ฿/ }).click();
+  await page.waitForTimeout(1800);
+  await shot(`${project}-1-guest-builder`);
+  await page.getByRole('button', { name: /^สั่งซื้อ ราคารวม/ }).click();
+  await page.waitForTimeout(500);
+  await shot(`${project}-2-order-sheet`);
+  await page.getByRole('button', { name: 'จัดช่อต่อก่อน' }).click();
+  await page.getByTestId('preset-save').click();
+  await page.waitForTimeout(500);
+  await shot(`${project}-3-save-sheet`);
+  await page.getByRole('button', { name: 'จัดช่อต่อก่อน' }).click();
+  await page
+    .getByRole('navigation', { name: 'หมวด' })
+    .getByRole('button', { name: 'Preset' })
+    .click();
+  await page.waitForTimeout(500);
+  await shot(`${project}-4-presets-sheet`);
+});

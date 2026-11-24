@@ -175,7 +175,22 @@
       "noWebgl": "This device can't show the 3D scene, but you can still pick flowers and see the price from the panel"
     },
     "seePresets": "Manage on my account page",
-    "dragHintDesktop": "Drag a flower card onto the bouquet, or a flower onto another to swap them · tap one, then the bin, to remove it"
+    "dragHintDesktop": "Drag a flower card onto the bouquet, or a flower onto another to swap them · tap one, then the bin, to remove it",
+    "guest": {
+      "title": {
+        "save": "Sign in or sign up to save this bouquet",
+        "order": "Sign in or sign up to order this bouquet",
+        "presets": "Sign in or sign up to see your presets"
+      },
+      "body": {
+        "save": "Your bouquet stays as it is. Once you are signed in, you come back to it with the save dialog open.",
+        "order": "Your bouquet stays as it is. Once you are signed in, you go straight to checkout with it.",
+        "presets": "Keep up to {max} favourite bouquets to open or order again any time. The bouquet you are arranging stays put."
+      },
+      "login": "Sign in",
+      "register": "Sign up",
+      "later": "Keep arranging"
+    }
   },
   "Orders": {
     "title": "Orders",

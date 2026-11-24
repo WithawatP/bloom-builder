@@ -16,12 +16,14 @@ import { type CardDropTarget, planCardDrop } from '@/lib/builder/card-drop';
 import { previewPrice } from '@/lib/builder/price';
 import { heroBouquet, heroToPreset, isHeroKey } from '@/lib/hero/bouquets';
 import { useLayoutMode } from '@/lib/builder/use-layout-mode';
+import { useSession } from '@/lib/auth/use-session';
 import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
-import { type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
+import { isGuestAction, type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BuilderHeader } from './BuilderHeader';
+import { GuestGate } from './GuestGate';
 import { CategoryRail } from './CategoryRail';
 import { OptionPanel } from './OptionPanel';
 import { usePresetLoader } from './presets/usePresetLoader';
@@ -33,7 +35,10 @@ import { ToolButtons } from './ToolButtons';
 import { TotalBar } from './TotalBar';
 import { useCardDrag } from './useCardDrag';
 
-/** The /builder page (docs/SPEC.md §6, DESIGN.md §9, Figma builder frames). */
+/**
+ * The /builder page (docs/SPEC.md §6, DESIGN.md §9, Figma builder frames). Open to guests (M5.1):
+ * everything works except saving, ordering and the Preset tab, which open the sign-in sheet.
+ */
 export function BuilderView() {
   const t = useTranslations('Builder');
   const { data: catalog, isPending, isError, refetch, isRefetching } = useCatalog();
@@ -81,6 +86,7 @@ export function BuilderView() {
     <div className="flex min-h-dvh flex-col bg-background desk:h-dvh">
       <BuilderHeader />
       {content}
+      <GuestGate />
     </div>
   );
 }
@@ -106,6 +112,10 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
   const selectStem = useBuilderUiStore((s) => s.selectStem);
   const setSpawnOrigin = useBuilderUiStore((s) => s.setSpawnOrigin);
   const shake = useBuilderUiStore((s) => s.shake);
+  const setCategory = useBuilderUiStore((s) => s.setCategory);
+  const openGuestGate = useBuilderUiStore((s) => s.openGuestGate);
+  const setSaveRequested = useBuilderUiStore((s) => s.setSaveRequested);
+  const { status } = useSession();
   const layout = useLayoutMode();
   const loader = usePresetLoader(catalog);
   const order = useStartOrder(catalog);
@@ -149,6 +159,28 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
     else if (params.get('order') === '1') orderPreset(preset);
     else requestPreset(preset);
   }, [presets.data, requestPreset, orderPreset, toast, router, pathname, tPresets, catalog, tHome]);
+
+  // Back from signing in (M5.1): /builder?resume=save|order|presets carries on what the guest
+  // pressed — the bouquet came back from sessionStorage. Waits for the session; a guest who
+  // arrives with it (a stale link) just gets the builder.
+  const handledResume = useRef(false);
+  useEffect(() => {
+    if (handledResume.current || status === 'loading') return;
+    const resume = new URLSearchParams(window.location.search).get('resume');
+    if (!isGuestAction(resume)) return;
+    handledResume.current = true;
+    router.replace(pathname);
+    if (status !== 'authenticated') return;
+    if (resume === 'order') void startOrder({ settleMs: 800 });
+    else if (resume === 'save') setSaveRequested(true);
+    else setCategory('presets');
+  }, [status, router, pathname, startOrder, setSaveRequested, setCategory]);
+
+  /** Order: a guest is asked to sign in first (with a bouquet to order). */
+  const onOrder = useCallback(() => {
+    if (status === 'anonymous') openGuestGate('order');
+    else if (status === 'authenticated') void startOrder();
+  }, [status, openGuestGate, startOrder]);
 
   const flowersById = useMemo(
     () => new Map(catalog.flowers.map((flower) => [flower.id, flower])),
@@ -342,7 +374,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
         <TotalBar
           stemCount={stems.length}
           totalSatang={price?.totalSatang ?? null}
-          onOrder={() => void startOrder()}
+          onOrder={onOrder}
           // Phones show no reason line under the bar (M4.4): pressing it says why instead.
           onUnavailable={layout === 'desktop' ? undefined : () => toast(t('needStem'))}
           busy={order.starting}
