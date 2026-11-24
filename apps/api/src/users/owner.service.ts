@@ -8,14 +8,6 @@ import type { Env } from '../config/env';
 import { User } from './user.schema';
 import type { LeanUser } from './users.service';
 
-export function ownerProtected(): ApiException {
-  return new ApiException(
-    HttpStatus.FORBIDDEN,
-    ErrorCode.OWNER_PROTECTED,
-    "The owner's account cannot be changed this way",
-  );
-}
-
 /**
  * The owner (OWNER_EMAIL) is always an active, confirmed admin, so the shop can never lose its last
  * admin. Applied when the api boots and whenever that account signs in; every route that could
@@ -80,6 +72,12 @@ export class OwnerService implements OnApplicationBootstrap {
   }
 
   assertNotOwner(user: Pick<User, 'email'>): void {
-    if (this.isOwnerEmail(user.email)) throw ownerProtected();
+    if (this.isOwnerEmail(user.email)) {
+      throw new ApiException(
+        HttpStatus.FORBIDDEN,
+        ErrorCode.OWNER_PROTECTED,
+        "The owner's account cannot be changed this way",
+      );
+    }
   }
 }
