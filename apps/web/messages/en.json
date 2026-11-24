@@ -323,7 +323,7 @@
     "checkBody": "We sent a confirmation link to <b>{email}</b>. Open it within {hours} hours to start.",
     "checkContinue": "Once confirmed we'll take you back to your bouquet, on any device.",
     "spamTitle": "No email?",
-    "spamBody": "Look in your spam or promotions folder too. It comes from Bloom Builder; the shop has no domain of its own yet, so it is sometimes filtered.",
+    "spamBody": "Look in your spam or promotions folder too. It comes from Bloom Builder.",
     "resend": "Send again",
     "resendIn": "Send again in {seconds} s",
     "resent": "Sent a new email",
