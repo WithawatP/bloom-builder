@@ -107,7 +107,7 @@
     }
   },
   "Builder": {
-    "title": "Bouquet Room",
+    "title": "Arrange",
     "home": "Back to home",
     "loading": "Getting the studio ready",
     "loadError": "Couldn't load the flowers",

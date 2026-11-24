@@ -45,6 +45,9 @@ test('save a bouquet, clear it, load it back, delete it', async ({
   await expect(dialog.getByLabel('Bouquet name')).toHaveValue('My bouquet 1');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved “My bouquet 1”')).toBeVisible();
+  // A short petal burst celebrates it (M5.4), then clears itself away.
+  await expect(page.locator('[data-testid="petal-burst"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="petal-burst"]')).toHaveCount(0, { timeout: 5_000 });
 
   // Clear the bouquet (undo both stems).
   const undo = page.getByRole('button', { name: 'Undo' });

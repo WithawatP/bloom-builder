@@ -94,9 +94,8 @@ export function SalesChart({ days }: { days: DailyFigures }) {
               key={i}
               x={x(i)}
               y={H - 8}
-              textAnchor={
-                days.length > 7 ? (i === 0 ? 'start' : i === last ? 'end' : 'middle') : 'middle'
-              }
+              // The first and last dates sit on the plot's edges: anchor them inward.
+              textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'}
               className="fill-muted text-[11px]"
             >
               {label(days[i]!.date)}
