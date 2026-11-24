@@ -2,13 +2,14 @@
 // `pnpm --filter api seed -- --reset-catalog` first removes the seed-owned flowers, lots and
 // options (e.g. after the demo catalog changed); admin-created catalog rows are kept.
 // `pnpm --filter api seed -- --demo-orders` also adds demo customers and ~2 orders a day over the
-// last 30 days in every status (dev/test databases only, once per database) for the back office.
+// last 30 days in every status (test databases; a dev one only with --confirm-dev-database; once
+// per database) for the back office. `pnpm --filter api cleanup:demo` removes them.
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import { AppModule } from '../app.module';
-import { seedDemoOrders } from './demo-orders';
+import { assertDemoOrdersAllowed, CONFIRM_DEV_FLAG, seedDemoOrders } from './demo-orders';
 import { readSeedEnv, runSeed } from './seed';
 import { seedEnvSource } from './seed-env';
 
@@ -23,6 +24,10 @@ async function main(): Promise<void> {
   try {
     const connection = app.get<Connection>(getConnectionToken());
     await connection.asPromise();
+    const demoOrders = process.argv.includes('--demo-orders');
+    const confirmDev = process.argv.includes(CONFIRM_DEV_FLAG);
+    // Refuse before seeding anything, not halfway.
+    if (demoOrders) assertDemoOrdersAllowed(process.env.NODE_ENV, connection.name, { confirmDev });
     await Promise.all(Object.values(connection.models).map((model) => model.createIndexes()));
 
     const resetCatalog = process.argv.includes('--reset-catalog');
@@ -34,11 +39,12 @@ async function main(): Promise<void> {
         `${summary.lots} seed lots, ${summary.options} options, ${summary.deliveryZones} delivery zones, ` +
         `${summary.users} demo accounts (admin: ${env.SEED_ADMIN_EMAIL}, customer: ${env.SEED_CUSTOMER_EMAIL})`,
     );
-    if (process.argv.includes('--demo-orders')) {
+    if (demoOrders) {
       const demo = await seedDemoOrders(app, {
         customerEmail: env.SEED_CUSTOMER_EMAIL,
         customerPassword: env.SEED_CUSTOMER_PASSWORD,
         adminEmail: env.SEED_ADMIN_EMAIL,
+        confirmDev,
       });
       logger.log(
         demo.skipped

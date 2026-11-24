@@ -1,5 +1,6 @@
-// Demo orders for the back office (M5): `pnpm --filter api seed -- --demo-orders`. Dev/test
-// databases only. Fills the last 30 days with orders in every status so the dashboard, the orders
+// Demo orders for the back office (M5): `pnpm --filter api seed -- --demo-orders`. Test databases
+// (Playwright seeds bloom-builder-test with it); a dev database needs `--confirm-dev-database`
+// (M5.1) and `pnpm --filter api cleanup:demo` removes them again. Fills the last 30 days with orders in every status so the dashboard, the orders
 // list and the customers list are not empty. Never runs by itself (plain `seed` does not create
 // orders) and runs once per database: if demo orders exist it adds nothing.
 import type { INestApplicationContext } from '@nestjs/common';
@@ -37,12 +38,37 @@ export interface DemoOrdersSummary {
   byStatus: Partial<Record<OrderStatus, number>>;
 }
 
-/** Demo orders invent sales: never on production. */
-export function assertDemoOrdersAllowed(nodeEnv: string | undefined, databaseName: string): void {
+/** The flag that lets `--demo-orders` write to a dev database anyway (M5.1). */
+export const CONFIRM_DEV_FLAG = '--confirm-dev-database';
+
+/**
+ * `bloom-builder-test` (Playwright), `bloom_builder_test` (jest)… A positive check on purpose: the
+ * dev database is not always named `-dev` (this project's is plain `bloom-builder`).
+ */
+export function isTestDatabase(databaseName: string): boolean {
+  return /(^|[-_])test($|[-_])/i.test(databaseName);
+}
+
+/**
+ * Demo orders invent sales: never on production, and (M5.1) only on a test database unless
+ * `--confirm-dev-database` is given — they are for the database Playwright seeds (and the review
+ * pack); in dev they mix with real tries and hold real stems.
+ */
+export function assertDemoOrdersAllowed(
+  nodeEnv: string | undefined,
+  databaseName: string,
+  { confirmDev = false }: { confirmDev?: boolean } = {},
+): void {
   if (nodeEnv === 'production')
     throw new Error('--demo-orders never runs with NODE_ENV=production');
   if (/prod/i.test(databaseName)) {
     throw new Error(`--demo-orders never runs on a production database ("${databaseName}")`);
+  }
+  if (!isTestDatabase(databaseName) && !confirmDev) {
+    throw new Error(
+      `--demo-orders is for test databases; "${databaseName}" is not one (no "test" in its name). ` +
+        `Add ${CONFIRM_DEV_FLAG} to run it there anyway (remove it later with cleanup:demo).`,
+    );
   }
 }
 
@@ -150,11 +176,19 @@ export async function seedDemoOrders(
     customerEmail,
     customerPassword,
     adminEmail,
+    confirmDev = false,
     now = new Date(),
-  }: { customerEmail: string; customerPassword: string; adminEmail: string; now?: Date },
+  }: {
+    customerEmail: string;
+    customerPassword: string;
+    adminEmail: string;
+    /** `--confirm-dev-database`: allow a dev database (see assertDemoOrdersAllowed). */
+    confirmDev?: boolean;
+    now?: Date;
+  },
 ): Promise<DemoOrdersSummary> {
   const connection = app.get<Connection>(getConnectionToken());
-  assertDemoOrdersAllowed(process.env.NODE_ENV, connection.name);
+  assertDemoOrdersAllowed(process.env.NODE_ENV, connection.name, { confirmDev });
   const orders = app.get<Model<Order>>(getModelToken(Order.name));
   const users = app.get<Model<User>>(getModelToken(User.name));
   const flowers = app.get<Model<Flower>>(getModelToken(Flower.name));
