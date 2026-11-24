@@ -8,12 +8,15 @@ import { CatalogModule } from './catalog/catalog.module';
 import { validateEnv } from './config/env';
 import { DatabaseModule } from './database/database.module';
 import { DeliveryZonesModule } from './delivery-zones/delivery-zones.module';
+import { EmailModule } from './email/email.module';
 import { FlowersModule } from './flowers/flowers.module';
 import { HealthModule } from './health/health.module';
 import { OptionsModule } from './options/options.module';
 import { OrdersModule } from './orders/orders.module';
 import { PresetsModule } from './presets/presets.module';
+import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { StockModule } from './stock/stock.module';
+import { TeamModule } from './team/team.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -22,6 +25,8 @@ import { UsersModule } from './users/users.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
+    EmailModule,
+    RateLimitModule,
     UsersModule,
     AuthModule,
     AddressesModule,
@@ -33,6 +38,7 @@ import { UsersModule } from './users/users.module';
     PresetsModule,
     OrdersModule,
     AdminModule,
+    TeamModule,
   ],
 })
 export class AppModule {}
