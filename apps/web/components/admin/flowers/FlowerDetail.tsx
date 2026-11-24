@@ -14,6 +14,7 @@ import { FlowerThumb } from '@/components/builder/FlowerThumb';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Menu } from '@/components/ui/Menu';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { isApiRequestError } from '@/lib/api';
@@ -164,16 +165,17 @@ export function FlowerDetail({ id }: { id: string }) {
               {t('legendSoon', { days: LOT_EXPIRING_SOON_DAYS })}
             </span>
           </div>
-          <DataTable label={t('lotsTitle')} minWidth={920}>
+          {/* Narrow (portrait iPad): received/remaining in one cell, no "by", actions in ⋯. */}
+          <DataTable label={t('lotsTitle')} minWidth={640}>
             <thead>
               <tr>
                 <Th>{t('fifo')}</Th>
                 <Th>{t('receivedAt')}</Th>
                 <Th>{t('expiresAt')}</Th>
-                <Th className="text-right">{t('receivedQty')}</Th>
+                <Th className="text-right @max-4xl:hidden">{t('receivedQty')}</Th>
                 <Th className="text-right">{t('remaining')}</Th>
                 <Th>{t('note')}</Th>
-                <Th>{t('by')}</Th>
+                <Th className="@max-5xl:hidden">{t('by')}</Th>
                 <Th>
                   <span className="sr-only">{t('actions')}</span>
                 </Th>
@@ -206,9 +208,15 @@ export function FlowerDetail({ id }: { id: string }) {
                         <span className="ml-2 text-xs text-ink">{t('expiringSoon')}</span>
                       )}
                     </Td>
-                    <Td className="text-right tabular-nums">{lot.quantityReceived}</Td>
+                    <Td className="text-right tabular-nums @max-4xl:hidden">
+                      {lot.quantityReceived}
+                    </Td>
                     <Td className="text-right tabular-nums">
                       <span className="font-medium">{lot.quantityRemaining}</span>
+                      <span className="text-xs text-muted @4xl:hidden">
+                        {' / '}
+                        {lot.quantityReceived}
+                      </span>
                       {lot.wastedQty > 0 && (
                         <span className="block text-xs text-danger">
                           {t('wasted', { qty: lot.wastedQty })}
@@ -231,11 +239,30 @@ export function FlowerDetail({ id }: { id: string }) {
                         <span className="text-muted">—</span>
                       )}
                     </Td>
-                    <Td className="text-xs">
+                    <Td className="text-xs @max-5xl:hidden">
                       {lot.createdByName ?? <span className="text-muted">{t('seed')}</span>}
                     </Td>
                     <Td>
-                      <div className="flex justify-end gap-1">
+                      <Menu
+                        label={t('lotActions', { date: formatMediumDate(lot.expiresAt, locale) })}
+                        className="flex justify-end @4xl:hidden"
+                        items={[
+                          {
+                            key: 'writeOff',
+                            label: t('writeOff'),
+                            disabled: lot.quantityRemaining === 0 || Boolean(f.deletedAt),
+                            onSelect: () => setAdjusting(lot),
+                          },
+                          {
+                            key: 'delete',
+                            label: untouched ? t('delete') : t('cannotDelete'),
+                            tone: 'danger',
+                            disabled: !untouched,
+                            onSelect: () => setDeleting(lot),
+                          },
+                        ]}
+                      />
+                      <div className="flex justify-end gap-1 @max-4xl:hidden">
                         <Button
                           variant="ghost"
                           size="sm"

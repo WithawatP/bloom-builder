@@ -99,15 +99,45 @@ export function CustomersList() {
         <EmptyState message={t('empty')} />
       ) : (
         <>
-          <DataTable label={t('title')} minWidth={820}>
+          {/* Phones (M5.1): readable cards. */}
+          <ul className="flex flex-col gap-3 md:hidden" aria-label={t('title')}>
+            {data.items.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={adminCustomerPath(c.id)}
+                  className="flex flex-col gap-2 rounded-card bg-cloud p-4 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{c.name}</span>
+                    {c.role === 'admin' && <Chip dot="sky">{t('roles.admin')}</Chip>}
+                    {c.isDisabled && <Chip dot="danger">{t('disabled')}</Chip>}
+                  </div>
+                  <span className="truncate text-sm text-muted">
+                    {c.email}
+                    {c.phone && <span className="tabular-nums"> · {c.phone}</span>}
+                  </span>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-muted tabular-nums">
+                      {t('ordersCount', { count: c.orderCount })}
+                    </span>
+                    <span className="font-medium tabular-nums">
+                      {formatBaht(c.totalSpentSatang)}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {/* Narrow (portrait iPad): no phone or sign-up date. */}
+          <DataTable label={t('title')} className="hidden md:block">
             <thead>
               <tr>
                 <Th>{t('name')}</Th>
                 <Th>{t('email')}</Th>
-                <Th>{t('phone')}</Th>
+                <Th className="@max-3xl:hidden">{t('phone')}</Th>
                 <Th className="text-right">{t('orders')}</Th>
                 <Th className="text-right">{t('spent')}</Th>
-                <Th>{t('joined')}</Th>
+                <Th className="@max-4xl:hidden">{t('joined')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -126,12 +156,12 @@ export function CustomersList() {
                     </div>
                   </Td>
                   <Td className="max-w-64 truncate">{c.email}</Td>
-                  <Td className="tabular-nums">
+                  <Td className="tabular-nums @max-3xl:hidden">
                     {c.phone ?? <span className="text-muted">—</span>}
                   </Td>
                   <Td className="text-right tabular-nums">{c.orderCount}</Td>
                   <Td className="text-right tabular-nums">{formatBaht(c.totalSpentSatang)}</Td>
-                  <Td className="whitespace-nowrap text-xs text-muted">
+                  <Td className="whitespace-nowrap text-xs text-muted @max-4xl:hidden">
                     {formatDateTime(c.createdAt, locale)}
                   </Td>
                 </tr>

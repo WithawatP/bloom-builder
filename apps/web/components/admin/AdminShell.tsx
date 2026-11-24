@@ -10,6 +10,7 @@ import {
   Scroll,
   Store,
   Truck,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -75,6 +76,57 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/**
+ * Icon rail (portrait iPad, M5.1): the same links as 48px icons; the name shows in a tooltip on
+ * hover or keyboard focus and is the link's accessible name.
+ */
+function RailLinks() {
+  const t = useTranslations('Admin.nav');
+  const pathname = usePathname();
+  const current = activeKey(pathname);
+  return (
+    <ul className="flex flex-col items-center gap-1.5">
+      {NAV.map(({ key, href, icon: Icon }) => {
+        const active = key === current;
+        return (
+          <li key={key}>
+            <RailTip label={t(key)}>
+              <Link
+                href={href}
+                aria-label={t(key)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex size-12 items-center justify-center rounded-full transition-[background-color,color,box-shadow]',
+                  active
+                    ? 'bg-cloud text-ink shadow-sm'
+                    : 'text-muted hover:bg-cloud/70 hover:text-ink',
+                )}
+              >
+                <Icon aria-hidden strokeWidth={1.8} className="size-5" />
+              </Link>
+            </RailTip>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A label to the right of a rail icon, on hover or keyboard focus (visual only). */
+function RailTip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="group/tip relative flex">
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 rounded-field bg-ink px-2.5 py-1.5 text-xs whitespace-nowrap text-cloud opacity-0 transition-opacity group-hover/tip:opacity-100 group-has-focus-visible/tip:opacity-100"
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
 function ShopAndAccount({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('Admin.shell');
   const { user } = useSession();
@@ -128,8 +180,10 @@ function NotAdmin() {
 }
 
 /**
- * The back office frame (docs/SPEC.md §8, DESIGN.md §9): a 240px cloud-2 sidebar on desktop; on
- * phones a top bar whose menu button opens the same links in a bottom sheet. Signed out → login
+ * The back office frame (docs/SPEC.md §8, DESIGN.md §9; tablets M5.1): a 240px cloud-2 sidebar on
+ * desktop and landscape iPads (`desk:` = ≥ 1024px and landscape); an icon rail with tooltips on
+ * portrait iPads (768–1023px, or portrait); on phones a top bar whose menu button opens the same
+ * links in a bottom sheet. Signed out → login
  * (RequireAuth); signed in without the admin role → a short explanation. The api checks the role
  * on every /admin/* request anyway.
  */
@@ -145,11 +199,12 @@ function AdminFrame({ children }: { children: ReactNode }) {
   const t = useTranslations('Admin');
   const { user } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   if (user?.role !== 'admin') return <NotAdmin />;
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col lg:flex-row">
+    <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
       <a
         href="#main"
         className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
@@ -157,8 +212,8 @@ function AdminFrame({ children }: { children: ReactNode }) {
         {t('shell.skipToContent')}
       </a>
 
-      {/* Desktop sidebar */}
-      <div className="hidden w-60 shrink-0 bg-cloud-2 lg:block print:hidden">
+      {/* Desktop and landscape tablets (≥ 1024px wide and landscape): the full 240px sidebar. */}
+      <div className="hidden w-60 shrink-0 bg-cloud-2 desk:block print:hidden">
         <aside className="sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto px-4 py-6">
           <Link href={adminRoutes.dashboard} className="flex min-h-11 items-center gap-3 px-1">
             <BrandMark />
@@ -174,8 +229,57 @@ function AdminFrame({ children }: { children: ReactNode }) {
         </aside>
       </div>
 
-      {/* Phone / tablet top bar */}
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-2 bg-background px-4 md:px-6 lg:hidden print:hidden">
+      {/* Portrait tablets (and narrow windows ≥ 768px): an icon rail with tooltips. */}
+      <div className="hidden w-[76px] shrink-0 bg-cloud-2 md:not-desk:block print:hidden">
+        <aside className="sticky top-0 flex h-dvh flex-col items-center gap-5 overflow-visible py-5">
+          <RailTip label={t('shell.title')}>
+            <Link
+              href={adminRoutes.dashboard}
+              aria-label={t('shell.title')}
+              className="flex size-12 items-center justify-center"
+            >
+              <BrandMark />
+            </Link>
+          </RailTip>
+          <nav aria-label={t('shell.navLabel')} className="flex-1">
+            <RailLinks />
+          </nav>
+          <div className="flex flex-col items-center gap-1.5">
+            <RailTip label={t('shell.backToShop')}>
+              <Link
+                href={routes.home}
+                aria-label={t('shell.backToShop')}
+                className="flex size-12 items-center justify-center rounded-full text-muted hover:bg-cloud/70 hover:text-ink"
+              >
+                <Store aria-hidden strokeWidth={1.8} className="size-5" />
+              </Link>
+            </RailTip>
+            <RailTip label={t('shell.account')}>
+              <button
+                type="button"
+                aria-label={t('shell.account')}
+                aria-haspopup="dialog"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen(true)}
+                className="flex size-12 items-center justify-center rounded-full text-muted hover:bg-cloud/70 hover:text-ink"
+              >
+                <UserRound aria-hidden strokeWidth={1.8} className="size-5" />
+              </button>
+            </RailTip>
+          </div>
+        </aside>
+      </div>
+      <Modal
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        title={t('shell.account')}
+        size="sm"
+      >
+        <ShopAndAccount onNavigate={() => setAccountOpen(false)} />
+      </Modal>
+
+      {/* Phones: a top bar whose menu button opens the links in a bottom sheet. */}
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-2 bg-background px-4 md:hidden print:hidden">
         <IconButton
           aria-label={t('shell.openMenu')}
           aria-expanded={menuOpen}
@@ -204,7 +308,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[1280px] min-w-0 flex-1 px-4 pt-2 pb-16 outline-none md:px-6 lg:px-8 lg:pt-8 xl:px-11 print:max-w-none print:p-0"
+        className="mx-auto w-full max-w-[1280px] min-w-0 flex-1 px-4 pt-2 pb-16 outline-none md:px-6 md:pt-6 desk:px-8 desk:pt-8 xl:px-11 print:max-w-none print:p-0"
       >
         {children}
       </main>

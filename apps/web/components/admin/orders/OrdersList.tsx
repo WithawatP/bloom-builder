@@ -122,7 +122,7 @@ export function OrdersList() {
               type="date"
               value={query.deliveryDate ?? ''}
               onChange={(e) => set({ deliveryDate: e.target.value })}
-              className="h-11 rounded-field border border-line bg-cloud px-3 text-sm text-ink focus-visible:border-olive"
+              className="h-11 rounded-field border border-line bg-cloud px-3 text-base text-ink focus-visible:border-olive md:text-sm"
             />
           </div>
           <FilterSelect
@@ -188,17 +188,18 @@ export function OrdersList() {
             ))}
           </ul>
 
-          {/* Tablet and up: table */}
-          <DataTable label={t('title')} minWidth={880} className="hidden md:block">
+          {/* Tablet and up: table. Narrow (portrait iPad): no picture, the province under the
+              date, no email — order, customer, delivery, total and status always show. */}
+          <DataTable label={t('title')} className="hidden md:block">
             <thead>
               <tr>
-                <Th className="w-16">
+                <Th className="w-16 @max-3xl:hidden">
                   <span className="sr-only">{t('picture')}</span>
                 </Th>
                 <Th>{t('orderNo')}</Th>
                 <Th>{t('customer')}</Th>
                 <Th>{t('delivery')}</Th>
-                <Th>{t('province')}</Th>
+                <Th className="@max-4xl:hidden">{t('province')}</Th>
                 <Th className="text-right">{t('total')}</Th>
                 <Th>{t('status')}</Th>
               </tr>
@@ -206,7 +207,7 @@ export function OrdersList() {
             <tbody>
               {data.items.map((o) => (
                 <tr key={o.id} className="relative hover:bg-cloud-2/60">
-                  <Td className="py-1">
+                  <Td className="py-1 @max-3xl:hidden">
                     <BouquetSnapshot
                       src={o.snapshotImageUrl}
                       alt=""
@@ -231,14 +232,19 @@ export function OrdersList() {
                   <Td>
                     <div className="flex max-w-56 flex-col">
                       <span className="truncate">{o.customer.name}</span>
-                      <span className="truncate text-xs text-muted">{o.customer.email}</span>
+                      <span className="truncate text-xs text-muted @max-4xl:hidden">
+                        {o.customer.email}
+                      </span>
                     </div>
                   </Td>
                   <Td className="whitespace-nowrap">
                     {formatMediumDate(o.deliveryDate, locale)}
-                    <span className="block text-xs text-muted">{formatSlot(o.deliverySlot)}</span>
+                    <span className="block text-xs text-muted">
+                      {formatSlot(o.deliverySlot)}
+                      <span className="@4xl:hidden"> · {tProvince(o.province)}</span>
+                    </span>
                   </Td>
-                  <Td className="whitespace-nowrap">{tProvince(o.province)}</Td>
+                  <Td className="whitespace-nowrap @max-4xl:hidden">{tProvince(o.province)}</Td>
                   <Td className="text-right tabular-nums">{formatBaht(o.totalSatang)}</Td>
                   <Td>
                     <OrderStatusChip status={o.status} />

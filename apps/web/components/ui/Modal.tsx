@@ -3,12 +3,14 @@
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react';
 import { cn } from '@/lib/cn';
 import { IconButton } from './IconButton';
@@ -31,9 +33,56 @@ export interface ModalProps {
   dismissible?: boolean;
 }
 
+/** Taller than this, the bottom of the layout viewport is hidden: an on-screen keyboard is up. */
+const KEYBOARD_MIN_PX = 120;
+
+/**
+ * Where the dialog goes while an on-screen keyboard is open (iPad, phones; M5.1). The layout
+ * viewport keeps its height, so a centred card or a bottom sheet would sit partly behind the
+ * keyboard: fit it to the visible part instead — a sheet right above the keyboard, a card at the
+ * top — so the field and the footer buttons stay in view. null when no keyboard is up.
+ */
+function useKeyboardFit(open: boolean): CSSProperties | null {
+  const [fit, setFit] = useState<CSSProperties | null>(null);
+  useEffect(() => {
+    const vv = typeof window === 'undefined' ? undefined : window.visualViewport;
+    if (!open || !vv) return;
+    const update = () => {
+      const hidden = window.innerHeight - vv.height - vv.offsetTop;
+      if (hidden < KEYBOARD_MIN_PX) {
+        setFit(null);
+        return;
+      }
+      const phone = window.matchMedia('(max-width: 767.98px)').matches;
+      setFit(
+        phone
+          ? { maxHeight: vv.height - 8, marginBottom: hidden }
+          : { maxHeight: vv.height - 24, marginTop: vv.offsetTop + 12, marginBottom: 'auto' },
+      );
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      setFit(null);
+    };
+  }, [open]);
+  return fit;
+}
+
+/** A focused field inside the scrolling body is brought into view once the keyboard has opened. */
+function revealFocusedField(event: { target: EventTarget }) {
+  const el = event.target;
+  if (!(el instanceof HTMLElement) || !el.matches('input, textarea, select')) return;
+  window.setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 300);
+}
+
 /**
  * Native <dialog> (focus trap, Esc, top layer for free). Phones (<768px): bottom sheet with
- * 32px top corners sliding up 280ms. Tablet/desktop: centred card. DESIGN.md §6 / §8.
+ * 32px top corners sliding up 280ms. Tablet/desktop: centred card. DESIGN.md §6 / §8. With an
+ * on-screen keyboard up, it fits the visible part of the screen (useKeyboardFit).
  * Every modal and bottom sheet of the app is this component.
  */
 export function Modal({
@@ -50,6 +99,7 @@ export function Modal({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const keyboardFit = useKeyboardFit(open);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -93,6 +143,8 @@ export function Modal({
       onPointerDown={onBackdropPointer}
       onPointerUp={onBackdropPointer}
       onClick={onBackdropClick}
+      onFocus={revealFocusedField}
+      style={keyboardFit ?? undefined}
       className={cn(
         'bg-cloud p-0 text-ink shadow-lg backdrop:bg-scrim open:flex',
         // Phone: bottom sheet.

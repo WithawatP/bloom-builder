@@ -16,6 +16,7 @@ import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { Menu } from '@/components/ui/Menu';
 import { Link } from '@/i18n/navigation';
 import { useErrorText } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format-date';
@@ -152,15 +153,16 @@ export function PresetsList() {
         <EmptyState message={t('empty')} />
       ) : (
         <>
-          <DataTable label={t('title')} minWidth={960}>
+          {/* Narrow (portrait iPad): no colours or date, actions in a ⋯ menu. */}
+          <DataTable label={t('title')}>
             <thead>
               <tr>
                 <Th>{t('name')}</Th>
                 <Th>{t('owner')}</Th>
-                <Th>{t('bouquet')}</Th>
+                <Th className="@max-3xl:hidden">{t('bouquet')}</Th>
                 <Th>{t('statusCol')}</Th>
                 <Th className="text-right">{t('priceToday')}</Th>
-                <Th>{t('updated')}</Th>
+                <Th className="@max-4xl:hidden">{t('updated')}</Th>
                 <Th>
                   <span className="sr-only">{t('actions')}</span>
                 </Th>
@@ -176,10 +178,12 @@ export function PresetsList() {
                       className="flex max-w-52 flex-col hover:underline"
                     >
                       <span className="truncate">{p.owner.name}</span>
-                      <span className="truncate text-xs text-muted">{p.owner.email}</span>
+                      <span className="truncate text-xs text-muted @max-4xl:hidden">
+                        {p.owner.email}
+                      </span>
                     </Link>
                   </Td>
-                  <Td>
+                  <Td className="@max-3xl:hidden">
                     <div
                       className="flex items-center gap-1"
                       aria-label={t('bouquetLabel', {
@@ -207,11 +211,24 @@ export function PresetsList() {
                       ? '—'
                       : formatBaht(p.availability.priceSatang)}
                   </Td>
-                  <Td className="whitespace-nowrap text-xs text-muted">
+                  <Td className="whitespace-nowrap text-xs text-muted @max-4xl:hidden">
                     {formatDateTime(p.updatedAt, locale)}
                   </Td>
                   <Td>
-                    <div className="flex justify-end gap-1">
+                    <Menu
+                      label={t('actionsFor', { name: p.name })}
+                      className="flex justify-end @4xl:hidden"
+                      items={[
+                        { key: 'rename', label: t('rename'), onSelect: () => setRenaming(p) },
+                        {
+                          key: 'delete',
+                          label: t('delete'),
+                          tone: 'danger',
+                          onSelect: () => setDeleting(p),
+                        },
+                      ]}
+                    />
+                    <div className="flex justify-end gap-1 @max-4xl:hidden">
                       <Button variant="ghost" size="sm" onClick={() => setRenaming(p)}>
                         {t('rename')}
                       </Button>

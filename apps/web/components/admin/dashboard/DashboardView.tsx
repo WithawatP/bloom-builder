@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { OrderStatusChip } from '@/components/shop/orders/order-ui';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/i18n/navigation';
+import { cn } from '@/lib/cn';
 import { formatDateTime, formatMediumDate } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useDashboard } from '@/lib/queries/admin';
@@ -72,23 +73,40 @@ function RowLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/**
+ * A sales figure. Phones (M5.1): today is the big card across the width, 7 and 30 days sit side
+ * by side under it (`hero`); from `sm` the three are equal.
+ */
 function SalesTile({
   label,
   figure,
   href,
+  hero = false,
+  className,
 }: {
   label: string;
   figure: Dashboard['sales']['today'];
   href: string;
+  hero?: boolean;
+  className?: string;
 }) {
   const t = useTranslations('Admin.dashboard');
   return (
     <Link
       href={href}
-      className="flex flex-col gap-1 rounded-card bg-cloud p-4 shadow-sm transition-[translate] hover:-translate-y-px md:p-5"
+      className={cn(
+        'flex min-w-0 flex-col gap-1 rounded-card bg-cloud p-4 shadow-sm transition-[translate] hover:-translate-y-px md:p-5',
+        hero && 'max-sm:gap-1.5 max-sm:p-5',
+        className,
+      )}
     >
       <span className="text-sm text-muted">{label}</span>
-      <span className="text-2xl font-semibold text-price tabular-nums md:text-[26px]">
+      <span
+        className={cn(
+          'font-semibold text-price tabular-nums md:text-[26px]',
+          hero ? 'text-[32px] leading-tight sm:text-2xl' : 'text-xl sm:text-2xl',
+        )}
+      >
         {formatBaht(figure.totalSatang)}
       </span>
       <span className="text-xs text-muted tabular-nums">
@@ -125,8 +143,10 @@ export function DashboardView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
             <SalesTile
+              hero
+              className="col-span-2 sm:col-span-1"
               label={t('salesToday')}
               figure={data.sales.today}
               href={`${adminRoutes.orders}?sort=newest`}

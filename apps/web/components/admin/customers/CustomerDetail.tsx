@@ -223,7 +223,7 @@ export function CustomerDetail({ id }: { id: string }) {
       {c.orders.length === 0 ? (
         <p className="text-sm text-muted">{t('noOrders')}</p>
       ) : (
-        <DataTable label={t('ordersTitle', { count: c.orders.length })} minWidth={640}>
+        <DataTable label={t('ordersTitle', { count: c.orders.length })} minWidth={420}>
           <thead>
             <tr>
               <Th>{t('orderNo')}</Th>

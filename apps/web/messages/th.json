@@ -575,7 +575,8 @@
       "skipToContent": "ข้ามไปที่เนื้อหา",
       "navLabel": "เมนูระบบหลังร้าน",
       "openMenu": "เปิดเมนู",
-      "menuTitle": "ระบบหลังร้าน"
+      "menuTitle": "ระบบหลังร้าน",
+      "account": "บัญชีและภาษา"
     },
     "dashboard": {
       "title": "แดชบอร์ด",
@@ -777,7 +778,8 @@
       "nextExpiry": "ล็อตถัดไปถึง {date}",
       "deleted": "ลบแล้ว",
       "onSale": "เปิดขาย",
-      "offSale": "ปิดขาย"
+      "offSale": "ปิดขาย",
+      "perStem": "{price}/ดอก"
     },
     "flowerForm": {
       "newTitle": "เพิ่มดอกไม้",
@@ -841,7 +843,8 @@
       "seed": "ข้อมูลตั้งต้น",
       "writeOff": "ตัดของเสีย",
       "delete": "ลบ",
-      "cannotDelete": "ลบได้เฉพาะล็อตที่ยังไม่มีดอกออกไปเลย"
+      "cannotDelete": "ลบได้เฉพาะล็อตที่ยังไม่มีดอกออกไปเลย",
+      "lotActions": "จัดการล็อตที่สดถึง {date}"
     },
     "lots": {
       "receiveTitle": "รับล็อตใหม่: {name}",
@@ -942,7 +945,8 @@
       "phone": "เบอร์โทร",
       "orders": "คำสั่งซื้อ",
       "spent": "ยอดซื้อรวม",
-      "joined": "สมัครเมื่อ"
+      "joined": "สมัครเมื่อ",
+      "ordersCount": "{count, plural, other {# คำสั่งซื้อ}}"
     },
     "customerDetail": {
       "back": "ลูกค้าทั้งหมด",
@@ -1020,7 +1024,8 @@
       "delete": "ลบ",
       "deleteTitle": "ลบ “{name}”?",
       "deleteBody": "Preset ของ {owner} จะหายไปถาวร (คำสั่งซื้อเดิมไม่กระทบ)",
-      "deleted": "ลบ Preset แล้ว"
+      "deleted": "ลบ Preset แล้ว",
+      "actionsFor": "จัดการ {name}"
     },
     "delivery": {
       "title": "ค่าส่ง",

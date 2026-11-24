@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { AuthResponse, CatalogResponse, CheckoutResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { deliveryDates } from '@bloom-builder/shared';
-import { seedAdmin } from './e2e-env';
+import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 
 // The review pack: one set of screenshots for every round (replaces the per-round mNN-screens
@@ -12,6 +12,7 @@ import { expect, type Page, test } from './fixtures';
 // docs/review/<branch>/screens/<area>/<project>-<n>-<name>.png (gitignored):
 //   SCREENS=1 pnpm --filter web e2e screens               every area
 //   SCREENS=1 pnpm --filter web e2e screens -g admin      one area (home, presets, checkout, admin)
+//   SCREENS=1 pnpm --filter web e2e screens -g m5.1       the M5.1 round → docs/review/<branch>/m5.1/
 // The 3D builder close-ups (lighting, layout, fps) are `pnpm shots` (scripts/shots.mjs).
 const repo = join(__dirname, '..', '..', '..');
 const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: repo }).toString().trim();
@@ -459,4 +460,216 @@ test('admin', async ({ page, request, api }, info) => {
   await shot('18-print-media', true);
   await page.pdf({ path: join(root, 'admin', 'arrangement-sheet.pdf'), format: 'A4' });
   await page.emulateMedia({ media: 'screen' });
+});
+
+// ---- M5.1 review pack → docs/review/<branch>/m5.1/<area>/ (`-g m5.1`; one area: `-g "m5.1 admin"`) ----
+const round = join(repo, 'docs', 'review', branch, 'm5.1');
+
+/** `shot('name', fullPage?)` → docs/review/<branch>/m5.1/<area>/<name>.png */
+function roundShooter(page: Page, area: string) {
+  const dir = join(round, area);
+  mkdirSync(dir, { recursive: true });
+  return async (name: string, fullPage = false) => {
+    await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
+    await page.screenshot({ path: join(dir, `${name}.png`), fullPage });
+  };
+}
+
+async function adminSignIn(page: Page, next = '/admin') {
+  const admin = seedAdmin();
+  await page.goto(`/th/login?next=${next}`);
+  await page.getByLabel('อีเมล').fill(admin.email);
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill(admin.password);
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/login'));
+  await page.waitForLoadState('networkidle');
+}
+
+/** A fresh paid order (mock) on the e2e api, for the status dialogs. */
+async function freshPaidOrder(request: APIRequestContext, api: string, tag: string) {
+  const me = await register(request, api, `m51-${tag}-${Date.now()}@example.com`, 'm51-password');
+  const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
+  const inStock = catalog.flowers.filter((f) => f.sellableStock >= 3);
+  const res = (await (
+    await request.post(`${api}/checkout`, {
+      headers: me.headers,
+      data: {
+        stems: [
+          { flowerId: inStock[0]!.id, slot: 3 },
+          { flowerId: inStock[1]!.id, slot: 0 },
+          { flowerId: inStock[0]!.id, slot: 1 },
+        ],
+        paperId: catalog.papers[0]!.id,
+        ribbonId: catalog.ribbons[0]!.id,
+        addressId: me.addressId,
+        deliveryDate: deliveryDates()[1],
+        deliverySlot: '12-15',
+        snapshotImage: PNG,
+      },
+    })
+  ).json()) as CheckoutResponse;
+  await request.post(`${api}/payments/mock/${res.mockPaymentId}/succeed`, {
+    headers: me.headers,
+  });
+  return res;
+}
+
+test('m5.1 status', async ({ page, request, api }, info) => {
+  test.skip(info.project.name !== 'desktop', 'desktop + one iPad size, from the desktop project');
+  test.setTimeout(180_000);
+  const shot = roundShooter(page, 'status');
+  const order = await freshPaidOrder(request, api, 'status');
+  await adminSignIn(page, `/admin/orders/${order.orderId}`);
+  await page.goto(`/th/admin/orders/${order.orderId}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(order.orderNo);
+
+  // 1. Step forward: always confirmed "จาก → เป็น".
+  await page.getByRole('button', { name: 'เริ่มจัดช่อ' }).click();
+  await page.waitForTimeout(400);
+  await shot('1-confirm-step');
+  await page
+    .getByRole('dialog', { name: `เปลี่ยนสถานะ ${order.orderNo}?` })
+    .getByRole('button', { name: 'เริ่มจัดช่อ' })
+    .click();
+  await page.getByRole('button', { name: 'ส่งออกแล้ว' }).click();
+  await page
+    .getByRole('dialog', { name: `เปลี่ยนสถานะ ${order.orderNo}?` })
+    .getByRole('button', { name: 'ส่งออกแล้ว' })
+    .click();
+  await expect(page.getByRole('button', { name: 'ส่งถึงแล้ว' })).toBeVisible();
+
+  // 2. ⋯ → แก้ไขสถานะ: the menu, the dialog (reason required), the timeline after.
+  await page.getByRole('button', { name: 'เพิ่มเติม' }).click();
+  await page.waitForTimeout(300);
+  await shot('2-more-menu');
+  await page.getByRole('menuitem', { name: 'แก้ไขสถานะ' }).click();
+  const revert = page.getByRole('dialog', { name: `แก้ไขสถานะ ${order.orderNo}` });
+  await revert.getByRole('button', { name: /^ย้อนเป็น/ }).click();
+  await revert.getByLabel('เหตุผล').fill('กดผิด รถยังไม่ออกจากร้าน');
+  await page.waitForTimeout(300);
+  await shot('3-revert-dialog');
+  await revert.getByRole('button', { name: /^ย้อนเป็น/ }).click();
+  await expect(page.getByRole('button', { name: 'ส่งออกแล้ว' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await shot('4-timeline-with-revert', true);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(500);
+  await shot('5-ipad-portrait-order', true);
+});
+
+test('m5.1 zone', async ({ page, request, api }, info) => {
+  test.setTimeout(180_000);
+  const mobile = info.project.name === 'mobile';
+  const shot = roundShooter(page, 'zone');
+  const project = info.project.name;
+  // Pathum Thani paused in this browser's catalog only (the shared test database keeps it open).
+  await page.route(`${DEV_API_URL}/catalog`, async (route) => {
+    const res = await route.fetch({ url: `${api}/catalog` });
+    const catalog = (await res.json()) as CatalogResponse;
+    await route.fulfill({
+      response: res,
+      json: {
+        ...catalog,
+        deliveryZones: catalog.deliveryZones.filter((z) => z.province !== 'pathum_thani'),
+      },
+    });
+  });
+  const email = `m51-zone-${project}-${Date.now()}@example.com`;
+  const auth = (await (
+    await request.post(`${api}/auth/register`, {
+      data: { email, password: 'm51-password', name: 'ลูกค้ารีวิว', locale: 'th' },
+    })
+  ).json()) as AuthResponse;
+  const headers = { Authorization: `Bearer ${auth.accessToken}` };
+  await request.post(`${api}/me/addresses`, {
+    headers,
+    data: {
+      label: 'คอนโด',
+      recipientName: 'สมหญิง ใจดี',
+      recipientPhone: '0898765432',
+      line1: '88 ถนนพหลโยธิน',
+      subdistrict: 'ตำบลคลองหนึ่ง',
+      district: 'อำเภอคลองหลวง',
+      province: 'pathum_thani',
+      postcode: '12120',
+    },
+  });
+  await request.post(`${api}/me/addresses`, { headers, data: address });
+
+  await signIn(page, email, 'm51-password');
+  await expect(page).toHaveURL(/\/th\/builder/);
+  await page.getByRole('button', { name: /^เพิ่มทิวลิป ฿/ }).click();
+  await page.getByRole('button', { name: /^เพิ่มกุหลาบชมพู ฿/ }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: /^สั่งซื้อ ราคารวม/ }).click();
+  await expect(page).toHaveURL(/\/th\/checkout/);
+  await page.waitForTimeout(600);
+  await shot(`${project}-1-default-not-picked`);
+
+  const card = page.getByRole('region', { name: 'ส่งถึง' });
+  await card.getByRole('button', { name: 'เลือกที่อยู่' }).click();
+  await page.waitForTimeout(400);
+  await shot(`${project}-2-picker-marks-paused`);
+  await page.getByRole('dialog', { name: 'เลือกที่อยู่จัดส่ง' }).getByText('คอนโด').click();
+  await pickSlot(page, '12:00–15:00', mobile);
+  await page.waitForTimeout(600);
+  await shot(`${project}-3-paused-under-card-and-pay`);
+  if (!mobile) await shot(`${project}-3-paused-full`, true);
+});
+
+test('m5.1 admin', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'every size from the desktop project');
+  test.setTimeout(420_000);
+  const shot = roundShooter(page, 'admin');
+  await adminSignIn(page);
+  const sizes: [string, number, number][] = [
+    ['ipad-820x1180', 820, 1180],
+    ['ipad-1180x820', 1180, 820],
+    ['ipad-1024x1366', 1024, 1366],
+    ['phone-390x844', 390, 844],
+  ];
+  // Ids for the detail pages, from the list pages themselves.
+  await page.goto('/th/admin/orders');
+  const orderHref = await page.locator('a[href*="/admin/orders/"]').first().getAttribute('href');
+  await page.goto('/th/admin/flowers');
+  const flowerHref = await page.locator('a[href*="/admin/flowers/"]').first().getAttribute('href');
+  await page.goto('/th/admin/customers?sort=orders_desc');
+  const customerHref = await page
+    .locator('a[href*="/admin/customers/"]')
+    .first()
+    .getAttribute('href');
+  const pages: [string, string][] = [
+    ['1-dashboard', '/th/admin'],
+    ['2-orders', '/th/admin/orders'],
+    ['3-order', orderHref!],
+    ['4-flowers', '/th/admin/flowers'],
+    ['5-flower-lots', flowerHref!],
+    ['6-options', '/th/admin/options'],
+    ['7-customers', '/th/admin/customers'],
+    ['8-customer', customerHref!],
+    ['9-presets', '/th/admin/presets'],
+    ['10-delivery', '/th/admin/delivery'],
+  ];
+  for (const [size, width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const [name, path] of pages) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(400);
+      await shot(`${size}-${name}`);
+    }
+    if (size === 'ipad-820x1180') {
+      // The rail tooltip (keyboard focus) and a form dialog.
+      await page.goto('/th/admin/orders');
+      await page.getByRole('link', { name: 'ดอกไม้และสต็อก' }).focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(300);
+      await shot(`${size}-11-rail-tooltip`);
+      await page.goto(flowerHref!);
+      await page.getByRole('button', { name: 'รับล็อตใหม่' }).click();
+      await page.waitForTimeout(400);
+      await shot(`${size}-12-receive-lot-dialog`);
+    }
+  }
 });

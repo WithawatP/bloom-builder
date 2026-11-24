@@ -575,7 +575,8 @@
       "skipToContent": "Skip to content",
       "navLabel": "Back office menu",
       "openMenu": "Open menu",
-      "menuTitle": "Back office"
+      "menuTitle": "Back office",
+      "account": "Account and language"
     },
     "dashboard": {
       "title": "Dashboard",
@@ -777,7 +778,8 @@
       "nextExpiry": "next lot until {date}",
       "deleted": "Deleted",
       "onSale": "On sale",
-      "offSale": "Not on sale"
+      "offSale": "Not on sale",
+      "perStem": "{price} a stem"
     },
     "flowerForm": {
       "newTitle": "Add a flower",
@@ -841,7 +843,8 @@
       "seed": "Seed data",
       "writeOff": "Write off",
       "delete": "Delete",
-      "cannotDelete": "Only a lot nothing has left yet can be deleted"
+      "cannotDelete": "Only a lot nothing has left yet can be deleted",
+      "lotActions": "Actions for the lot fresh until {date}"
     },
     "lots": {
       "receiveTitle": "Receive a lot: {name}",
@@ -942,7 +945,8 @@
       "phone": "Phone",
       "orders": "Orders",
       "spent": "Spent",
-      "joined": "Joined"
+      "joined": "Joined",
+      "ordersCount": "{count, plural, one {# order} other {# orders}}"
     },
     "customerDetail": {
       "back": "All customers",
@@ -1020,7 +1024,8 @@
       "delete": "Delete",
       "deleteTitle": "Delete “{name}”?",
       "deleteBody": "{owner}’s preset is deleted for good (orders are not affected).",
-      "deleted": "Preset deleted"
+      "deleted": "Preset deleted",
+      "actionsFor": "Actions for {name}"
     },
     "delivery": {
       "title": "Delivery",

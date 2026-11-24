@@ -75,10 +75,15 @@ export function AdminPanel({
   );
 }
 
-/** Table on a cloud panel; scrolls sideways on narrow screens instead of squashing. */
+/**
+ * Table on a cloud panel. It is a size container (M5.1): cells drop less important columns by the
+ * table's own width with `@max-3xl:hidden` & co. (the space left by the sidebar or rail, not the
+ * window), so a portrait or landscape iPad shows the columns that fit; below `minWidth` it scrolls
+ * sideways instead of squashing.
+ */
 export function DataTable({
   label,
-  minWidth = 720,
+  minWidth = 560,
   children,
   className,
 }: {
@@ -92,7 +97,7 @@ export function DataTable({
       role="region"
       aria-label={label}
       tabIndex={0}
-      className={cn('overflow-x-auto rounded-card bg-cloud shadow-sm', className)}
+      className={cn('@container overflow-x-auto rounded-card bg-cloud shadow-sm', className)}
     >
       <table className="w-full border-collapse text-sm" style={{ minWidth }}>
         {children}
@@ -249,7 +254,7 @@ export function FilterSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 min-w-0 rounded-field border border-line bg-cloud px-3 text-sm text-ink focus-visible:border-olive"
+        className="h-11 min-w-0 rounded-field border border-line bg-cloud px-3 text-base text-ink focus-visible:border-olive md:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
