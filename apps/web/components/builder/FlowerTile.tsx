@@ -64,6 +64,8 @@ export function FlowerTile({
       count={inBouquet}
       shakeNonce={shakeNonce}
       aria-label={label}
+      // Picking a flower chimes (BuilderView) instead of the button pop.
+      data-sound="none"
       onPointerDown={onPressStart && ((event) => onPressStart(flower, event))}
       onClick={(event) => {
         if (isDragClick?.()) return;

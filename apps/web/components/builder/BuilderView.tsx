@@ -19,6 +19,7 @@ import { useLayoutMode } from '@/lib/builder/use-layout-mode';
 import { useSession } from '@/lib/auth/use-session';
 import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
+import { playSound } from '@/lib/sound/engine';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
 import { isGuestAction, type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
@@ -218,6 +219,7 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
     (flower: CatalogFlower, event: MouseEvent<HTMLButtonElement>) => {
       const result = addStem(flower);
       if (result.ok) {
+        playSound('chime');
         const rect = event.currentTarget.getBoundingClientRect();
         setSpawnOrigin(result.stem.id, {
           x: rect.left + rect.width / 2,
@@ -244,8 +246,10 @@ function Workspace({ catalog }: { catalog: CatalogResponse }) {
       }
       const result =
         plan.kind === 'add' ? addStem(flower, plan.slot) : replaceStem(plan.stemId, flower);
-      if (result.ok) setSpawnOrigin(result.stem.id, point);
-      else explainBlocked(flower, result.reason);
+      if (result.ok) {
+        playSound('chime');
+        setSpawnOrigin(result.stem.id, point);
+      } else explainBlocked(flower, result.reason);
     },
     [stems, addStem, replaceStem, setSpawnOrigin, explainBlocked],
   );

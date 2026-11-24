@@ -29,6 +29,7 @@ import {
   SMALL_LAYOUTS,
   type SlotIndex,
 } from '@/lib/builder/slots';
+import { playSound } from '@/lib/sound/engine';
 import { builderActions, type DropTarget } from '@/stores/builder-actions';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
@@ -287,13 +288,15 @@ function StemNode({
     setOrbitEnabled(get().controls, true);
     setCursor(gl.domElement, event.type === 'pointercancel' ? '' : 'grab');
     if (!state.moved) {
-      builderActions.tapStem(stemId);
+      if (builderActions.tapStem(stemId) === 'swapped') playSound('chime');
       return;
     }
     drag.setDragging(null);
     drag.setHover(null);
     const dropOn = drag.findTarget(event.clientX, event.clientY, stemId);
-    builderActions.dropStem(stemId, dropOn);
+    const outcome = builderActions.dropStem(stemId, dropOn);
+    // A stem put in another place chimes like a new one (M5.4).
+    if (outcome === 'swapped' || outcome === 'moved') playSound('chime');
     // Glide to the stem's slot: the old one when nothing changed, otherwise the pose effect takes
     // over with the new slot on the next render.
     const node = group.current;
@@ -374,7 +377,7 @@ function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
       position={[centre.x, centre.y, centre.z]}
       onClick={(event) => {
         event.stopPropagation();
-        builderActions.tapEmptySlot(slot);
+        if (builderActions.tapEmptySlot(slot) === 'moved') playSound('chime');
       }}
       // Tappable only while a stem is selected (it moves there).
       onPointerOver={() => {

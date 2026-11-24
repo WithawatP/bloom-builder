@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { AccountControls } from '@/components/shop/AccountControls';
 import { BackButton } from '@/components/shop/BackButton';
 import { LanguageSwitcher } from '@/components/shop/LanguageSwitcher';
+import { SoundToggle } from '@/components/shop/SoundToggle';
 import { Link } from '@/i18n/navigation';
 import { routes } from '@/lib/routes';
 import { FlowerIcon } from './icons';
@@ -42,6 +43,7 @@ export function BuilderHeader() {
         <div className="hidden md:block">
           <LanguageSwitcher />
         </div>
+        <SoundToggle />
         <AccountControls loginTextOnPhones />
       </div>
     </header>

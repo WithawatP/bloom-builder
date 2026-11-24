@@ -13,6 +13,7 @@ import { BrandMark } from './BrandMark';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { MobileNav } from './MobileNav';
 import { NAV_ITEMS } from './nav-items';
+import { SoundToggle } from './SoundToggle';
 
 export function SiteHeader() {
   const t = useTranslations('Nav');
@@ -63,6 +64,7 @@ export function SiteHeader() {
           <div className="hidden md:block">
             <LanguageSwitcher />
           </div>
+          <SoundToggle />
           <AccountControls />
           <IconButton
             className="md:hidden"

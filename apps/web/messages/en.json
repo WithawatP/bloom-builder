@@ -38,6 +38,10 @@
     "admin": "Back office",
     "back": "Back"
   },
+  "Sound": {
+    "turnOff": "Turn sound effects off",
+    "turnOn": "Turn sound effects on"
+  },
   "Language": {
     "label": "Language",
     "th": "ไทย",
