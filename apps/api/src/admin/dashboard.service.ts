@@ -24,7 +24,12 @@ import { type LeanOrder, Order } from '../orders/order.schema';
 import { SellableStockService } from '../stock/sellable-stock.service';
 import { type LeanStockLot, StockLot } from '../stock/stock-lot.schema';
 import { User } from '../users/user.schema';
-import { NEEDS_REFUND_FILTER, toAdminOrderSummary, UNKNOWN_PERSON } from './admin-order.mapper';
+import {
+  DELETED_PERSON,
+  NEEDS_REFUND_FILTER,
+  toAdminOrderSummary,
+  toAdminPerson,
+} from './admin-order.mapper';
 
 const RECENT = 5;
 
@@ -244,12 +249,7 @@ export class DashboardService {
     return {
       last7Days,
       last30Days,
-      recent: recent.map((u) => ({
-        id: u._id.toHexString(),
-        name: u.name,
-        email: u.email,
-        createdAt: u.createdAt.toISOString(),
-      })),
+      recent: recent.map((u) => ({ ...toAdminPerson(u), createdAt: u.createdAt.toISOString() })),
     };
   }
 
@@ -262,19 +262,14 @@ export class DashboardService {
     const owners = await this.users
       .find({ _id: { $in: recent.map((o) => o.userId) } }, { name: 1, email: 1 })
       .lean<{ _id: Types.ObjectId; name: string; email: string }[]>();
-    const ownerOf = new Map(
-      owners.map((u) => [
-        u._id.toHexString(),
-        { id: u._id.toHexString(), name: u.name, email: u.email },
-      ]),
-    );
+    const ownerOf = new Map(owners.map((u) => [u._id.toHexString(), toAdminPerson(u)]));
     return {
       count: rows.length,
       totalSatang: rows.reduce((sum, o) => sum + o.pricing.totalSatang, 0),
       recent: recent.map((o) =>
         toAdminOrderSummary(
           o,
-          ownerOf.get(o.userId.toHexString()) ?? UNKNOWN_PERSON(o.userId),
+          ownerOf.get(o.userId.toHexString()) ?? DELETED_PERSON(o.userId),
           snapshotUrl,
         ),
       ),

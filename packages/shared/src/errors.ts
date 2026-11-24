@@ -133,6 +133,15 @@ export const ErrorCode = {
    * team, disabled or invited again (403).
    */
   OWNER_PROTECTED: 'OWNER_PROTECTED',
+  /** Only the owner (OWNER_EMAIL) may do this, e.g. delete a customer account (403). */
+  OWNER_ONLY: 'OWNER_ONLY',
+  /** That account is an admin: remove the admin role first (403). */
+  ACCOUNT_IS_ADMIN: 'ACCOUNT_IS_ADMIN',
+  /**
+   * The account still has orders in progress — awaiting payment, not yet delivered, or owed a
+   * refund (409). `details` is `{ orders: { orderNo, status }[] }`.
+   */
+  ACCOUNT_HAS_OPEN_ORDERS: 'ACCOUNT_HAS_OPEN_ORDERS',
   /** The reorder list is not exactly the options of that type (400). */
   OPTION_REORDER_MISMATCH: 'OPTION_REORDER_MISMATCH',
 } as const;

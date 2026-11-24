@@ -477,7 +477,10 @@
     "INVITE_ALREADY_ADMIN": "That email already belongs to an admin",
     "ADMIN_SELF_REMOVE": "You can't remove your own admin role",
     "ADMIN_LAST": "The shop needs at least one admin",
-    "OWNER_PROTECTED": "The owner's account can't be removed, disabled or invited again"
+    "OWNER_PROTECTED": "The owner's account can't be removed, disabled, deleted or invited again",
+    "OWNER_ONLY": "Only the owner can do this",
+    "ACCOUNT_IS_ADMIN": "This account is an admin; remove the admin role first",
+    "ACCOUNT_HAS_OPEN_ORDERS": "This account still has orders in progress or owed a refund"
   },
   "Checkout": {
     "title": "Checkout",
@@ -630,7 +633,8 @@
       "pagination": "Pages",
       "pageOf": "Page {page} of {pages} · {total} {total, plural, one {item} other {items}}",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "deletedCustomer": "Deleted customer"
     },
     "nav": {
       "dashboard": "Dashboard",
@@ -1051,6 +1055,21 @@
       "selfDisable": "You cannot disable your own account",
       "owner": "Owner",
       "ownerDisable": "The owner's account cannot be disabled",
+      "delete": "Delete account",
+      "deleteAdminHint": "This account is an admin. Remove the admin role on the Team page before deleting it",
+      "deleteTitle": "Delete {name}'s account?",
+      "deleteGoes": "What is deleted",
+      "deleteProfile": "Name, email, phone and language",
+      "deleteAddresses": "{count, plural, one {# delivery address} other {# delivery addresses}}",
+      "deletePresets": "{count, plural, one {# preset} other {# presets}}",
+      "deleteSessions": "Sign-ins on every device, and unused email links",
+      "deleteKeepsOrders": "{count, plural, one {# order stays} other {# orders stay}}, shown as \"Deleted customer\", with the delivery address it was placed with",
+      "deleteNoOrders": "This account has no orders; nothing of it is left",
+      "deleteForever": "This cannot be undone",
+      "deleteTypeEmail": "Type {email} to confirm",
+      "deleteConfirm": "Delete permanently",
+      "deleted": "Account deleted{count, plural, =0 {} one { · # order kept} other { · # orders kept}}",
+      "deleteBlocked": "Not yet: orders still in progress or owed a refund: {orders}",
       "disableTitle": "Disable {name}?",
       "disableBody": "They are signed out on every device at once and cannot sign in until enabled again. Their orders stay.",
       "enableTitle": "Enable {name}?",

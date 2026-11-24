@@ -1,14 +1,19 @@
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AuthResponse } from '@bloom-builder/shared';
+import {
+  type AuthResponse,
+  type CatalogResponse,
+  type CheckoutResponse,
+  deliveryDates,
+} from '@bloom-builder/shared';
 import { type EmailKind, lastEmail, linkPath, signUp } from './accounts';
 import { seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 
 // M5.2 review pack → docs/review/<branch>/<area>/<name>.png (gitignored):
 //   SCREENS=1 pnpm --filter web e2e screens-m52            everything
-//   SCREENS=1 pnpm --filter web e2e screens-m52 -g team    one area (auth, team, emails)
+//   SCREENS=1 pnpm --filter web e2e screens-m52 -g team    one area (auth, team, emails, customers)
 // Thai UI. Pages on desktop (1440×900) and phone (Pixel 7); /admin/team also on both iPads.
 const repo = join(__dirname, '..', '..', '..');
 const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: repo }).toString().trim();
@@ -238,4 +243,112 @@ test('m5.2 emails', async ({ page, request, api }, info) => {
     }
   }
   expect(shot).toBeDefined();
+});
+
+/** Header-only PNG: enough for the api's snapshot check. */
+const PNG =
+  'data:image/png;base64,' +
+  Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]),
+    Buffer.from('IHDR'),
+    Buffer.from([0, 0, 0, 8, 0, 0, 0, 8, 8, 6, 0, 0, 0, 0, 0, 0, 0]),
+  ]).toString('base64');
+
+test('m5.2 customers', async ({ page, request, api }, info) => {
+  test.skip(info.project.name !== 'desktop', 'both sizes from the desktop project');
+  test.setTimeout(300_000);
+  const shot = shooter(page, 'customers');
+  const admin = seedAdmin();
+  const adminAuth = (await (
+    await request.post(`${api}/auth/login`, { data: admin })
+  ).json()) as AuthResponse;
+  const asAdmin = { Authorization: `Bearer ${adminAuth.accessToken}` };
+  const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
+  const flower = catalog.flowers.find((f) => f.sellableStock >= 2)!;
+  const stamp = Date.now();
+
+  // A sign-up that has not opened its link yet.
+  await request.post(`${api}/auth/register`, {
+    data: { email: `m52-pending-${stamp}@example.com`, password: 'm52-password', name: 'รอ ยืนยัน' },
+  });
+
+  /** A customer with an address and one delivered order. */
+  async function customerWithOrder(tag: string) {
+    const email = `m52-delete-${tag}-${stamp}@example.com`;
+    const auth = await signUp(request, api, { email, password: 'm52-password', name: 'มาลี ใจดี' });
+    const headers = { Authorization: `Bearer ${auth.accessToken}` };
+    const [address] = (await (
+      await request.post(`${api}/me/addresses`, {
+        headers,
+        data: {
+          label: 'บ้าน',
+          recipientName: 'มาลี ใจดี',
+          recipientPhone: '0812345678',
+          line1: '99/1 ซอยสุขุมวิท 21',
+          subdistrict: 'แขวงคลองเตยเหนือ',
+          district: 'เขตวัฒนา',
+          province: 'bangkok',
+          postcode: '10110',
+        },
+      })
+    ).json()) as { id: string }[];
+    const order = (await (
+      await request.post(`${api}/checkout`, {
+        headers,
+        data: {
+          stems: [{ flowerId: flower.id, slot: 3 }],
+          paperId: catalog.papers[0]!.id,
+          ribbonId: catalog.ribbons[0]!.id,
+          addressId: address!.id,
+          deliveryDate: deliveryDates()[1],
+          deliverySlot: '12-15',
+          snapshotImage: PNG,
+        },
+      })
+    ).json()) as CheckoutResponse;
+    await request.post(`${api}/payments/mock/${order.mockPaymentId}/succeed`, { headers });
+    const steps = ['paid', 'preparing', 'out_for_delivery', 'delivered'];
+    for (let i = 1; i < steps.length; i += 1) {
+      await request.patch(`${api}/admin/orders/${order.orderId}/status`, {
+        headers: asAdmin,
+        data: { from: steps[i - 1], status: steps[i] },
+      });
+    }
+    return { email, userId: auth.user.id, orderId: order.orderId };
+  }
+
+  await page.goto('/th/login?next=/admin/customers');
+  await page.getByLabel('อีเมล').fill(admin.email);
+  await page.getByLabel('รหัสผ่าน', { exact: true }).fill(admin.password);
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
+  await page.waitForURL(/\/admin\/customers$/);
+  await page.waitForLoadState('networkidle');
+
+  for (const [size, width, height] of [
+    ['desktop-1440x900', 1440, 900],
+    ['phone-390x844', 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/th/admin/customers?verification=unverified');
+    await expect(page.getByText('รอ ยืนยัน').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await shot(`${size}-1-unverified`, true);
+
+    const customer = await customerWithOrder(size);
+    await page.goto(`/th/admin/customers/${customer.userId}`);
+    await expect(page.getByRole('button', { name: 'ลบบัญชี' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await shot(`${size}-2-customer`, true);
+    await page.getByRole('button', { name: 'ลบบัญชี' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(`พิมพ์ ${customer.email} เพื่อยืนยัน`).fill(customer.email);
+    await shot(`${size}-3-delete-dialog`);
+    await dialog.getByRole('button', { name: 'ลบบัญชีถาวร' }).click();
+    await page.waitForURL(/\/admin\/customers$/);
+
+    await page.goto(`/th/admin/orders/${customer.orderId}`);
+    await expect(page.getByText('ลูกค้าที่ลบบัญชีแล้ว')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await shot(`${size}-4-order-deleted-customer`, true);
+  }
 });

@@ -60,6 +60,7 @@ const ADMIN_ROUTES: [method: 'get' | 'post' | 'patch' | 'delete', path: string][
   ['get', '/admin/customers'],
   ['get', `/admin/customers/${ID}`],
   ['patch', `/admin/customers/${ID}`],
+  ['delete', `/admin/customers/${ID}`],
   ['get', '/admin/presets'],
   ['patch', `/admin/presets/${ID}`],
   ['delete', `/admin/presets/${ID}`],

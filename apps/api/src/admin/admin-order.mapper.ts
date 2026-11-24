@@ -31,10 +31,20 @@ export const NEEDS_REFUND_FILTER: QueryFilter<Order> = {
   ],
 };
 
-export const UNKNOWN_PERSON = (id: Types.ObjectId): AdminPerson => ({
+export function toAdminPerson(u: {
+  _id: Types.ObjectId;
+  name: string;
+  email: string;
+}): AdminPerson {
+  return { id: u._id.toHexString(), name: u.name, email: u.email, deleted: false };
+}
+
+/** The user an order or preset points at no longer exists: the account was deleted (M5.2). */
+export const DELETED_PERSON = (id: Types.ObjectId): AdminPerson => ({
   id: id.toHexString(),
-  name: '—',
-  email: '—',
+  name: '',
+  email: '',
+  deleted: true,
 });
 
 export function toAdminOrderSummary(

@@ -33,6 +33,7 @@ import {
   TableSkeleton,
   Td,
   Th,
+  usePersonName,
 } from '../ui';
 import { useUrlState } from '../use-url-state';
 
@@ -76,6 +77,7 @@ export function OrdersList() {
   const t = useTranslations('Admin.orders');
   const tStatus = useTranslations('OrderStatus');
   const tProvince = useTranslations('Province');
+  const personName = usePersonName();
   const locale = useLocale() as Locale;
   const errorText = useErrorText();
   const [params, set] = useUrlState();
@@ -171,7 +173,7 @@ export function OrdersList() {
                       <span className="text-sm font-medium tabular-nums">{o.orderNo}</span>
                       <OrderStatusChip status={o.status} />
                     </div>
-                    <span className="truncate text-xs text-muted">{o.customer.name}</span>
+                    <span className="truncate text-xs text-muted">{personName(o.customer)}</span>
                     <span className="text-xs text-muted">
                       {formatMediumDate(o.deliveryDate, locale)} · {formatSlot(o.deliverySlot)} ·{' '}
                       {tProvince(o.province)}
@@ -231,10 +233,12 @@ export function OrdersList() {
                   </Td>
                   <Td>
                     <div className="flex max-w-56 flex-col">
-                      <span className="truncate">{o.customer.name}</span>
-                      <span className="truncate text-xs text-muted @max-4xl:hidden">
-                        {o.customer.email}
-                      </span>
+                      <span className="truncate">{personName(o.customer)}</span>
+                      {!o.customer.deleted && (
+                        <span className="truncate text-xs text-muted @max-4xl:hidden">
+                          {o.customer.email}
+                        </span>
+                      )}
                     </div>
                   </Td>
                   <Td className="whitespace-nowrap">

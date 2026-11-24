@@ -4,10 +4,11 @@ import {
   type AdminCustomer,
   ErrorCode,
   type Locale,
+  openOrdersDetailsSchema,
   phoneSchema,
   userNameSchema,
 } from '@bloom-builder/shared';
-import { Pencil } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { OrderStatusChip } from '@/components/shop/orders/order-ui';
@@ -18,13 +19,13 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { isApiRequestError } from '@/lib/api';
 import { useSession } from '@/lib/auth/use-session';
 import { useErrorText } from '@/lib/errors';
 import { formatDateTime, formatMediumDate } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
-import { useAdminCustomer, useUpdateCustomer } from '@/lib/queries/admin';
+import { useAdminCustomer, useDeleteCustomer, useUpdateCustomer } from '@/lib/queries/admin';
 import { adminOrderPath, adminRoutes } from '@/lib/routes';
 import {
   AdminPageHeader,
@@ -109,9 +110,109 @@ function EditModal({ customer, onClose }: { customer: AdminCustomer; onClose: ()
 }
 
 /**
+ * Owner only (M5.2). Says exactly what goes and what stays, and asks for the account's email
+ * typed out before the button works.
+ */
+function DeleteModal({ customer, onClose }: { customer: AdminCustomer; onClose: () => void }) {
+  const t = useTranslations('Admin.customerDetail');
+  const toast = useToast();
+  const errorText = useErrorText();
+  const router = useRouter();
+  const remove = useDeleteCustomer(customer.id);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const matches = typed.trim().toLowerCase() === customer.email.toLowerCase();
+  const kept = customer.orders.length;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!matches) return;
+    setError(null);
+    try {
+      const { ordersKept } = await remove.mutateAsync();
+      toast(t('deleted', { count: ordersKept }), { tone: 'success' });
+      router.replace(adminRoutes.customers);
+    } catch (err) {
+      const open = isApiRequestError(err, ErrorCode.ACCOUNT_HAS_OPEN_ORDERS)
+        ? openOrdersDetailsSchema.safeParse(err.details)
+        : null;
+      setError(
+        open?.success
+          ? t('deleteBlocked', { orders: open.data.orders.map((o) => o.orderNo).join(', ') })
+          : errorText(err),
+      );
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t('deleteTitle', { name: customer.name })}
+      size="sm"
+      dismissible={!remove.isPending}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={remove.isPending}>
+            {t('cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form="delete-customer-form"
+            variant="danger"
+            disabled={!matches}
+            loading={remove.isPending}
+          >
+            {t('deleteConfirm')}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="delete-customer-form"
+        noValidate
+        onSubmit={submit}
+        className="flex flex-col gap-4 text-sm"
+      >
+        <div className="flex flex-col gap-1.5">
+          <p className="font-medium">{t('deleteGoes')}</p>
+          <ul className="list-disc pl-5 text-muted">
+            <li>{t('deleteProfile')}</li>
+            <li>{t('deleteAddresses', { count: customer.addresses.length })}</li>
+            <li>{t('deletePresets', { count: customer.presets.length })}</li>
+            <li>{t('deleteSessions')}</li>
+          </ul>
+        </div>
+        <p className={kept ? 'rounded-card bg-cloud-2 p-3' : 'text-muted'}>
+          {kept ? t('deleteKeepsOrders', { count: kept }) : t('deleteNoOrders')}
+        </p>
+        <p className="font-medium text-danger">{t('deleteForever')}</p>
+        <Field label={t('deleteTypeEmail', { email: customer.email })}>
+          {(f) => (
+            <Input
+              {...f}
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          )}
+        </Field>
+        {error && (
+          <p role="alert" className="text-danger">
+            {error}
+          </p>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+/**
  * /admin/customers/:id (docs/SPEC.md §8): profile, addresses, orders, presets; edit name and
  * phone; disable (signed out at once, cannot sign in) or enable. An admin cannot disable themselves;
- * nobody can disable the owner (no button).
+ * nobody can disable the owner (no button). The owner alone sees "delete account" (not for admins).
  */
 export function CustomerDetail({ id }: { id: string }) {
   const t = useTranslations('Admin.customerDetail');
@@ -124,6 +225,7 @@ export function CustomerDetail({ id }: { id: string }) {
   const update = useUpdateCustomer(id);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (error && !c) return <LoadError message={errorText(error)} onRetry={() => void refetch()} />;
   if (!c) return <Skeleton className="h-96 w-full rounded-card" />;
@@ -175,6 +277,15 @@ export function CustomerDetail({ id }: { id: string }) {
                 {t('disable')}
               </Button>
             )}
+            {c.viewerIsOwner && c.role !== 'admin' && (
+              <Button
+                variant="danger"
+                onClick={() => setDeleting(true)}
+                icon={<Trash2 aria-hidden strokeWidth={1.8} className="size-4" />}
+              >
+                {t('delete')}
+              </Button>
+            )}
           </>
         }
       />
@@ -182,6 +293,9 @@ export function CustomerDetail({ id }: { id: string }) {
         <p className="-mt-3 mb-4 text-xs text-muted">
           {t(c.isOwner ? 'ownerDisable' : 'selfDisable')}
         </p>
+      )}
+      {c.viewerIsOwner && c.role === 'admin' && !c.isOwner && (
+        <p className="-mt-3 mb-4 text-xs text-muted">{t('deleteAdminHint')}</p>
       )}
 
       <div className="mb-4 grid grid-cols-3 gap-3">
@@ -302,6 +416,7 @@ export function CustomerDetail({ id }: { id: string }) {
       )}
 
       {editing && <EditModal customer={c} onClose={() => setEditing(false)} />}
+      {deleting && <DeleteModal customer={c} onClose={() => setDeleting(false)} />}
       <ConfirmModal
         open={confirm}
         onClose={() => setConfirm(false)}

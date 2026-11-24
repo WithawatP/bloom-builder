@@ -19,6 +19,7 @@ import type {
   CreateInviteRequest,
   CreateStockLotRequest,
   Dashboard,
+  DeleteCustomerResponse,
   DeliveryZone,
   Flower,
   Option,
@@ -341,6 +342,23 @@ export function useUpdateCustomer(id: string) {
       queryClient.setQueryData(adminKeys.customer(id), customer);
       invalidate(adminKeys.customers, adminKeys.orders, adminKeys.presets);
     },
+  });
+}
+
+/** Owner only (M5.2): the account and its personal data go; its orders stay. */
+export function useDeleteCustomer(id: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () =>
+      authFetch<DeleteCustomerResponse>(`/admin/customers/${id}`, { method: 'DELETE' }),
+    // Not the customer's own query: refetching it would flash a 404 before the page leaves.
+    onSuccess: () =>
+      invalidate(
+        [...adminKeys.customers, 'list'],
+        adminKeys.orders,
+        adminKeys.presets,
+        adminKeys.dashboard,
+      ),
   });
 }
 

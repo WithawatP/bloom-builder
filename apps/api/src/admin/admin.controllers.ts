@@ -16,6 +16,8 @@ import {
   adminCustomerListQuerySchema,
   adminCustomerPageSchema,
   adminCustomerSchema,
+  type DeleteCustomerResponse,
+  deleteCustomerResponseSchema,
   type AdminOrder,
   type AdminOrderPage,
   adminOrderListQuerySchema,
@@ -163,8 +165,12 @@ export class AdminCustomersController {
   @Get(':id')
   @ApiZodResponse(HttpStatus.OK, adminCustomerSchema)
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
-  get(@Param('id', ParseObjectIdPipe) id: string, @Req() req: Request): Promise<AdminCustomer> {
-    return this.customers.get(id, snapshotUrls(this.snapshots, req));
+  get(
+    @CurrentUser() admin: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Req() req: Request,
+  ): Promise<AdminCustomer> {
+    return this.customers.get(id, snapshotUrls(this.snapshots, req), admin.id);
   }
 
   /** Edit name/phone, disable (signs the account out everywhere) or enable. */
@@ -184,6 +190,24 @@ export class AdminCustomersController {
     @Req() req: Request,
   ): Promise<AdminCustomer> {
     return this.customers.update(id, body, admin.id, snapshotUrls(this.snapshots, req));
+  }
+
+  /** Owner only: deletes the account and its personal data; orders stay (M5.2). */
+  @Delete(':id')
+  @ApiZodResponse(HttpStatus.OK, deleteCustomerResponseSchema)
+  @ApiErrorResponse(
+    HttpStatus.FORBIDDEN,
+    ErrorCode.OWNER_ONLY,
+    ErrorCode.OWNER_PROTECTED,
+    ErrorCode.ACCOUNT_IS_ADMIN,
+  )
+  @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.ACCOUNT_HAS_OPEN_ORDERS)
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
+  delete(
+    @CurrentUser() admin: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<DeleteCustomerResponse> {
+    return this.customers.delete(id, admin.id);
   }
 }
 

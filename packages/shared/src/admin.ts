@@ -51,11 +51,15 @@ export interface Paged<T> {
 }
 export { ADMIN_PAGE_SIZE };
 
-/** Who someone is, in a list row. */
+/**
+ * Who someone is, in a list row. `deleted`: the account was deleted (M5.2) and its orders kept;
+ * name and email are then empty and the web shows "deleted customer" without a link.
+ */
 export const adminPersonSchema = z.object({
   id: objectIdSchema,
   name: z.string(),
   email: z.string(),
+  deleted: z.boolean(),
 });
 export type AdminPerson = z.infer<typeof adminPersonSchema>;
 
@@ -287,8 +291,28 @@ export const adminCustomerSchema = adminCustomerSummarySchema.extend({
   /** Every order but pending reservations, newest first. */
   orders: z.array(adminOrderSummarySchema),
   presets: z.array(presetSchema),
+  /** The signed-in admin is the owner, so may delete this account (M5.2). */
+  viewerIsOwner: z.boolean(),
 });
 export type AdminCustomer = z.infer<typeof adminCustomerSchema>;
+
+/**
+ * DELETE /admin/customers/:id — owner only (OWNER_ONLY). Removes the account and everything
+ * personal (profile, addresses, presets, sessions, email links); its orders stay, shown as a
+ * deleted customer, with the delivery address they were placed with. Never the owner
+ * (OWNER_PROTECTED) or another admin (ACCOUNT_IS_ADMIN), nor while an order is in progress
+ * (ACCOUNT_HAS_OPEN_ORDERS).
+ */
+export const deleteCustomerResponseSchema = z.object({
+  /** Orders kept without the account; 0 = nothing of the account is left. */
+  ordersKept: z.int().nonnegative(),
+});
+export type DeleteCustomerResponse = z.infer<typeof deleteCustomerResponseSchema>;
+
+export const openOrdersDetailsSchema = z.object({
+  orders: z.array(z.object({ orderNo: z.string(), status: orderStatusSchema })),
+});
+export type OpenOrdersDetails = z.infer<typeof openOrdersDetailsSchema>;
 
 /**
  * PATCH /admin/customers/:id. Disabling signs the account out everywhere at once (its sessions are
