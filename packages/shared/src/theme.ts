@@ -40,6 +40,37 @@ export const themeRadii = {
   field: 16,
 } as const;
 
+/**
+ * Motion tokens (DESIGN.md §8 "Motion tokens", M5.4). Durations in ms; `ease` is the default
+ * curve of every animation that does not name its own. globals.css has the same values as
+ * `--motion-<name>` / `--ease-soft` / `--ease-petals` / `--press-scale` (app/theme.test.ts).
+ */
+export const themeMotion = {
+  ease: [0.2, 0.8, 0.2, 1],
+  petalsEase: [0.2, 0.8, 0.4, 1],
+  durationMs: {
+    fast: 200,
+    sheet: 280,
+    'ring-breathe': 1600,
+    bounce: 420,
+    count: 450,
+    petals: 1400,
+    'count-up': 900,
+    chart: 700,
+  },
+  pressScale: 0.97,
+  /** The drop ring grows to this scale and back once per `ring-breathe`. */
+  ringBreatheScale: 1.08,
+  /** Ring line width as a share of its radius (M5.4: half of the former 0.16). */
+  ringWidth: 0.08,
+  /** Bouquet landing squash: x/z grow, y shrinks, then a small stretch. */
+  bounceSquash: { xz: 1.03, y: 0.96, stretchY: 1.02 },
+  /** Petals in one burst; delay between bars of a chart. */
+  petalCount: 14,
+  chartStaggerMs: 12,
+} as const;
+export type MotionToken = keyof typeof themeMotion.durationMs;
+
 /** 3D scene colours (DESIGN.md §7). The clear colour must equal the page background. */
 export const sceneColors = {
   clear: themeColors.background,

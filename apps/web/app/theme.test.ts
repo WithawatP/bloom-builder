@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { themeColors, themeRadii, themeShadows } from '@bloom-builder/shared';
+import { themeColors, themeMotion, themeRadii, themeShadows } from '@bloom-builder/shared';
 import { describe, expect, it } from 'vitest';
 
 // globals.css and packages/shared/src/theme.ts hold the same tokens (DESIGN.md §11).
@@ -31,6 +31,16 @@ describe('theme tokens', () => {
     const css = cssVar(`shadow-${name}`);
     expect(css).toBeDefined();
     expect(normalize(css ?? '')).toBe(normalize(value));
+  });
+
+  it.each(Object.entries(themeMotion.durationMs))('motion %s matches globals.css', (name, ms) => {
+    expect(cssVar(`motion-${name}`)).toBe(`${ms}ms`);
+  });
+
+  it('easing curves and press scale match globals.css', () => {
+    expect(cssVar('ease-soft')).toBe(`cubic-bezier(${themeMotion.ease.join(', ')})`);
+    expect(cssVar('ease-petals')).toBe(`cubic-bezier(${themeMotion.petalsEase.join(', ')})`);
+    expect(Number(cssVar('press-scale'))).toBe(themeMotion.pressScale);
   });
 
   it.each(Object.entries(themeRadii))('radius %s matches globals.css', (name, px) => {

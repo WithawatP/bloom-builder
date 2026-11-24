@@ -21,7 +21,7 @@ export function iconButtonClasses({
 }: Pick<IconButtonProps, 'size' | 'variant' | 'className'> = {}): string {
   return cn(
     'inline-flex shrink-0 items-center justify-center rounded-full text-ink',
-    'transition-[translate,box-shadow,color,background-color,opacity]',
+    'pressable',
     'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none',
     size === 'lg' ? 'size-[50px]' : 'size-11',
     variant === 'cloud'

@@ -51,7 +51,7 @@ export function CategoryRail({ className }: { className?: string }) {
               >
                 <span
                   className={cn(
-                    'grid size-10 place-items-center rounded-full transition-[box-shadow,background-color,translate] md:size-[60px]',
+                    'grid size-10 place-items-center rounded-full transition-[box-shadow,background-color,translate,scale] group-active:scale-(--press-scale) md:size-[60px]',
                     selected
                       ? 'bg-cloud float-md'
                       : 'group-hover:bg-cloud-2 group-active:translate-y-px',

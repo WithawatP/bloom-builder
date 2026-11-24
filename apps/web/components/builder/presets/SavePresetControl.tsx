@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiRequestError } from '@/lib/api';
 import { useSession } from '@/lib/auth/use-session';
 import { nextPresetName } from '@/lib/builder/presets';
+import { burstPetals } from '@/lib/motion/petals';
 import { useErrorText } from '@/lib/errors';
 import { useCreatePreset, usePresets } from '@/lib/queries/presets';
 import { cn } from '@/lib/cn';
@@ -91,6 +92,8 @@ export function SavePresetControl({ className }: { className?: string }) {
       });
       close();
       toast(t('saved', { name }), { tone: 'success' });
+      // A little celebration over the scene (M5.4); none under reduced motion.
+      burstPetals();
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === 'PRESET_LIMIT') {
         close();
@@ -109,7 +112,7 @@ export function SavePresetControl({ className }: { className?: string }) {
         aria-label={full ? t('manageLabel', { max: MAX_PRESETS_PER_USER }) : t('saveLabel')}
         aria-describedby={status === 'authenticated' ? countId : undefined}
         data-testid="preset-save"
-        className="inline-flex h-11 items-center gap-2 rounded-full bg-cloud px-3.5 text-sm font-medium text-ink float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:px-4"
+        className="inline-flex h-11 items-center gap-2 rounded-full bg-cloud px-3.5 text-sm font-medium text-ink float-sm pressable hover:-translate-y-px hover:float-md active:translate-y-px md:px-4"
       >
         <BookmarkIcon className="size-[18px]" />
         <span>{t('save')}</span>

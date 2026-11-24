@@ -4,11 +4,12 @@ import { cn } from '@/lib/cn';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 
-// DESIGN.md §6. Hover lifts 1px and raises the shadow one level; press sinks 1px and lowers it.
+// DESIGN.md §6. Hover lifts 1px and raises the shadow one level; press sinks 1px, lowers it and
+// squashes to --press-scale (`pressable`, M5.4).
 // `not-disabled:` keeps a disabled control still; it also works on <a> styled as a button.
 const base =
   'inline-flex items-center justify-center gap-2 rounded-full font-medium select-none ' +
-  'transition-[translate,box-shadow,color,background-color,opacity] ' +
+  'pressable ' +
   'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ' +
   'aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:shadow-none';
 

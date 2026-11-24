@@ -576,7 +576,7 @@ function CheckoutForm({
                   setTimeSheet(true);
                 }}
                 className={cn(
-                  'flex min-h-14 w-full items-center gap-3 rounded-field bg-cloud-2 px-4 py-2 text-left transition-[translate] active:translate-y-px',
+                  'flex min-h-14 w-full items-center gap-3 rounded-field bg-cloud-2 px-4 py-2 text-left pressable active:translate-y-px',
                   (slotError || dateError) && 'ring-2 ring-danger',
                 )}
               >

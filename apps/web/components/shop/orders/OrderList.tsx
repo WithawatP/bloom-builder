@@ -101,7 +101,7 @@ export function OrderList() {
             <li key={order.id}>
               <Link
                 href={orderPath(order.id)}
-                className="flex h-full items-center gap-3 rounded-card bg-cloud p-4 float-sm sm:gap-4 transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px md:p-5"
+                className="flex h-full items-center gap-3 rounded-card bg-cloud p-4 float-sm sm:gap-4 pressable hover:-translate-y-px hover:float-md active:translate-y-px md:p-5"
               >
                 <BouquetSnapshot
                   src={order.snapshotImageUrl}

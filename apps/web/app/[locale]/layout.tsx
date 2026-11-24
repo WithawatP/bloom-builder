@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { ToastProvider } from '@/components/ui/Toast';
+import { TouchPress } from '@/components/ui/TouchPress';
 import { routing } from '@/i18n/routing';
 import { fontVariables } from '../fonts';
 import '../globals.css';
@@ -44,6 +45,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
   return (
     <html lang={locale} className={fontVariables}>
       <body className="flex min-h-dvh flex-col antialiased">
+        <TouchPress />
         <NextIntlClientProvider>
           <QueryProvider>
             <AuthProvider>

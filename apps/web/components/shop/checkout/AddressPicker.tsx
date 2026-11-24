@@ -74,7 +74,7 @@ export function AddressPickerModal({
             <label
               key={a.id}
               className={cn(
-                'flex cursor-pointer items-start gap-3 rounded-card p-4 transition-[box-shadow] has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-olive/55',
+                'flex cursor-pointer items-start gap-3 rounded-card p-4 pressable has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-olive/55',
                 checked ? 'bg-cloud float-picked' : 'bg-cloud-2 hover:float-sm',
               )}
             >

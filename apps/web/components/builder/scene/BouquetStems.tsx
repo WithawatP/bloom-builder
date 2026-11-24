@@ -13,9 +13,9 @@
 // A flower card dragged from the picker (desktop, M4.3, components/builder/useCardDrag.tsx) asks
 // `cardTargetAt` what is under the pointer; while it is dragged, empty slots show faint rings and
 // the place it would land is highlighted (a ring, or the stem it would replace glows).
-import { type CatalogFlower, sceneLighting, themeColors } from '@bloom-builder/shared';
+import { type CatalogFlower, sceneLighting, themeColors, themeMotion } from '@bloom-builder/shared';
 import { Billboard } from '@react-three/drei';
-import { type ThreeEvent, useThree } from '@react-three/fiber';
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -387,41 +387,69 @@ function EmptySlotTarget({ slot }: { slot: SlotIndex }) {
   );
 }
 
+/** Inner edge of a drop ring: a thin line, 8% of the radius (M5.4, half of the former 16%). */
+const RING_INNER = 1 - themeMotion.ringWidth;
+
 /**
  * Where the drop targets of a card are: an empty slot (large bouquet), or the whole bouquet (a
  * small one: one ring round its heads). Faint while a card is dragged, clear where it would land.
+ * The rings breathe — grow to `ringBreatheScale` and back every `ring-breathe` (M5.4) — for as long
+ * as the card is held; under reduced motion they stay still.
  */
 function CardDropRings({
   rings,
+  reducedMotion,
 }: {
   rings: { key: string; centre: THREE.Vector3; radius: number; strong: boolean }[];
+  reducedMotion: boolean;
 }) {
+  const breath = useRef<THREE.Group[]>([]);
+  const invalidate = useThree((s) => s.invalidate);
+  const started = useRef<number | null>(null);
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    started.current ??= clock.elapsedTime;
+    const period = themeMotion.durationMs['ring-breathe'] / 1000;
+    const phase = ((clock.elapsedTime - started.current) % period) / period;
+    // ease-in-out: 0 → 1 → 0 along half a cosine each way.
+    const scale =
+      1 + (themeMotion.ringBreatheScale - 1) * (0.5 - 0.5 * Math.cos(phase * 2 * Math.PI));
+    for (const group of breath.current) group?.scale.setScalar(scale);
+    // The canvas renders on demand: keep asking while the rings are up.
+    invalidate();
+  });
   return (
     <>
-      {rings.map((ring) => (
+      {rings.map((ring, index) => (
         <Billboard key={ring.key} position={ring.centre}>
-          <mesh renderOrder={10}>
-            <ringGeometry args={[ring.radius * 0.84, ring.radius, 48]} />
-            <meshBasicMaterial
-              color={themeColors.olive}
-              transparent
-              opacity={ring.strong ? 0.95 : 0.4}
-              depthTest={false}
-              depthWrite={false}
-            />
-          </mesh>
-          {ring.strong && (
-            <mesh renderOrder={9}>
-              <circleGeometry args={[ring.radius * 0.84, 48]} />
+          <group
+            ref={(group) => {
+              if (group) breath.current[index] = group;
+            }}
+          >
+            <mesh renderOrder={10}>
+              <ringGeometry args={[ring.radius * RING_INNER, ring.radius, 48]} />
               <meshBasicMaterial
                 color={themeColors.olive}
                 transparent
-                opacity={0.16}
+                opacity={ring.strong ? 0.95 : 0.4}
                 depthTest={false}
                 depthWrite={false}
               />
             </mesh>
-          )}
+            {ring.strong && (
+              <mesh renderOrder={9}>
+                <circleGeometry args={[ring.radius * RING_INNER, 48]} />
+                <meshBasicMaterial
+                  color={themeColors.olive}
+                  transparent
+                  opacity={0.16}
+                  depthTest={false}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
+          </group>
         </Billboard>
       ))}
     </>
@@ -667,7 +695,7 @@ export function BouquetStems({
       {arrangement.emptySlots.map((slot) => (
         <EmptySlotTarget key={`slot-${slot}`} slot={slot} />
       ))}
-      {rings.length > 0 && <CardDropRings rings={rings} />}
+      {rings.length > 0 && <CardDropRings rings={rings} reducedMotion={reducedMotion} />}
       <Fillers
         placements={fillers}
         hoveredSlot={

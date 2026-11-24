@@ -69,7 +69,8 @@ export function Tile({
         type={type}
         disabled={state === 'disabled'}
         className={cn(
-          'relative grid aspect-square w-full place-items-center rounded-tile transition-[translate,box-shadow]',
+          'relative grid aspect-square w-full place-items-center rounded-tile',
+          state !== 'disabled' && 'pressable',
           state === 'normal' &&
             'bg-cloud float-sm hover:-translate-y-px hover:float-md active:translate-y-px active:shadow-lift',
           state === 'active' && 'bg-cloud float-picked hover:-translate-y-px active:translate-y-px',
@@ -90,8 +91,9 @@ export function Tile({
         </span>
         {state === 'active' && (
           <span
+            key={count ?? 1}
             aria-hidden
-            className="absolute -top-1.5 -right-1.5 grid size-[22px] place-items-center rounded-full border-2 border-cloud bg-olive text-[11px] font-medium text-cloud md:-top-2 md:-right-2 md:size-[26px] md:text-xs"
+            className="absolute -top-1.5 -right-1.5 grid animate-badge-pop size-[22px] place-items-center rounded-full border-2 border-cloud bg-olive text-[11px] font-medium text-cloud md:-top-2 md:-right-2 md:size-[26px] md:text-xs"
           >
             {count !== undefined && count > 1 ? (
               count

@@ -38,7 +38,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
             aria-pressed={selected}
             onClick={() => switchTo(option)}
             className={cn(
-              'min-h-11 min-w-12 rounded-full px-3 text-sm transition-[box-shadow,color,background-color]',
+              'min-h-11 min-w-12 rounded-full px-3 text-sm pressable',
               selected ? 'bg-cloud font-medium text-ink float-sm' : 'text-muted hover:text-ink',
             )}
           >

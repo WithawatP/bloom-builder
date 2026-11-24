@@ -187,7 +187,7 @@ function AccountMenu({ name, email, isAdmin }: { name: string; email: string; is
         }}
         className={cn(
           'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-cloud text-sm font-medium text-ink float-sm md:px-4',
-          'transition-[translate,box-shadow] hover:-translate-y-px hover:float-md active:translate-y-px active:shadow-lift',
+          'pressable hover:-translate-y-px hover:float-md active:translate-y-px active:shadow-lift',
           open && 'float-md',
         )}
       >

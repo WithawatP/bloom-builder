@@ -39,7 +39,7 @@ export function Chip({
 export function chipClasses({ selected, className }: { selected: boolean; className?: string }) {
   return cn(
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm',
-    'transition-[translate,box-shadow,color,background-color]',
+    'pressable',
     'disabled:cursor-not-allowed disabled:opacity-50',
     selected
       ? 'bg-cloud font-medium text-ink float-md'

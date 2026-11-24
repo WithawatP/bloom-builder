@@ -8,6 +8,7 @@ import {
   sceneColors,
   sceneLighting,
   seedPalette,
+  themeMotion,
 } from '@bloom-builder/shared';
 import { Canvas, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
@@ -68,9 +69,21 @@ function Bouquet({
   const ribbonColor =
     catalog.ribbons.find((r) => r.id === ribbonId)?.colorHex ?? seedPalette.ribbons.green;
 
-  // Landing: the cloud dips to scaleY .97 and springs back (DESIGN.md §8).
+  // Landing: the cloud dips to scaleY .97 and springs back (DESIGN.md §8), and the bouquet gives a
+  // small squash-and-stretch bounce (M5.4 `bounce`). Neither under reduced motion.
   const onLand = useCallback(() => {
     if (!pedestal.current || reducedMotion) return;
+    if (bouquet.current) {
+      const { xz, y, stretchY } = themeMotion.bounceSquash;
+      const seconds = themeMotion.durationMs.bounce / 1000;
+      const scale = bouquet.current.scale;
+      gsap.killTweensOf(scale);
+      gsap
+        .timeline({ onUpdate: invalidate })
+        .to(scale, { x: xz, y, z: xz, duration: seconds * 0.25, ease: 'power2.out' })
+        .to(scale, { x: 1, y: stretchY, z: 1, duration: seconds * 0.3, ease: 'power2.inOut' })
+        .to(scale, { y: 1, duration: seconds * 0.45, ease: 'elastic.out(1, 0.55)' });
+    }
     gsap.fromTo(
       pedestal.current.scale,
       { y: pedestal.current.scale.x },

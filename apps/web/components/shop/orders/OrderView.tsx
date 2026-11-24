@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn';
 import { formatDateTime, formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useOrder } from '@/lib/queries/orders';
+import { burstPetals } from '@/lib/motion/petals';
 import { routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
 import { type BouquetLine, BouquetLines } from './BouquetLines';
@@ -60,6 +61,8 @@ export function OrderView({ id }: { id: string }) {
     if (status !== 'expired') {
       checkoutSession.setDraft(null);
       void clearBuilder();
+      // Paid straight from checkout: petals over the "order placed" screen (M5.4).
+      burstPetals();
     }
   }, [fromCheckout, status]);
 

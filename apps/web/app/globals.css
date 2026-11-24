@@ -76,8 +76,18 @@
   /* Mobile bottom sheet (DESIGN.md §6). */
   --shadow-sheet: 0 -12px 32px rgba(110, 80, 50, 0.07);
 
-  /* Motion default (DESIGN.md §8). */
+  /* Motion tokens (DESIGN.md §8, M5.4) = themeMotion in packages/shared/src/theme.ts. */
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-petals: cubic-bezier(0.2, 0.8, 0.4, 1);
+  --motion-fast: 200ms;
+  --motion-sheet: 280ms;
+  --motion-ring-breathe: 1600ms;
+  --motion-bounce: 420ms;
+  --motion-count: 450ms;
+  --motion-petals: 1400ms;
+  --motion-count-up: 900ms;
+  --motion-chart: 700ms;
+  --press-scale: 0.97;
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -88,6 +98,8 @@
   --animate-soft-pulse: soft-pulse 1.6s ease-in-out infinite;
   /* Stem counter when the bouquet is full: shakes twice, 200ms each (DESIGN.md §6). */
   --animate-shake: shake 200ms cubic-bezier(0.2, 0.8, 0.2, 1) 2;
+  /* A count badge (flower card, total bar) pops in when its number changes (M5.4). */
+  --animate-badge-pop: badge-pop 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* A dragged flower card (desktop): its copy under the pointer shrinks in (DESIGN.md §8). */
   --animate-card-lift: card-lift 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* "More to the right" arrow on a sideways card row: a soft 4px nudge (DESIGN.md §8). */
@@ -118,6 +130,14 @@
       transform: translateX(4px);
     }
   }
+  @keyframes badge-pop {
+    from {
+      scale: 0.6;
+    }
+    60% {
+      scale: 1.12;
+    }
+  }
   @keyframes card-lift {
     from {
       scale: 1.35;
@@ -145,6 +165,21 @@
 @utility float-lg {
   box-shadow: var(--shadow-lg), var(--shadow-lift);
 }
+/*
+ * Press feedback (DESIGN.md §6/§8, M5.4): a pressed control sinks — scale(--press-scale) on top of
+ * the 1px translate each control already has — with mouse and finger alike (layout never moves:
+ * `scale` and `translate` do not take space). Hover lifts stay behind Tailwind's `hover:` (only
+ * devices that can hover, so a tap never leaves a card raised).
+ */
+@utility pressable {
+  transition-property: translate, scale, box-shadow, color, background-color, opacity;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-soft);
+  &:active:not(:disabled, [aria-disabled='true']) {
+    scale: var(--press-scale);
+  }
+}
+
 /* Soft tray for cloud-2 panels — reads as a cushion, not a floating card (DESIGN.md §4). */
 @utility float-tray {
   box-shadow:

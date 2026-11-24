@@ -177,7 +177,7 @@ function SheetRadio({
       tabIndex={tabbable ? 0 : -1}
       onClick={onSelect}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-field px-3 text-sm transition-[translate,box-shadow,color]',
+        'inline-flex min-h-11 items-center justify-center rounded-field px-3 text-sm pressable',
         checked
           ? 'bg-cloud font-medium text-ink float-picked'
           : 'bg-cloud-2 text-muted hover:text-ink active:translate-y-px',
