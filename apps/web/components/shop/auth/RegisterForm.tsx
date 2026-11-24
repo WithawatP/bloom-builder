@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { Input } from '@/components/ui/Input';
-import { useToast } from '@/components/ui/Toast';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
+import { readPendingBouquet } from '@/lib/auth/pending-bouquet';
 import { register as registerAccount } from '@/lib/auth/session';
 import { useErrorText } from '@/lib/errors';
 import {
@@ -28,7 +28,7 @@ export function RegisterForm() {
   const locale = useLocale();
   const fieldError = useFieldErrorText();
   const errorText = useErrorText();
-  const toast = useToast();
+  const router = useRouter();
   const next = useAuthRedirect();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -45,8 +45,14 @@ export function RegisterForm() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const result = await registerAccount(toRegisterRequest(values, locale));
-      toast(t('welcome', { name: result.user.name }), { tone: 'success' });
+      // (M5.2) No session yet: the email link signs in and carries on with `next` — and the
+      // guest's bouquet, since the link usually opens in another tab or browser.
+      const { email } = await registerAccount({
+        ...toRegisterRequest(values, locale),
+        next: next ?? undefined,
+        bouquet: next?.startsWith(routes.builder) ? readPendingBouquet() : undefined,
+      });
+      router.push({ pathname: routes.checkEmail, query: next ? { email, next } : { email } });
     } catch (error) {
       if (!applyServerFieldError(error, setError, { EMAIL_TAKEN: 'email' })) {
         setFormError(errorText(error));

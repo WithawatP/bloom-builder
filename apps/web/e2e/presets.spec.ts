@@ -1,5 +1,6 @@
 import type { CatalogResponse } from '@bloom-builder/shared';
 import { expect, type Page, test } from './fixtures';
+import { signUp } from './accounts';
 
 // Presets end to end (SPEC §6, M3.4): sign in → arrange → save → clear → load back → delete.
 // Runs on the e2e api and test database (fixtures.ts); every run registers its own customer.
@@ -21,9 +22,7 @@ test('save a bouquet, clear it, load it back, delete it', async ({
 }, info) => {
   const email = `presets-e2e-${info.project.name}-${Date.now()}@example.com`;
   const password = 'presets-e2e-password';
-  await request
-    .post(`${API}/auth/register`, { data: { email, password, name: 'Presets E2E', locale: 'en' } })
-    .then((res) => expect(res.status()).toBe(201));
+  await signUp(request, API, { email, password, name: 'Presets E2E', locale: 'en' });
   const catalog = (await (await request.get(`${API}/catalog`)).json()) as CatalogResponse;
   const [first, second] = catalog.flowers.filter((f) => f.sellableStock >= 2);
   expect(second, 'two flowers in stock').toBeDefined();

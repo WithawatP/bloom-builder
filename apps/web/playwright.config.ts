@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_API_PORT, E2E_API_URL, E2E_WEB_URL, e2eMongoUri } from './e2e/e2e-env';
+import { E2E_API_PORT, E2E_API_URL, E2E_WEB_URL, e2eMongoUri, seedAdmin } from './e2e/e2e-env';
 
 // End-to-end flows: `pnpm --filter web e2e`. Data goes to a test database, never the dev one
 // (e2e/e2e-env.ts): Playwright seeds it and starts its own api on :4200, and specs import `test`
@@ -28,7 +28,12 @@ export default defineConfig({
         MONGODB_URI: e2eMongoUri(),
         PORT: String(E2E_API_PORT),
         WEB_ORIGIN: E2E_WEB_URL,
+        // M5.2: NODE_ENV=test keeps emails in memory (GET /dev/outbox) instead of Brevo; every run
+        // signs up many accounts from one address, so the abuse limits are off (the api e2e tests
+        // cover them).
         NODE_ENV: 'test',
+        RATE_LIMITS: 'off',
+        OWNER_EMAIL: seedAdmin().email,
       },
       reuseExistingServer: false,
       timeout: 180_000,

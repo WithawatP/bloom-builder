@@ -10,7 +10,7 @@ import { useErrorText } from '@/lib/errors';
 import { formatDateTime, formatLongDate, formatSlot } from '@/lib/format-date';
 import { useAdminOrder } from '@/lib/queries/admin';
 import { adminOrderPath } from '@/lib/routes';
-import { AdminPageHeader, LoadError, Swatch } from '../ui';
+import { AdminPageHeader, LoadError, Swatch, usePersonName } from '../ui';
 import { stemGroups } from './OrderDetail';
 
 /**
@@ -21,6 +21,7 @@ import { stemGroups } from './OrderDetail';
 export function PrintSheet({ id }: { id: string }) {
   const t = useTranslations('Admin.print');
   const tProvince = useTranslations('Province');
+  const personName = usePersonName();
   const locale = useLocale() as Locale;
   const errorText = useErrorText();
   const { data: order, error, refetch } = useAdminOrder(id);
@@ -127,7 +128,10 @@ export function PrintSheet({ id }: { id: string }) {
         </section>
 
         <footer className="mt-6 border-t border-line pt-3 text-xs text-muted">
-          {t('footer', { name: order.customer.name, at: formatDateTime(order.createdAt, locale) })}
+          {t('footer', {
+            name: personName(order.customer),
+            at: formatDateTime(order.createdAt, locale),
+          })}
         </footer>
       </article>
     </>

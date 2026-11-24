@@ -20,7 +20,7 @@
 | ประวัติคำสั่งซื้อ | มี แสดงเฉพาะ order ที่จ่ายแล้ว |
 | จัดส่ง | **กรุงเทพฯ และปทุมธานี** เท่านั้น เลือกวัน + ช่วงเวลา, ผู้รับคนละคนได้, มีข้อความการ์ด |
 | ที่อยู่ | dropdown จังหวัด/เขต-อำเภอ/แขวง-ตำบล/รหัสไปรษณีย์, หลายที่อยู่, มีที่อยู่หลัก |
-| Auth | Email/Password (เผื่อ LINE Login ในอนาคต) · (M5.1) **guest ใช้ builder ได้** (`/builder` ไม่ต้อง login) แต่บันทึก Preset / สั่งซื้อ / แท็บ Preset ต้องเข้าสู่ระบบ — ดู §6 |
+| Auth | Email/Password (เผื่อ LINE Login ในอนาคต) · (M5.1) **guest ใช้ builder ได้** (`/builder` ไม่ต้อง login) แต่บันทึก Preset / สั่งซื้อ / แท็บ Preset ต้องเข้าสู่ระบบ — ดู §6 · (M5.2) **ต้องยืนยันอีเมลก่อนเข้าสู่ระบบครั้งแรก** (ลิงก์ 24 ชม.) · ลืมรหัสผ่าน (ลิงก์ 1 ชม.) · เชิญ admin ทางอีเมล (7 วัน) · อีเมลส่งผ่าน **Brevo** (ผู้ส่ง = Gmail ที่ยืนยันใน Brevo ไม่มีโดเมนของตัวเอง → อีเมลอาจเข้า spam หน้า "เช็กอีเมล" จึงบอกให้ดูโฟลเดอร์ spam ด้วย) · rate limit เก็บใน MongoDB |
 | Role | `customer`, `admin` |
 | Payment | Stripe **test mode จริง** + webhook, มีโหมด mock สำรอง |
 | 3D | ลูกค้าหมุน/ซูมได้ จัดดอกด้วยการสลับช่อง (ลาก/แตะ), ต้องมีรูป snapshot ใน order + admin |
@@ -99,10 +99,14 @@ export const CARD_MESSAGE_MAX = 150;
     line1, subdistrict, district, province: 'bangkok'|'pathum_thani', postcode,
     note?, isDefault
   }],
-  isDisabled: boolean, createdAt, updatedAt
+  isDisabled: boolean, createdAt, updatedAt,
+  emailVerifiedAt: Date | null,      // (M5.2) null = ยังไม่ยืนยัน → login ไม่ได้ (403 EMAIL_NOT_VERIFIED หลังตรวจรหัสผ่าน)
+  unverifiedExpiresAt?: Date,        // (M5.2) ตั้งตอนสมัคร ลบเมื่อยืนยัน · TTL index → บัญชีที่ไม่ยืนยันใน 7 วันถูกลบเอง (ใช้ได้ทุก host ไม่ต้องมี cron)
+  adminSince: Date | null, adminInvitedBy: ObjectId | null   // (M5.2) ทีม
 }
 ```
 - ที่อยู่ embed ไว้ใน user (จำนวนน้อย อ่านพร้อมกันเสมอ) — ต้องมี `isDefault` แค่ 1 อันเสมอ
+- **ลบบัญชี (M5.2)**: admin ระงับได้ (`isDisabled`) แต่ **ลบจริงได้เฉพาะเจ้าของระบบ** (`DELETE /admin/customers/:id`) ใน transaction เดียว: ลบ user (ชื่อ อีเมล เบอร์ ที่อยู่) + presets + refreshSessions + emailTokens + adminInvites ถึงอีเมลนี้ + rateLimits ที่ใช้อีเมลเป็น key · **orders ไม่ลบ** (`userId` ยังชี้ไปที่ id เดิม) ที่อยู่จัดส่งที่ snapshot ไว้ใน order คงเดิม ทุกที่ที่หา user ของ order ไม่เจอแสดง "ลูกค้าที่ลบบัญชีแล้ว" (`AdminPerson.deleted`) · Preset ไม่มีไฟล์รูป (ไม่มีอะไรต้องลบบนดิสก์/Blob) · snapshot ของ order อยู่กับ order · ไม่ลบ `teamEvents` (ประวัติทีม) · ห้ามลบเมื่อมี order ที่ยังไม่จบ (สถานะอื่นนอกจาก delivered/cancelled/expired) หรือยังต้องคืนเงิน → `409 ACCOUNT_HAS_OPEN_ORDERS { orders: [{ orderNo, status }] }` · ผู้เรียกไม่ใช่ owner → `403 OWNER_ONLY` · เป้าหมายเป็น owner → `403 OWNER_PROTECTED` · เป็น admin → `403 ACCOUNT_IS_ADMIN` (ถอดสิทธิ์ก่อน)
 
 ### `flowers`
 ```ts
@@ -169,6 +173,20 @@ export const CARD_MESSAGE_MAX = 150;
 - หมดเวลา/จ่ายล้มเหลว → `expired` และคืนสต็อก
 - ลูกค้าเห็นใน `/me/orders` เฉพาะ `paid` ขึ้นไป (`CUSTOMER_ORDER_STATUSES`) · `GET /me/orders/:id` เจ้าของดูได้ทุกสถานะ (ใช้ poll ตอนจ่ายเงิน) ของคนอื่น = 404
 - (M5.1) **ย้อนสถานะ (admin "แก้ไขสถานะ")**: ทีละ 1 ขั้นใน `paid → preparing → out_for_delivery → delivered` (`previousOrderStatus`) ห้ามย้อนไป `pending_payment` ห้ามกู้ `cancelled`/`expired` · ต้องมีเหตุผล · บันทึกเป็น entry `type: revert` · ไม่แตะสต็อก (ทุกสถานะในช่วงนี้ถือดอกชุดเดียวกัน) · ลูกค้าเห็น `statusHistory` ที่ replay แล้ว (`customerStatusHistory`): revert ไป S ตัดรายการหลัง S ตัวล่าสุดทิ้ง จึงไม่เห็น revert และ timeline ตรงกับสถานะปัจจุบัน · admin เห็นครบพร้อมเหตุผล
+
+### อีเมลและทีม (M5.2)
+```ts
+emailTokens  { purpose: 'verify_email'|'reset_password', userId, tokenHash (sha256, unique), expiresAt, usedAt, purgeAt,
+               next?, bouquet? }          // verify 24 ชม. · reset 1 ชม. · ใช้ครั้งเดียว (conditional usedAt: null) · TTL ที่ purgeAt = หมดอายุ + 7 วัน (ยังตอบได้ว่า "หมดอายุ"/"ใช้แล้ว")
+adminInvites { email, tokenHash, locale, invitedBy, expiresAt (7 วัน), acceptedAt, acceptedBy, revokedAt, revokedBy }
+teamEvents   { type: invited|invite_resent|invite_revoked|joined|removed, actorId, email, userId, at }   // บันทึกว่าใครเชิญ/ใครถอด
+rateLimits   { _id: '<rule>:<subject>', count, resetAt }   // TTL ที่ resetAt
+```
+- token สุ่ม 32 byte (base64url) อยู่ในลิงก์เท่านั้น DB เก็บแค่ hash · `next` (path ในเว็บ) + `bouquet` (ช่อของ guest) ติดไปกับ token ยืนยันอีเมล เพราะลิงก์มักเปิดในแท็บ/เบราว์เซอร์อื่นที่ไม่มี sessionStorage เดิม
+- บัญชีก่อน M5.2 ถือว่ายืนยันแล้ว: `pnpm --filter api migrate:email-verified` (emailVerifiedAt = createdAt · admin ได้ adminSince) รันแล้วกับ dev + test · seed ตั้งค่านี้ให้บัญชีที่สร้างเอง
+- **rate limit** (`RATE_LIMITS` ใน shared): login 30/15 นาทีต่อ IP + 10/15 นาทีต่ออีเมล · สมัคร 10/ชม.ต่อ IP · อีเมลทุกชนิดถึงที่อยู่เดียว 1 ฉบับ/60 วิ และ 5/ชม. · ขอส่งอีเมล 20/ชม.ต่อ IP → `429 RATE_LIMITED { retryAfterSeconds }` + header `Retry-After` · window เริ่มที่ครั้งแรก นับด้วย pipeline update ครั้งเดียว (atomic) ใน MongoDB จึงใช้ได้บน serverless · `RATE_LIMITS=off` ได้เฉพาะเทส · IP = `req.ip` (`trust proxy` 1 hop ใน production)
+- **เจ้าของระบบ (owner)**: บัญชีที่อีเมลตรง `OWNER_EMAIL` (env บังคับ ยกเว้น `NODE_ENV=test` · ไม่เขียนอีเมลลงโค้ด/seed/เอกสาร) เป็น admin ที่ยืนยันอีเมลแล้วและไม่ถูกระงับเสมอ (`OwnerService`): ตั้งตอน api บูต (idempotent ทำเฉพาะเมื่อมีบัญชีนี้อยู่แล้ว) และทุกครั้งที่บัญชีนี้เข้าสู่ระบบ (login / ลิงก์ยืนยันอีเมล / reset password / สมัครผ่านคำเชิญ) · **ยกระดับเฉพาะบัญชีที่ยืนยันอีเมลแล้ว** — ใครก็สมัครด้วยอีเมลนี้ได้ บัญชีที่ยังไม่ยืนยันจึงไม่ถูกแตะจนกว่าจะเปิดลิงก์ยืนยัน · ถอดสิทธิ์ / ระงับ / ลบ / เชิญอีเมลนี้ → `403 OWNER_PROTECTED` (ระบบไม่มีทางเปลี่ยน role อื่น) · แก้ชื่อ/เบอร์ได้ตามปกติ · admin ระงับกันเองพร้อมกันจนเหลือ 0 คนไม่ได้ เพราะ owner ยังอยู่เสมอ
+- admin ขั้นต่ำ 1 คน: ถอดตัวเองไม่ได้ (`ADMIN_SELF_REMOVE`) · ถอดใน transaction ที่ `$inc` เอกสาร `counters._id = lock:adminTeam` ก่อน → ถอดกันเองพร้อมกันจะชนกันแล้ว retry (อีกฝ่ายไม่ใช่ admin แล้ว = 403) ไม่เกิด write skew · ตรวจ admin ที่ active อื่น ≥ 1 (`ADMIN_LAST`)
 
 ### `deliveryZones`
 ```ts
@@ -408,7 +426,10 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | Route | หน้าที่ |
 |---|---|
 | `/` | (M4.2) Hero แบบหน้าเริ่มเกม: ช่อ 3D บนเมฆตรงกลางเป็นจุดเด่น · **(M4.4) ทั้ง hero (หัวข้อถึงชิปกติกา) พอดีจอแรกโดยไม่ต้องเลื่อน ทั้ง th และ en** ที่ 1440×900, 1280×800, 375×812, 390×844: section สูง = จอ − header ข้อความคงขนาด (หัวข้อ `clamp` ตามกว้าง/สูงของจอ 26–44px) ช่อเป็นสี่เหลี่ยมจัตุรัสเท่าที่ความสูง/กว้างที่เหลือให้ (container query) สูงสุด 400/460/520px · ห้ามตัดคำแบบ ellipsis · ข้อความ en สั้นลงให้หัวข้อ 1 บรรทัดและคำโปรย 2 บรรทัดบนเดสก์ท็อปเหมือน th (`SCREENS=1 pnpm --filter web e2e screens -g home` วัดและถ่ายภาพ → `hero-fit.json`) · หัวข้อ + คำโปรย · ปุ่มหลักใหญ่ "เริ่มจัดช่อ" · "จัดต่อจากช่อนี้" (`/builder?hero=<key>` เปิดช่อนั้นแบบเดียวกับเปิด Preset) · "สุ่มช่อ" (ไปช่อถัดไป + อนิเมชันหมุน/เด้งสั้น ๆ) · ชิปกติกา (สูงสุด 6 ดอก · เลือกกระดาษ/โบว์ · ส่งกรุงเทพฯ/ปทุมธานี) · **ช่อคัด 5 แบบ** (`apps/web/lib/hero/bouquets.ts`, slot 2-3-1, เน้นทิวลิป) server สุ่มช่อเริ่มต้น (หน้า regenerate ทุก 5 นาที) แล้วจำใน sessionStorage (`bb_hero_bouquet`) รีโหลดเห็นช่อเดิม · ฉากใช้ชิ้นส่วนเดียวกับ builder (เมฆ กระดาษ ใบแซม แสง เงา) แบบอ่านอย่างเดียว · **Performance**: ภาพนิ่ง WebP (`public/hero/<key>.webp`, `pnpm --filter web hero:stills` render จากฉากจริง ต้องสร้างใหม่ทุกครั้งที่ฉาก/ช่อเปลี่ยน) อยู่ใน HTML · Canvas dynamic import **หลังผู้ใช้โต้ตอบครั้งแรก** (M4.3: pointermove / scroll / touchstart / keydown / wheel แล้วรอจังหวะว่างไม่เกิน 1.2 วินาที · กด/แตะที่ช่อ = โหลดทันที) ก่อนหน้านั้นหน้าเป็นภาพนิ่งล้วน ไม่โหลด three.js · ฉากขึ้นแล้ว cross-fade 500ms ทับภาพนิ่ง (ภาพนิ่งอยู่ใต้ canvas ทึบสีพื้นหน้า มุมกล้องเดียวกัน ฉากเริ่มที่มุมหน้าและเริ่มแกว่งหลังขึ้นแล้ว แอมพลิจูดค่อย ๆ เพิ่มใน 2.5 วินาที ตำแหน่งจึงไม่กระโดด) ไม่โหลดเมื่อไม่มี WebGL / Save-Data · หมุนเองช้า ๆ แบบแกว่ง ±25° ไป-กลับทุก 14 วินาที (30fps · กระดาษเปิดเฉพาะด้านหน้า หมุนครบรอบจะเห็นด้านหลัง) เฉพาะตอนอยู่บนจอ (IntersectionObserver) และแท็บเปิด นอกนั้นไม่ render · ลากหมุนได้ ±35° (ไม่ซูม ไม่แพน ไม่เอียง) และหยุดหมุนเองระหว่างลาก · dpr ≤ 1.5 · reduced motion ไม่หมุนเอง แต่ยังลากได้ |
-| `/login`, `/register` | |
+| `/login`, `/register` | (M5.2) สมัคร → **ยังไม่ออก session** → `/check-email?email=&next=` (บอกอีเมลที่ส่งไป · หมายเหตุ spam · ปุ่ม "ส่งอีเมลอีกครั้ง" นับถอยหลัง 60 วิ / ตาม 429 · ใช้อีเมลอื่น) · สมัครจาก guest builder ส่ง `next` + ช่อใน sessionStorage ไปกับคำขอ · login บัญชีที่ยังไม่ยืนยัน (รหัสถูก) → กล่อง "ยังไม่ได้ยืนยันอีเมล" + ปุ่มส่งลิงก์ใหม่ · ลิงก์ "ลืมรหัสผ่าน?" ใต้ช่องรหัสผ่าน (พาอีเมลที่พิมพ์ไปด้วย) · `?email=` เติมช่องอีเมล · next = `/invite?token=` → login ส่ง `inviteToken` (ถือว่ายืนยันอีเมลด้วย) |
+| `/verify-email?token=` | (M5.2) ลิงก์ในอีเมล: ยืนยัน + login ให้ → เขียนช่อกลับลง sessionStorage ของแท็บนี้ (ถ้ายังไม่มีช่อ) → "ยืนยันอีเมลแล้ว" + ปุ่มไปต่อ (ไปชำระเงินต่อ / กลับไปบันทึกช่อ / …) และพาไปเองใน 2.5 วิถ้ามี `next` (เช่น `/builder?resume=order` → checkout พร้อมช่อเดิม) · หมดอายุ → ปุ่มส่งลิงก์ใหม่ · ใช้แล้ว → "ยืนยันแล้ว เข้าสู่ระบบได้เลย" · เรียก api ครั้งเดียวต่อ token แม้ effect ทำงานซ้ำ |
+| `/forgot-password` · `/reset-password?token=` | (M5.2) ตอบข้อความเดียวกันเสมอ ("ถ้ามีบัญชีที่ใช้ … เราส่งลิงก์ไปแล้ว") · ตั้งรหัสใหม่ 2 ช่อง → ทุก session เดิมถูกเพิกถอน ลิงก์ reset อื่นใช้ไม่ได้ ถือว่ายืนยันอีเมลแล้ว → login ในแท็บนี้แล้วไปหน้าแรก · ลิงก์ใช้ไม่ได้ → ปุ่มขอลิงก์ใหม่ |
+| `/invite?token=` | (M5.2) คำเชิญ admin: ผู้เชิญ อีเมล หมดอายุ · ยังไม่มีบัญชี → สมัครในหน้านี้ (อีเมลล็อก ถือว่ายืนยันแล้ว) → admin → `/admin` · มีบัญชีแล้ว → "เข้าสู่ระบบเพื่อรับคำเชิญ" (login พร้อมอีเมล) → ปุ่ม "รับคำเชิญ" · login อีเมลอื่นอยู่ → บอกให้ออกจากระบบ · หมดอายุ/ใช้แล้ว/ยกเลิก/ไม่ถูกต้อง แยกข้อความ |
 | `/builder` · `/builder?preset=:id` · `/builder?hero=<key>` | ฉาก 3D |
 | `/checkout` | (M4.1) **เดสก์ท็อปเห็นครบไม่ต้องเลื่อน** (1440×900 และ 1280×800): ซ้าย = สรุปช่อ (รูป snapshot + รายการกระชับ) + การ์ด "ส่งถึง" (ที่อยู่ + ปุ่มเปลี่ยน/เพิ่ม · วันส่ง dropdown 14 วัน · ช่วงเวลา dropdown) · การ์ดช่อบนเดสก์ท็อป (M4.2): รูป snapshot สี่เหลี่ยมจัตุรัสสูงเท่ารายการ 8 แถว อยู่ซ้าย รายการอยู่ขวา เนื้อการ์ดสูงเท่ารูป · ขวา sticky = ข้อความการ์ด (นับตัวอักษร) → ราคา → ปุ่มชำระ → สิ่งที่ยังขาด/error (สี danger) → หมายเหตุ "เมื่อกดชำระเงิน เราจะจองดอกไว้ให้ 15 นาที" (สีจาง) · มือถือ: รายการดอก 2 แถว + "ดูทั้งหมด (n) ▾" · ปุ่ม "เลือกวันและเวลาจัดส่ง" เปิด bottom sheet (ชิปวัน 14 วัน + 3 ช่วงเวลา + ยืนยัน) · แถบชำระติดล่าง: สิ่งที่ขาดเหนือปุ่มเป็น **บรรทัดเดียว เลื่อนไม่ได้** (M4.2) "ยังขาด: ช่วงเวลาจัดส่ง" / "ยังขาด 2 รายการ" กดแล้วไปช่องแรกที่ขาด · error สต็อก/เซิร์ฟเวอร์แสดงเต็มบนหน้า แถบมีแค่บรรทัดแรก · กดชำระตอนข้อมูลไม่ครบ → รายการสิ่งที่ขาด กดแล้วเลื่อน + focus + ไฮไลต์ช่องนั้น · 409 แจ้งดอกที่ไม่พอ + ปุ่มกลับไปแก้ช่อ · **เขตปิดส่ง (M5.1)**: catalog มีเฉพาะเขตที่เปิด · ที่อยู่หลักในจังหวัดที่ปิดไม่ถูกเลือกให้อัตโนมัติ (การ์ดบอกเหตุผล + ปุ่ม เลือกที่อยู่/เพิ่มที่อยู่) · ที่อยู่ที่เลือกอยู่ในเขตปิด → "ขณะนี้งดจัดส่งใน{จังหวัด}" ใต้การ์ดที่อยู่ + ในรายการสิ่งที่ขาดใต้ปุ่มชำระ (มือถือ: แถบล่าง) พร้อมปุ่ม "เปลี่ยนที่อยู่" (แสดงทันทีไม่ต้องกดชำระก่อน) · ปุ่มชำระไม่ทำอะไร · ตัวเลือกที่อยู่ติดป้าย "งดจัดส่งชั่วคราว" · api ตอบ `409 DELIVERY_ZONE_CLOSED { province }` (เว็บแปลด้วย ICU select) แล้ว refetch catalog |
 | `/account/orders` · `/account/orders/:id` | (M4.3 ย้ายจาก `/orders` · `/orders/:id` ซึ่ง redirect 308 มาที่ใหม่ ทั้งแบบมี/ไม่มี locale และคง query ไว้ ลิงก์เก่าในหน้าสำเร็จ/อีเมลจึงยังใช้ได้ · `next.config.ts`) ประวัติเป็นแท็บ "คำสั่งซื้อ" ของบัญชีของฉัน (container และการ์ด cloud แบบเดียวกับหน้าอื่นในบัญชี เดสก์ท็อป 2 การ์ดต่อแถว) การ์ดละ รูปย่อ เลข order สถานะ (M4.4: badge สถานะชิดขวาสุดของแถวเลข order แบบเดียวกับ badge ที่อยู่หลัก ทั้งเดสก์ท็อปและมือถือ) วันส่ง จำนวนดอก ยอด · **ตัวเรียง** (select "เรียงตาม"): ใหม่สุด (ค่าเริ่มต้น) / เก่าสุด / ราคาสูงสุด / ราคาต่ำสุด เรียงที่ api (`GET /me/orders?sort=`) เก็บใน URL `?sort=` (ค่าเริ่มต้นไม่ใส่) · หน้ารายละเอียด `/account/orders/:id` ไม่มีแท็บบัญชี (layout ของตัวเอง) · (M4.1) หน้าจ่ายเงิน/สำเร็จ/หมดเวลา/รายละเอียดใช้ layout เดียวกัน: เดสก์ท็อป ซ้ายรูป snapshot ใหญ่ · ขวา สถานะ + เลข order → (QR + นับถอยหลัง / ข้อความสำเร็จ / หมดเวลา) → วันส่ง · ส่งถึง · (ข้อความการ์ด) · ยอดรวม (รายละเอียดราคาพับได้) → รายการดอกพับ (2 + ดูทั้งหมด) → stepper สถานะแนวนอน · มือถือ รูปขนาดกลางบนสุด แล้วเรียงตามนั้น stepper แนวตั้ง · (M4.2, เดสก์ท็อป) stepper ย้ายขึ้นบนสุดของการ์ดขวา ไม่มี badge สถานะ ใต้ stepper มีบรรทัดเล็ก "เลข order · สั่งเมื่อ …" · expired/cancelled ไม่ใช้ stepper แต่แสดงแถบข้อความสี danger อ่อน ("หมดเวลาชำระเงิน · ดอกถูกคืนแล้ว" / "ชำระเงินไม่สำเร็จ · …") พร้อมปุ่มลองอีกครั้ง + แก้ช่อ · QR mock อยู่กึ่งกลางแนวตั้งของแถวยอดชำระ/ปุ่ม · `/account/orders/:id` หลัง checkout = หน้าจ่ายเงิน (QR mock / Stripe + นับถอยหลัง) → สำเร็จ (ล้างช่อใน builder) / หมดเวลา (ลองใหม่ได้ ช่อเดิมยังอยู่) |
@@ -422,7 +443,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 | Route | หน้าที่ |
 |---|---|
-| (layout) | sidebar 240px `cloud-2` (แดชบอร์ด, คำสั่งซื้อ, ดอกไม้และสต็อก, กระดาษ/โบว์, ลูกค้า, Preset, ค่าส่ง) + ปุ่มกลับไปหน้าร้าน + บัญชี/ภาษา · (M5.1) **iPad เป็นเป้าหลัก**: แนวนอน ≥ 1024px (`desk:`) = sidebar เต็ม · ≥ 768px ที่ไม่ใช่ `desk:` (iPad แนวตั้ง) = rail ไอคอน 76px มี tooltip (hover/โฟกัสคีย์บอร์ด) + ปุ่มบัญชีเปิด sheet · มือถือ < 768px: แถบบน + ปุ่มเมนูเปิด bottom sheet · ตาราง (`DataTable`) เป็น container query: ซ่อนคอลัมน์รองตามความกว้างของตารางเอง (`@max-3xl/4xl/5xl:hidden`, ข้อมูลรองย้ายไปบรรทัดเล็กในคอลัมน์หลัก, ปุ่มแถวย้ายเข้าเมนู ⋯) · ปุ่ม/แถว ≥ 44px · modal ตามคีย์บอร์ดบนจอ (visualViewport: sheet ลอยเหนือคีย์บอร์ด การ์ดขึ้นไปชิดบน) · มือถือ (เน้นดูข้อมูล): แดชบอร์ดยอดวันนี้การ์ดใหญ่ 7/30 วันคู่กัน · รายการ order/ดอกไม้/ลูกค้าเป็นการ์ด · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens -g m5.1` · ยังไม่ล็อกอิน → /login · ไม่ใช่ admin → ข้อความ "หน้านี้สำหรับผู้ดูแลร้าน" (api ตรวจ role ทุก request อยู่แล้ว) · ลิงก์ "ระบบหลังร้าน" ในเมนูบัญชีมาที่นี่ |
+| (layout) | sidebar 240px `cloud-2` (แดชบอร์ด, คำสั่งซื้อ, ดอกไม้และสต็อก, กระดาษ/โบว์, ลูกค้า, Preset, ค่าส่ง, ทีม (M5.2)) + ปุ่มกลับไปหน้าร้าน + บัญชี/ภาษา · (M5.1) **iPad เป็นเป้าหลัก**: แนวนอน ≥ 1024px (`desk:`) = sidebar เต็ม · ≥ 768px ที่ไม่ใช่ `desk:` (iPad แนวตั้ง) = rail ไอคอน 76px มี tooltip (hover/โฟกัสคีย์บอร์ด) + ปุ่มบัญชีเปิด sheet · มือถือ < 768px: แถบบน + ปุ่มเมนูเปิด bottom sheet · ตาราง (`DataTable`) เป็น container query: ซ่อนคอลัมน์รองตามความกว้างของตารางเอง (`@max-3xl/4xl/5xl:hidden`, ข้อมูลรองย้ายไปบรรทัดเล็กในคอลัมน์หลัก, ปุ่มแถวย้ายเข้าเมนู ⋯) · ปุ่ม/แถว ≥ 44px · modal ตามคีย์บอร์ดบนจอ (visualViewport: sheet ลอยเหนือคีย์บอร์ด การ์ดขึ้นไปชิดบน) · มือถือ (เน้นดูข้อมูล): แดชบอร์ดยอดวันนี้การ์ดใหญ่ 7/30 วันคู่กัน · รายการ order/ดอกไม้/ลูกค้าเป็นการ์ด · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens -g m5.1` · ยังไม่ล็อกอิน → /login · ไม่ใช่ admin → ข้อความ "หน้านี้สำหรับผู้ดูแลร้าน" (api ตรวจ role ทุก request อยู่แล้ว) · ลิงก์ "ระบบหลังร้าน" ในเมนูบัญชีมาที่นี่ |
 | `/admin` | Dashboard (ด้านล่าง) |
 | `/admin/orders` | ตาราง (มือถือเป็นการ์ด): รูปย่อ เลข order ลูกค้า วัน/ช่วงส่ง จังหวัด ยอด สถานะ · กรองสถานะ (ค่าเริ่มต้นซ่อน `pending_payment`/`expired`) / วันส่ง / จังหวัด / "ต้องคืนเงิน" · ค้นหาเลข order หรืออีเมล · เรียง: **วันส่งใกล้สุดก่อน** (ค่าเริ่มต้น: วันนี้ขึ้นไปเรียงใกล้→ไกล ตามด้วยที่ผ่านมาแล้ว ล่าสุดก่อน) / วันส่งเก่า→ใหม่ / ใหม่→เก่า / สั่งล่าสุด · 20 รายการต่อหน้า |
 | `/admin/orders/:id` | รูป snapshot + ปุ่ม "ดูแบบ 3D" (read-only ใช้ slot + bouquet-layout + ชิ้นส่วนฉากเดียวกับ builder โหลดเมื่อกด) · รายการดอกพร้อมล็อตที่ตัด (`lotAllocations`: รับเข้า/สดถึง) · ที่อยู่/ผู้รับ/โทร · ข้อความการ์ด · ลูกค้า · ราคา · การชำระเงิน · timeline (ใคร: ลูกค้า/ระบบชำระเงิน/ระบบ/ชื่อแอดมิน + เหตุผล) · ปุ่มขั้นถัดไป (เริ่มจัดช่อ → ส่งออกแล้ว → ส่งถึงแล้ว ทีละขั้น · M5.1: ทุกครั้งมี dialog ยืนยัน "เปลี่ยนจาก <เดิม> → <ใหม่>") · เมนู ⋯ → "แก้ไขสถานะ" ย้อน 1 ขั้นพร้อมเหตุผล (ไม่ใช่ปุ่มหลัก, กติกา §2) · timeline แสดงรายการย้อนพร้อมเหตุผล · ยกเลิกได้จาก paid/preparing (ยืนยัน + เหตุผล) → คืนดอกเข้าล็อตเดิม + `refundStatus = manual_required` · แถบเตือน "ต้องคืนเงิน" (ยกเลิกหลังจ่าย / จ่ายหลังหมดเวลา) + ปุ่ม "คืนเงินแล้ว" |
@@ -430,14 +451,15 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | `/admin/flowers` | คำอธิบาย FIFO + "สต็อกที่ขายได้" ใต้หัวเพจ · ตาราง: ชื่อ th/en สี ราคา/ดอก ขายได้ (พรุ่งนี้) ใกล้หมดอายุ (ดอก · ล็อต) ของเสีย สถานะ · มุมมอง `?view=low` (< `LOW_STOCK_STEMS`) / `expiring` / `waste` / `off` · เพิ่ม/แก้ (ชื่อ th/en, color picker, ราคากรอกเป็นบาท → สตางค์, modelKey จากรายการโมเดลที่มี (Blender + placeholder), เปิด/ปิดขาย, ลบแบบ soft delete) |
 | `/admin/flowers/:id` | ตัวเลข: ขายได้พรุ่งนี้ / เหลือในล็อตที่ยังไม่หมดอายุ / ใกล้หมดอายุ / ค้างในล็อตหมดอายุ · ล็อตเรียง FIFO (ลำดับตัด #1, #2 … เฉพาะล็อตที่ยังขายได้) รับเข้า สดถึง รับมา/เหลือ หมายเหตุ + ประวัติตัดของเสีย ผู้บันทึก · ไฮไลต์ล็อตหมดอายุ (พื้น `cloud-2` ตัวจาง + ป้าย danger) และล็อตที่จะหมดใน `LOT_EXPIRING_SOON_DAYS` = 2 วัน (พื้น salmon อ่อน) · รับล็อตใหม่ (จำนวน, วันรับเข้า = วันนี้, สดถึง = +7, หมายเหตุ) · ตัดของเสีย (จำนวน ≤ ที่เหลือ + เหตุผล มีชิปเหตุผลสำเร็จรูป) · ลบล็อตได้เฉพาะล็อตที่ยังไม่มีดอกออกไปเลย |
 | `/admin/options` | กระดาษ / โบว์ แยกกลุ่ม: สี ชื่อ th/en ราคา เปิด/ปิดขาย · ลำดับด้วยปุ่มขึ้น/ลง (= ลำดับใน builder) · ปิดขาย → Preset ที่ใช้ขึ้น "เลิกขาย" (กติกา §0) · ลบถาวรมีคำเตือน |
-| `/admin/customers` | ค้นหาชื่อ/อีเมล/เบอร์ · กรองบทบาท/สถานะบัญชี · เรียงสมัครล่าสุด/ก่อน/ยอดซื้อ/จำนวนสั่ง · จำนวน order + ยอดซื้อรวม (paid ขึ้นไป ไม่นับยกเลิก) + วันสมัคร |
-| `/admin/customers/:id` | ข้อมูล ที่อยู่ order Preset (สถานะ + ราคาวันนี้) · แก้ชื่อ/เบอร์ · ระงับ/เปิดบัญชี (ระงับ = เพิกถอน session ทุกเครื่องทันที ล็อกอินไม่ได้) · ระงับตัวเองไม่ได้ |
+| `/admin/customers` | ค้นหาชื่อ/อีเมล/เบอร์ · กรองบทบาท/สถานะบัญชี · เรียงสมัครล่าสุด/ก่อน/ยอดซื้อ/จำนวนสั่ง · จำนวน order + ยอดซื้อรวม (paid ขึ้นไป ไม่นับยกเลิก) + วันสมัคร · (M5.2) **ค่าเริ่มต้นแสดงเฉพาะบัญชีที่ยืนยันอีเมลแล้ว** · สถานะบัญชี "รอยืนยันอีเมล" (`?verification=unverified`) แสดงบัญชีที่ยังไม่เปิดลิงก์ ชิป "รอยืนยันอีเมล" + "ลบอัตโนมัติ <วันเวลา>" (= `unverifiedExpiresAt` ของ TTL 7 วัน) ทั้งในรายการและหน้ารายละเอียด |
+| `/admin/customers/:id` | ข้อมูล ที่อยู่ order Preset (สถานะ + ราคาวันนี้) · แก้ชื่อ/เบอร์ · ระงับ/เปิดบัญชี (ระงับ = เพิกถอน session ทุกเครื่องทันที ล็อกอินไม่ได้) · ระงับตัวเองไม่ได้ · (M5.2) เจ้าของระบบมีชิป "เจ้าของระบบ" (ในรายการลูกค้าด้วย) และไม่มีปุ่มระงับ (บรรทัดเล็กบอกเหตุผล) · (M5.2) ปุ่ม **"ลบบัญชี"** เห็นเฉพาะเจ้าของระบบ (`viewerIsOwner`) และไม่แสดงกับบัญชี admin (บรรทัดเล็ก: ถอดสิทธิ์ในหน้าทีมก่อน) → dialog บอกสิ่งที่จะถูกลบ (ข้อมูลส่วนตัว ที่อยู่ n Preset n การเข้าสู่ระบบ/ลิงก์) และสิ่งที่คงไว้ (order n รายการ แสดงเป็นลูกค้าที่ลบบัญชีแล้ว) · ต้องพิมพ์อีเมลของบัญชีให้ตรงก่อนปุ่ม "ลบบัญชีถาวร" จะกดได้ · ติด order ค้าง → บอกเลข order ใน dialog · ลบแล้วกลับไปรายการลูกค้า + toast · หน้า order / รายการ order / แดชบอร์ด / ใบจัดช่อ แสดง "ลูกค้าที่ลบบัญชีแล้ว" (ไม่มีลิงก์ ไม่มีอีเมล/เบอร์) · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens-m52 -g customers` |
 | `/admin/presets` | Preset ทุกบัญชี (แก้ล่าสุดก่อน) กรองตามลูกค้า (`?customerId=`) / ค้นหา · ชื่อ ลูกค้า สีของช่อ สถานะ (พร้อมสั่ง/ดอกหมด/เลิกขาย) ราคาวันนี้ · เปลี่ยนชื่อ / ลบ (ยืนยัน) |
+| `/admin/team` | (M5.2) แผงผู้ดูแล (ชื่อ อีเมล ป้าย "เจ้าของระบบ" / "คุณ" ผู้ดูแลตั้งแต่ · เชิญโดย / ผู้ดูแลตั้งต้น · ปุ่มถอดสิทธิ์ + dialog ยืนยัน · ตัวเองและเจ้าของระบบไม่มีปุ่ม) + แผงคำเชิญที่รออยู่ (อีเมล ผู้เชิญ หมดอายุ/หมดอายุแล้ว · ส่งใหม่ = ลิงก์ใหม่ + อายุใหม่ · ยกเลิก + ยืนยัน · มือถือรวมเป็นเมนู ⋯) + แผงประวัติ (30 รายการล่าสุด) · ปุ่ม "เชิญผู้ดูแล" → dialog อีเมล + ภาษาของอีเมล · `desk:` 2 คอลัมน์ (ผู้ดูแล/คำเชิญ ซ้าย ประวัติขวา) · iPad แนวตั้ง/มือถือ คอลัมน์เดียว · ถอดแล้วผู้นั้นเสียสิทธิ์ตั้งแต่ request ถัดไป (เว็บ: 403 → อ่าน /me ใหม่ หน้า admin เปลี่ยนเป็น "หน้านี้สำหรับผู้ดูแลร้าน") · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens-m52` |
 | `/admin/delivery` | การ์ดต่อจังหวัด: ค่าส่ง (บาท) + สวิตช์เปิด/ปิดเขต · ปิดแล้ว catalog ไม่แสดงและ checkout ปฏิเสธ (M5.1: `409 DELIVERY_ZONE_CLOSED { province }`) |
 
-**Dashboard** (`GET /admin/dashboard` คำนวณตอนเรียก ไม่ใช้ cron จึงใช้ได้บนทุก host): ยอดขายวันนี้ / 7 วัน / 30 วัน (order `paid` ขึ้นไป ไม่นับ `cancelled` นับตามวันที่ `payment.paidAt` เวลา Asia/Bangkok) + กราฟเส้น 30 วัน (SVG วาดเอง สี olive, crosshair + tooltip, ตารางสำหรับ screen reader) · order แยกตามสถานะ (ทุกสถานะ) · ดอกขายดี top 5 (30 วัน) · สต็อกใกล้หมด (เปิดขาย และขายได้พรุ่งนี้ < 10) · ล็อตที่จะหมดอายุใน 2 วัน · ของเสีย 30 วัน (ดอกที่ค้างในล็อตที่หมดอายุในช่วงนั้น × ราคาวันนี้ + จำนวนที่ตัดของเสียด้วยมือ) · ลูกค้าใหม่ 7/30 วัน · order ที่ต้องคืนเงิน · ทุกการ์ดลิงก์ไปหน้าที่เกี่ยวข้องแบบกรองไว้แล้ว
+**Dashboard** (`GET /admin/dashboard` คำนวณตอนเรียก ไม่ใช้ cron จึงใช้ได้บนทุก host): ยอดขายวันนี้ / 7 วัน / 30 วัน (order `paid` ขึ้นไป ไม่นับ `cancelled` นับตามวันที่ `payment.paidAt` เวลา Asia/Bangkok) + กราฟเส้น 30 วัน (SVG วาดเอง สี olive, crosshair + tooltip, ตารางสำหรับ screen reader) · order แยกตามสถานะ (ทุกสถานะ) · ดอกขายดี top 5 (30 วัน) · สต็อกใกล้หมด (เปิดขาย และขายได้พรุ่งนี้ < 10) · ล็อตที่จะหมดอายุใน 2 วัน · ของเสีย 30 วัน (ดอกที่ค้างในล็อตที่หมดอายุในช่วงนั้น × ราคาวันนี้ + จำนวนที่ตัดของเสียด้วยมือ) · ลูกค้าใหม่ 7/30 วัน (M5.2: เฉพาะบัญชีที่ยืนยันอีเมลแล้ว) · order ที่ต้องคืนเงิน · ทุกการ์ดลิงก์ไปหน้าที่เกี่ยวข้องแบบกรองไว้แล้ว
 
-**Demo data**: `pnpm --filter api seed -- --demo-orders` (M5.1: **database test เท่านั้น** — ชื่อมีคำว่า test; database อื่น (dev ของโปรเจกต์นี้ชื่อ `bloom-builder`) ต้องใส่ `--confirm-dev-database` ไม่งั้นหยุดก่อน seed อะไร · ครั้งเดียวต่อ database) · ลบด้วย `pnpm --filter api cleanup:demo [-- --dry-run]`: order demo (`BB-…-9nnn`) + order ทุกใบของ `demo-*@bloom-builder.local` ลบทีละใบใน transaction พร้อมคืน `lotAllocations` ของสถานะที่ยังถือดอก (ทุกสถานะยกเว้น cancelled/expired ที่คืนไปแล้ว) แบบ conditional บนสถานะ แล้วลบลูกค้า demo + Preset + session · ไม่รันบน production เพิ่มลูกค้าตัวอย่าง 6 คน (รหัสผ่าน = `SEED_CUSTOMER_PASSWORD`) และ order ~2 รายการ/วัน ย้อนหลัง 30 วันทุกสถานะ (เลข `BB-YYYYMMDD-9nnn`) · order ที่ยังถือดอกตัดสต็อกจากล็อต seed แบบ FIFO ใน transaction · Playwright seed database test ด้วยค่านี้ · review pack: `SCREENS=1 pnpm --filter web e2e screens -g admin`
+**Demo data**: `pnpm --filter api seed -- --demo-orders` (M5.1: **database test เท่านั้น** — ชื่อมีคำว่า test; database อื่น (เช่น dev `bloom-builder-dev`) ต้องใส่ `--confirm-dev-database` ไม่งั้นหยุดก่อน seed อะไร · ครั้งเดียวต่อ database) · ลบด้วย `pnpm --filter api cleanup:demo [-- --dry-run]`: order demo (`BB-…-9nnn`) + order ทุกใบของ `demo-*@bloom-builder.local` ลบทีละใบใน transaction พร้อมคืน `lotAllocations` ของสถานะที่ยังถือดอก (ทุกสถานะยกเว้น cancelled/expired ที่คืนไปแล้ว) แบบ conditional บนสถานะ แล้วลบลูกค้า demo + Preset + session · ไม่รันบน production เพิ่มลูกค้าตัวอย่าง 6 คน (รหัสผ่าน = `SEED_CUSTOMER_PASSWORD`) และ order ~2 รายการ/วัน ย้อนหลัง 30 วันทุกสถานะ (เลข `BB-YYYYMMDD-9nnn`) · order ที่ยังถือดอกตัดสต็อกจากล็อต seed แบบ FIFO ใน transaction · Playwright seed database test ด้วยค่านี้ · review pack: `SCREENS=1 pnpm --filter web e2e screens -g admin`
 
 ---
 
@@ -445,6 +467,16 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 ```
 POST   /auth/register | /auth/login | /auth/refresh | /auth/logout
+# (M5.2) register → 201 { email } ไม่มี session · login ยังไม่ยืนยัน → 403 EMAIL_NOT_VERIFIED { email } (หลังตรวจรหัส) · body login มี inviteToken? ได้
+POST   /auth/verify-email { token }          # → AuthResponse + { next, bouquet } + cookie · 400 AUTH_LINK_INVALID { reason: expired|used|unknown, email? }
+POST   /auth/verify-email/resend { email, next?, bouquet? }   # 202 { email } เสมอ
+POST   /auth/forgot-password { email }       # 202 { email } เสมอ
+POST   /auth/reset-password { token, password }   # → AuthResponse (session อื่นถูกเพิกถอน)
+POST   /auth/invites/inspect { token }       # { email, invitedByName, expiresAt, accountExists } · 400 INVITE_INVALID { reason: expired|used|revoked|unknown }
+POST   /auth/invites/accept { token }        # @Auth() · อีเมลต้องตรง (403 INVITE_EMAIL_MISMATCH { email }) → UserProfile role admin
+POST   /auth/invites/register { token, name, password, phone?, locale? }   # 201 AuthResponse · มีบัญชีแล้ว 409 EMAIL_TAKEN
+GET    /dev/outbox?to=                       # ลงทะเบียนเฉพาะ NODE_ENV=test (Playwright อ่านลิงก์จากอีเมลในหน่วยความจำ)
+# ส่งอีเมล/login/สมัคร เกินกำหนด → 429 RATE_LIMITED { retryAfterSeconds } · ผู้ให้บริการอีเมลล้ม → 502 EMAIL_DELIVERY_FAILED
 GET    /me                      PATCH /me            PATCH /me/password
 GET/POST/PATCH/DELETE /me/addresses[/:id]            POST /me/addresses/:id/default
 GET    /catalog                 # ดอกไม้ + สต็อกที่ขายได้ + options + ค่าส่ง (public)
@@ -466,10 +498,15 @@ GET    /admin/orders/:id
 PATCH  /admin/orders/:id/revert { from, reason }   # (M5.1) ย้อน 1 ขั้น (ห้ามไป pending_payment, ห้ามจาก cancelled/expired = 400 ORDER_TRANSITION_INVALID) · conditional บน `from` (409 ORDER_STATUS_CONFLICT { current }) · entry type: revert
 PATCH  /admin/orders/:id/status { status, from, reason? }  # ทีละขั้น / ยกเลิกจาก paid|preparing (reason บังคับ) · transaction + conditional update บน `from` (กดซ้อน = 409 ORDER_STATUS_CONFLICT { current }) · ข้ามขั้น = 400 ORDER_TRANSITION_INVALID · ยกเลิกคืนดอกเข้าล็อตเดิม
 PATCH  /admin/orders/:id/refund { refundStatus: 'refunded' } # 409 ORDER_REFUND_NOT_REQUIRED ถ้าไม่มีเงินต้องคืน
-GET    /admin/customers?q&role&disabled&sort&page   GET /admin/customers/:id
-PATCH  /admin/customers/:id { name?, phone?, isDisabled? }  # ระงับ = เพิกถอน session ทั้งหมด · ระงับตัวเอง 400 ADMIN_SELF_DISABLE
+GET    /admin/customers?q&role&disabled&verification&sort&page   GET /admin/customers/:id   # (M5.2) verification=verified (ค่าเริ่มต้น)|unverified · แต่ละแถวมี emailVerified + autoDeleteAt
+PATCH  /admin/customers/:id { name?, phone?, isDisabled? }  # ระงับ = เพิกถอน session ทั้งหมด · ระงับตัวเอง 400 ADMIN_SELF_DISABLE · ระงับเจ้าของระบบ 403 OWNER_PROTECTED · รายการ/รายละเอียดมี isOwner · รายละเอียดมี viewerIsOwner
+DELETE /admin/customers/:id                   # (M5.2) เจ้าของระบบเท่านั้น → { ordersKept } · 403 OWNER_ONLY / OWNER_PROTECTED / ACCOUNT_IS_ADMIN · 409 ACCOUNT_HAS_OPEN_ORDERS { orders } · order ของบัญชีที่ลบ: customer = { id, name: '', email: '', deleted: true }
 GET    /admin/presets?customerId&q&page   PATCH /admin/presets/:id { name }   DELETE /admin/presets/:id
 GET/POST/PATCH/DELETE /admin/delivery-zones[/:id]
+GET    /admin/team                           # (M5.2) { members (+ isOwner), invites (เปิดอยู่ ทั้งที่หมดอายุแล้ว), events }
+POST   /admin/team/invites { email, locale } # มีคำเชิญเปิดอยู่ = ยกเลิกอันเก่าแล้วส่งใหม่ · admin อยู่แล้ว 409 INVITE_ALREADY_ADMIN · อีเมลเจ้าของระบบ 403 OWNER_PROTECTED
+POST   /admin/team/invites/:id/resend   DELETE /admin/team/invites/:id   # ไม่ใช่คำเชิญที่เปิดอยู่ = 404
+DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNER_PROTECTED · 409 ADMIN_LAST
 ```
 - Auth: access token อายุสั้น + refresh token ใน httpOnly cookie, hash รหัสผ่านด้วย argon2
 - Error format เดียวกันทุก endpoint: `{ code, message, details? }` (`code` ใช้แปลข้อความ th/en ฝั่ง web)
@@ -493,14 +530,14 @@ GET/POST/PATCH/DELETE /admin/delivery-zones[/:id]
 | M4.2 | แก้หลังรีวิว M4.1 (การ์ดช่อ checkout, QR, stepper บนสุด + แถบ expired, ที่อยู่ container เดียวกัน, รหัสผ่านใน sheet, ปุ่ม Preset, ลูกศรแถวการ์ด, แถบสิ่งที่ขาด 1 บรรทัด) + Hero 3D หน้าแรก | ทีม Web | ✅ เสร็จ (merge แล้ว) |
 | M5 | Admin ทั้งหมด + dashboard: layout/sidebar, ดอกไม้+ล็อต (ตัดของเสีย), กระดาษ/โบว์ (เรียงลำดับ), คำสั่งซื้อ (สถานะทีละขั้น, ยกเลิกคืนสต็อก, ป้ายคืนเงิน, 3D read-only, ใบจัดช่อ), ลูกค้า (ระงับ), Preset, ค่าส่ง, dashboard, `seed --demo-orders` | ทีม API + Admin | ✅ เสร็จ (merge แล้ว) |
 | M5.1 | แก้หลังรีวิว M5: dialog ยืนยันทุกการเปลี่ยนสถานะ + "แก้ไขสถานะ" ย้อน 1 ขั้น (ลูกค้าไม่เห็น revert), เขตปิดส่งใน checkout (`DELIVERY_ZONE_CLOSED`), admin responsive (iPad rail/sidebar, คอลัมน์ตามความกว้าง, การ์ดบนมือถือ, modal ตามคีย์บอร์ด), guest builder + sheet ชวน login แล้วทำ action ต่อ, ลบ demo order ใน dev + `cleanup:demo` + `--demo-orders` เฉพาะ DB test | ทีม API + Web + Admin | ✅ เสร็จ (merge แล้ว) |
-| M5.2 | ยืนยันอีเมล + เชิญ admin ทางอีเมล (Brevo) | ทีม API + Web | ⬜ ถัดไป |
+| M5.2 | ยืนยันอีเมลก่อน login (guest builder กลับมาพร้อมช่อเดิม) + ลืมรหัสผ่าน + เชิญ admin (`/admin/team`) ทางอีเมล (Brevo) + เจ้าของระบบถาวร (`OWNER_EMAIL`) + เจ้าของระบบลบบัญชีลูกค้า (order คงไว้) + หน้าลูกค้ากรองบัญชีที่รอยืนยันอีเมล + rate limit ใน MongoDB + ย้าย dev DB เป็น `bloom-builder-dev` (`db:copy`) | ทีม API + Web + Admin | 🟡 รอรีวิว (branch `feat/m5.2-email`) |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp) | ทีม Assets | ⬜ หลัง M5.2 |
 | M5.3 | Clean code (โครงสร้าง, ตัดโค้ดซ้ำ, เอกสาร) | session เดียว | ⬜ หลัง M6.5 |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
 
-**ลำดับต่อจากนี้ (M5.1)**: M5.1 → M5.2 ยืนยันอีเมล + เชิญ admin (Brevo) → M6.5 โมเดล 3D ทุกดอก + ดอกใหม่ → M5.3 clean code → M7 deploy
+**ลำดับต่อจากนี้ (M5.1)**: M5.1 ✅ → M5.2 (รอรีวิว) ยืนยันอีเมล + เชิญ admin (Brevo) → M6.5 โมเดล 3D ทุกดอก + ดอกใหม่ → M5.3 clean code → M7 deploy
 
 กติกาการแยกทีม: แต่ละทีมแก้ได้เฉพาะโฟลเดอร์ของตัวเอง · ถ้าต้องเปลี่ยน `packages/shared` ให้แจ้ง lead ก่อน · ใช้ git worktree / branch แยก
 
@@ -514,6 +551,7 @@ GET/POST/PATCH/DELETE /admin/delivery-zones[/:id]
 | api | Railway หรือ Render | webhook ต้องมี URL สาธารณะ; Render แผนฟรีมี cold start (Stripe retry webhook ให้อยู่แล้ว) |
 | db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
 | รูป | Vercel Blob | snapshot ช่อ (store แบบ public) · Hobby: advanced ops 2,000/เดือน → 1 ครั้งต่อ checkout |
+| อีเมล | Brevo (transactional API) | (M5.2) ใช้ทั้ง dev และ production (dev ส่งอีเมลจริงเข้ากล่องจริง นับรวมโควตาเดียวกัน) · **แผนฟรี 300 ฉบับ/วัน** (รวมทุกชนิด ไม่สะสมข้ามวัน ไม่จำกัดเวลา ไม่ต้องใช้บัตร) — ตรวจ 24 พ.ย. 2026 จาก [Brevo Help: About Brevo's pricing plans](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · เกินแล้ว transactional ค้างคิว retry ได้ราว 1,000 ฉบับ ที่เหลือไม่ถูกส่ง · ผู้ส่ง = Gmail ที่ยืนยันใน Brevo (ไม่มีโดเมนของตัวเอง ไม่มี SPF/DKIM ของโดเมนเรา → อีเมลอาจเข้า spam) · rate limit ต่ออีเมล (1/นาที 5/ชม.) กันโควตาหมด |
 
 ```
 # api — Atlas, database ตาม environment (dev: bloom-builder-dev · prod: bloom-builder-prod)
@@ -522,11 +560,18 @@ JWT_ACCESS_SECRET=          JWT_REFRESH_SECRET=
 STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (ว่าง = ดิสก์ local ตอน dev)
-WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้
+WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้ · (M5.2) ลิงก์ในอีเมลใช้ Origin ของคำขอถ้าอยู่ในรายการนี้ (dev:lan บนมือถือได้ลิงก์ที่เปิดบนมือถือได้) ไม่งั้นใช้ตัวแรก
+BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   EMAIL_FROM_NAME=Bloom Builder
+                                 # (M5.2) Brevo เป็นตัวส่งเดียวทั้ง dev และ production · ขาด BREVO_API_KEY/EMAIL_FROM = api ไม่ยอมเริ่ม (บอกว่าขาดตัวไหน)
+                                 # NODE_ENV=test (jest, Playwright) เท่านั้นที่ใช้ TestOutbox ในหน่วยความจำแทน (ไม่ส่งจริง ไม่พิมพ์ลง terminal) + GET /dev/outbox · เลือกผ่าน env อื่นไม่ได้
+OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)
+RATE_LIMITS=on                   # off ได้เฉพาะเทส (Playwright api, jest) · production ห้าม off
 # web
 NEXT_PUBLIC_API_URL=
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_
 ```
+
+**ย้าย database (M5.2)**: `pnpm --filter api db:copy -- --from=<db> --to=<db>` (`src/scripts/db-copy.ts`) คัดลอกทุก collection + index + view ไปยัง database ที่ยังว่างบน cluster เดียวกับ `MONGODB_URI` แล้วเทียบจำนวนเอกสารและชื่อ index ทุก collection · ต้นทางอ่านอย่างเดียว ไม่ลบ · ปลายทางมีเอกสารอยู่แล้ว = หยุดก่อนเขียน · ไม่เขียนลง database ที่ชื่อมี prod · ใช้ย้าย dev จาก `bloom-builder` → `bloom-builder-dev` (database เดิมยังเก็บไว้จนกว่าจะสั่งลบ)
 
 **ทดสอบบนโทรศัพท์ (M4.3)**: `pnpm dev:lan` (`scripts/dev-lan.mjs`) หา IP ของเครื่องใน Wi-Fi เอง (ข้าม adapter เสมือน WSL/Hyper-V/VPN · เลือกเองด้วย `LAN_IP=`) แล้วรัน `pnpm dev` ตัวเดิมพร้อม env (ไม่แก้ไฟล์ .env — env ของ process ชนะ .env): `NEXT_PUBLIC_API_SAME_HOST_PORT=4000` (เว็บเรียก api ที่ host เดียวกับหน้าที่เปิด → cookie refresh เป็น same-site ทั้งบนโทรศัพท์และ localhost) · `WEB_ORIGIN=http://localhost:3000,http://<IP>:3000` (CORS) · `DEV_ALLOWED_ORIGINS=<IP>` (`allowedDevOrigins` ของ Next) — turbo ส่งตัวแปรเหล่านี้ผ่าน `passThroughEnv` ของ task dev · พิมพ์ URL สำหรับโทรศัพท์ตอนเริ่มและอีกครั้งเมื่อ api พร้อม · `pnpm dev` แบบเดิมไม่เปลี่ยน
 

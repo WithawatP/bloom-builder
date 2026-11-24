@@ -3,6 +3,7 @@
 // Back office building blocks (DESIGN.md §9 Admin): the same tokens as the shop, flatter — panels
 // use shadow-sm with no lift and no md/lg shadows, tables sit on `cloud` with `line` row rules and
 // 48px rows, numbers are tabular.
+import type { AdminPerson } from '@bloom-builder/shared';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -326,6 +327,12 @@ export function Switch({
 }
 
 /** Asks before something that cannot be undone. */
+/** A person's name, or "deleted customer" once the account was deleted (its orders stay, M5.2). */
+export function usePersonName(): (person: AdminPerson) => string {
+  const t = useTranslations('Admin.common');
+  return (person) => (person.deleted ? t('deletedCustomer') : person.name);
+}
+
 export function ConfirmModal({
   open,
   onClose,

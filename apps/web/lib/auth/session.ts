@@ -1,8 +1,14 @@
 import {
   type AuthResponse,
+  type EmailSentResponse,
   ErrorCode,
+  type InviteRegisterRequest,
   type LoginRequest,
   type RegisterRequest,
+  type ResendVerificationRequest,
+  type ResetPasswordRequest,
+  type UserProfile,
+  type VerifyEmailResponse,
 } from '@bloom-builder/shared';
 import { type ApiFetchInit, ApiRequestError, apiFetch, isApiRequestError } from '../api';
 import { createRefreshCoordinator, type RefreshCoordinator } from './refresh-coordinator';
@@ -93,17 +99,76 @@ export async function restoreSession(): Promise<void> {
 }
 
 export async function login(body: LoginRequest): Promise<AuthResponse> {
-  const result = await apiFetch<AuthResponse>('/auth/login', { method: 'POST', json: body });
+  return signedIn(await apiFetch<AuthResponse>('/auth/login', { method: 'POST', json: body }));
+}
+
+/** Signs in this tab and tells the other tabs. */
+function signedIn<T extends AuthResponse>(result: T): T {
   applyAuth(result);
   getCoordinator().publish(result);
   return result;
 }
 
-export async function register(body: RegisterRequest): Promise<AuthResponse> {
-  const result = await apiFetch<AuthResponse>('/auth/register', { method: 'POST', json: body });
-  applyAuth(result);
-  getCoordinator().publish(result);
-  return result;
+/** (M5.2) Creates the account and emails a confirmation link — no session until it is opened. */
+export function register(body: RegisterRequest): Promise<EmailSentResponse> {
+  return apiFetch<EmailSentResponse>('/auth/register', { method: 'POST', json: body });
+}
+
+/** (M5.2) A new confirmation link (same answer for any address). */
+export function resendVerification(body: ResendVerificationRequest): Promise<EmailSentResponse> {
+  return apiFetch<EmailSentResponse>('/auth/verify-email/resend', { method: 'POST', json: body });
+}
+
+/** (M5.2) Opens the confirmation link: confirms the email and signs in. */
+export async function verifyEmail(token: string): Promise<VerifyEmailResponse> {
+  return signedIn(
+    await apiFetch<VerifyEmailResponse>('/auth/verify-email', { method: 'POST', json: { token } }),
+  );
+}
+
+/** (M5.2) Emails a reset link (same answer for any address). */
+export function forgotPassword(email: string): Promise<EmailSentResponse> {
+  return apiFetch<EmailSentResponse>('/auth/forgot-password', { method: 'POST', json: { email } });
+}
+
+/** (M5.2) New password from the reset link; every other device is signed out, this one signed in. */
+export async function resetPassword(body: ResetPasswordRequest): Promise<AuthResponse> {
+  return signedIn(
+    await apiFetch<AuthResponse>('/auth/reset-password', { method: 'POST', json: body }),
+  );
+}
+
+/** (M5.2) A new admin account through an invitation link (signed in). */
+export async function registerByInvite(body: InviteRegisterRequest): Promise<AuthResponse> {
+  return signedIn(
+    await apiFetch<AuthResponse>('/auth/invites/register', { method: 'POST', json: body }),
+  );
+}
+
+/** (M5.2) The signed-in account takes an invitation; the session's profile becomes an admin's. */
+export async function acceptInvite(token: string): Promise<UserProfile> {
+  const user = await authFetch<UserProfile>('/auth/invites/accept', {
+    method: 'POST',
+    json: { token },
+  });
+  sessionStore.setUser(user);
+  return user;
+}
+
+/**
+ * The role may have changed since sign-in (M5.2: an admin removed from the team). After a 403
+ * FORBIDDEN, re-read the profile so admin-only UI follows the server at once.
+ */
+let profileRefresh: Promise<void> | null = null;
+function refreshProfileAfterForbidden(token: string): void {
+  profileRefresh ??= apiFetch<UserProfile>('/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then((user) => sessionStore.setUser(user))
+    .catch(() => undefined)
+    .finally(() => {
+      profileRefresh = null;
+    });
 }
 
 export async function logout(): Promise<void> {
@@ -142,6 +207,7 @@ export async function authFetch<T>(path: string, init: ApiFetchInit = {}): Promi
     return await apiFetch<T>(path, withBearer(init, token));
   } catch (error) {
     if (isApiRequestError(error, ErrorCode.AUTH_ACCOUNT_DISABLED)) clearLocalSession();
+    if (isApiRequestError(error, ErrorCode.FORBIDDEN)) refreshProfileAfterForbidden(token);
     if (!isApiRequestError(error, ErrorCode.AUTH_UNAUTHORIZED)) throw error;
     const refreshed = await refreshSession();
     return apiFetch<T>(path, withBearer(init, refreshed.accessToken));

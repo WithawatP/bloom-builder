@@ -1,11 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
-import type { AuthResponse, RegisterRequest, UserRole } from '@bloom-builder/shared';
+import type {
+  AuthResponse,
+  RegisterRequest,
+  UserRole,
+  VerifyEmailResponse,
+} from '@bloom-builder/shared';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { type Connection, Types } from 'mongoose';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import type { EmailKind } from '../../src/email/email-provider';
+import { TestOutbox } from '../../src/email/test-outbox';
 
 export interface TestContext {
   app: INestApplication<App>;
@@ -24,6 +31,9 @@ export interface TestAppOptions {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestContext> {
   const replSet = await MongoMemoryReplSet.create({ replSet: { name: 'rs0', count: 1 } });
   process.env.MONGODB_URI = replSet.getUri('bloom_builder_test');
+  // Jest runs with NODE_ENV=test, so emails stay in memory (TestOutbox). Rate limits are off
+  // unless a spec turns them on — every spec signs up many accounts from 127.0.0.1.
+  process.env.RATE_LIMITS = 'off';
   Object.assign(process.env, options.env);
 
   // Imported after MONGODB_URI is set: ConfigModule validates env when the module loads.
@@ -70,27 +80,67 @@ export interface SignedIn {
   password: string;
 }
 
-export async function registerUser(
+/** The emails "sent" in this app. */
+export function outbox(ctx: TestContext): TestOutbox {
+  return ctx.app.get(TestOutbox);
+}
+
+/** The token of the newest email of `kind` to `email` (from its link's `?token=`). */
+export function emailToken(ctx: TestContext, email: string, kind: EmailKind): string {
+  const message = outbox(ctx).last(email, kind);
+  if (!message) throw new Error(`no ${kind} email to ${email}`);
+  const token = new URL(message.link).searchParams.get('token');
+  if (!token) throw new Error(`no token in ${message.link}`);
+  return token;
+}
+
+function signedIn(res: request.Response, password: string): SignedIn {
+  const auth = res.body as AuthResponse;
+  const refreshCookie = refreshCookieOf(res);
+  if (!refreshCookie) throw new Error('no refresh cookie');
+  return {
+    accessToken: auth.accessToken,
+    refreshCookie,
+    userId: auth.user.id,
+    email: auth.user.email,
+    password,
+  };
+}
+
+/** Signs up without confirming the email (M5.2): the account exists but cannot sign in yet. */
+export async function registerUnverified(
   ctx: TestContext,
   overrides: Partial<RegisterRequest> = {},
-): Promise<SignedIn> {
+): Promise<RegisterRequest> {
   const body: RegisterRequest = {
     email: uniqueEmail(),
     password: 'correct horse battery',
     name: 'Test User',
     ...overrides,
   };
-  const res = await request(ctx.app.getHttpServer()).post('/auth/register').send(body).expect(201);
-  const auth = res.body as AuthResponse;
-  const refreshCookie = refreshCookieOf(res);
-  if (!refreshCookie) throw new Error('register did not set the refresh cookie');
-  return {
-    accessToken: auth.accessToken,
-    refreshCookie,
-    userId: auth.user.id,
-    email: auth.user.email,
-    password: body.password,
-  };
+  await request(ctx.app.getHttpServer()).post('/auth/register').send(body).expect(201);
+  return body;
+}
+
+/** Opens the newest confirmation link sent to `email` (signs in). */
+export async function verifyEmail(
+  ctx: TestContext,
+  email: string,
+): Promise<request.Response & { body: VerifyEmailResponse }> {
+  return request(ctx.app.getHttpServer())
+    .post('/auth/verify-email')
+    .send({ token: emailToken(ctx, email, 'verify_email') })
+    .expect(200);
+}
+
+/** Signs up and opens the emailed confirmation link (M5.2) — a signed-in, confirmed customer. */
+export async function registerUser(
+  ctx: TestContext,
+  overrides: Partial<RegisterRequest> = {},
+): Promise<SignedIn> {
+  const body = await registerUnverified(ctx, overrides);
+  const res = await verifyEmail(ctx, body.email);
+  return signedIn(res, body.password);
 }
 
 export async function setRole(ctx: TestContext, userId: string, role: UserRole): Promise<void> {

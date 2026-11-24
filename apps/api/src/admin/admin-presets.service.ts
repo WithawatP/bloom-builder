@@ -14,7 +14,7 @@ import { type LeanOption, Option } from '../options/option.schema';
 import { type LeanPreset, Preset } from '../presets/preset.schema';
 import { PresetsService } from '../presets/presets.service';
 import { User } from '../users/user.schema';
-import { UNKNOWN_PERSON } from './admin-order.mapper';
+import { DELETED_PERSON, toAdminPerson } from './admin-order.mapper';
 
 type ListQuery = z.output<typeof adminPresetListQuerySchema>;
 
@@ -98,9 +98,7 @@ export class AdminPresetsService {
       const owner = ownerOf.get(row.userId.toHexString());
       return {
         ...dtos[i]!,
-        owner: owner
-          ? { id: owner._id.toHexString(), name: owner.name, email: owner.email }
-          : UNKNOWN_PERSON(row.userId),
+        owner: owner ? toAdminPerson(owner) : DELETED_PERSON(row.userId),
         stemDetails: row.stems.map((s) => {
           const flower = flowerOf.get(s.flowerId.toHexString());
           return {

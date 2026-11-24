@@ -34,6 +34,7 @@ function readQuery(p: Record<string, string>): AdminCustomerListQuery {
     q: p.q || undefined,
     role: p.role === 'customer' || p.role === 'admin' ? p.role : undefined,
     disabled: p.disabled === 'true' || p.disabled === 'false' ? p.disabled : undefined,
+    verification: p.verification === 'unverified' ? 'unverified' : undefined,
     sort: (ADMIN_CUSTOMER_SORTS as readonly string[]).includes(p.sort ?? '')
       ? (p.sort as AdminCustomerSort)
       : undefined,
@@ -41,7 +42,10 @@ function readQuery(p: Record<string, string>): AdminCustomerListQuery {
   };
 }
 
-/** /admin/customers (docs/SPEC.md §8): search by name, email or phone; orders and spend per customer. */
+/**
+ * /admin/customers (docs/SPEC.md §8): search by name, email or phone; orders and spend per customer.
+ * Confirmed accounts only unless the state filter asks for sign-ups awaiting their email link.
+ */
 export function CustomersList() {
   const t = useTranslations('Admin.customers');
   const locale = useLocale() as Locale;
@@ -74,12 +78,19 @@ export function CustomersList() {
           />
           <FilterSelect
             label={t('state')}
-            value={query.disabled ?? ''}
-            onChange={(disabled) => set({ disabled })}
+            value={query.verification === 'unverified' ? 'unverified' : (query.disabled ?? '')}
+            onChange={(state) =>
+              set(
+                state === 'unverified'
+                  ? { verification: state, disabled: '' }
+                  : { verification: '', disabled: state },
+              )
+            }
             options={[
               { value: '', label: t('allStates') },
               { value: 'false', label: t('active') },
               { value: 'true', label: t('disabled') },
+              { value: 'unverified', label: t('unverified') },
             ]}
           />
           <FilterSelect
@@ -110,12 +121,19 @@ export function CustomersList() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{c.name}</span>
                     {c.role === 'admin' && <Chip dot="sky">{t('roles.admin')}</Chip>}
+                    {c.isOwner && <Chip dot="salmon">{t('owner')}</Chip>}
                     {c.isDisabled && <Chip dot="danger">{t('disabled')}</Chip>}
+                    {!c.emailVerified && <Chip dot="muted">{t('unverified')}</Chip>}
                   </div>
                   <span className="truncate text-sm text-muted">
                     {c.email}
                     {c.phone && <span className="tabular-nums"> · {c.phone}</span>}
                   </span>
+                  {c.autoDeleteAt && (
+                    <span className="text-xs text-muted">
+                      {t('autoDelete', { date: formatDateTime(c.autoDeleteAt, locale) })}
+                    </span>
+                  )}
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="text-muted tabular-nums">
                       {t('ordersCount', { count: c.orderCount })}
@@ -152,7 +170,9 @@ export function CustomersList() {
                         {c.name}
                       </Link>
                       {c.role === 'admin' && <Chip dot="sky">{t('roles.admin')}</Chip>}
+                      {c.isOwner && <Chip dot="salmon">{t('owner')}</Chip>}
                       {c.isDisabled && <Chip dot="danger">{t('disabled')}</Chip>}
+                      {!c.emailVerified && <Chip dot="muted">{t('unverified')}</Chip>}
                     </div>
                   </Td>
                   <Td className="max-w-64 truncate">{c.email}</Td>
@@ -163,6 +183,11 @@ export function CustomersList() {
                   <Td className="text-right tabular-nums">{formatBaht(c.totalSpentSatang)}</Td>
                   <Td className="whitespace-nowrap text-xs text-muted @max-4xl:hidden">
                     {formatDateTime(c.createdAt, locale)}
+                    {c.autoDeleteAt && (
+                      <span className="block">
+                        {t('autoDelete', { date: formatDateTime(c.autoDeleteAt, locale) })}
+                      </span>
+                    )}
                   </Td>
                 </tr>
               ))}

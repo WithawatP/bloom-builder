@@ -19,6 +19,12 @@ export function setupApp(app: INestApplication): void {
   // Checkout carries an 800×800 PNG snapshot (≤ SNAPSHOT_MAX_BYTES, base64): above the 100 kB default.
   (app as NestExpressApplication).useBodyParser('json', { limit: '3mb' });
   app.use(cookieParser());
+  // Rate limits key on the client IP (M5.2): behind Render/Railway's proxy trust one hop so
+  // `req.ip` is the caller, not the proxy; locally only loopback proxies (none) are trusted.
+  (app as NestExpressApplication).set(
+    'trust proxy',
+    config.get('NODE_ENV', { infer: true }) === 'production' ? 1 : 'loopback',
+  );
   app.useGlobalFilters(new ApiExceptionFilter());
   if (config.get('NODE_ENV', { infer: true }) !== 'production') setupSwagger(app);
   app.enableShutdownHooks();

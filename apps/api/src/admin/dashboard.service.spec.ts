@@ -120,6 +120,7 @@ describe('DashboardService (in-memory replica set rs0)', () => {
       locale: 'th',
       isDisabled: false,
       addresses: [],
+      emailVerifiedAt: at(created),
       createdAt: at(created),
       updatedAt: at(created),
     });
@@ -128,6 +129,12 @@ describe('DashboardService (in-memory replica set rs0)', () => {
       user('twenty-days@example.com', '2026-11-01T12:00:00+07:00'),
       user('old@example.com', '2026-09-01T12:00:00+07:00'),
       user('admin@example.com', '2026-11-20T08:00:00+07:00', 'admin'),
+      // A sign-up that never opened its confirmation link is not a customer yet.
+      {
+        ...user('unconfirmed@example.com', '2026-11-19T12:00:00+07:00'),
+        emailVerifiedAt: null,
+        unverifiedExpiresAt: at('2026-11-26T12:00:00+07:00'),
+      },
     ]);
 
     let n = 0;
@@ -269,7 +276,7 @@ describe('DashboardService (in-memory replica set rs0)', () => {
     expect(d.waste.lots.map((l) => l.expiresAt)).toEqual(['2026-11-19']);
   });
 
-  it('new customers (not admins) and refunds owed', async () => {
+  it('new customers (confirmed, not admins) and refunds owed', async () => {
     const d = await service.get(url, now);
     expect(d.newCustomers.last7Days).toBe(1);
     expect(d.newCustomers.last30Days).toBe(2);

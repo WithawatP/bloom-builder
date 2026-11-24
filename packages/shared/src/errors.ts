@@ -24,6 +24,20 @@ export const ErrorCode = {
   AUTH_CURRENT_PASSWORD_INCORRECT: 'AUTH_CURRENT_PASSWORD_INCORRECT',
   /** Email already registered (409). */
   EMAIL_TAKEN: 'EMAIL_TAKEN',
+  /**
+   * Right password, but the email address was never confirmed (403, M5.2). `details` is
+   * `{ email }`; the web offers to send the link again.
+   */
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
+  /**
+   * An email link (confirm email / reset password) that cannot be used (400, M5.2). `details` is
+   * `{ reason: 'expired' | 'used' | 'unknown', email? }` — `email` when a new link can be sent.
+   */
+  AUTH_LINK_INVALID: 'AUTH_LINK_INVALID',
+  /** Too many attempts (429, M5.2). `details` is `{ retryAfterSeconds }`; also a Retry-After header. */
+  RATE_LIMITED: 'RATE_LIMITED',
+  /** The email provider refused or could not be reached (502, M5.2). Nothing else changed. */
+  EMAIL_DELIVERY_FAILED: 'EMAIL_DELIVERY_FAILED',
 
   // Addresses
   /** Province is not one of DELIVERY_PROVINCES (400). */
@@ -99,6 +113,35 @@ export const ErrorCode = {
   LOT_ADJUST_EXCEEDS_REMAINING: 'LOT_ADJUST_EXCEEDS_REMAINING',
   /** An admin cannot disable their own account (400). */
   ADMIN_SELF_DISABLE: 'ADMIN_SELF_DISABLE',
+
+  // Team (M5.2)
+  /**
+   * An invitation link that cannot be used (400). `details` is
+   * `{ reason: 'expired' | 'used' | 'revoked' | 'unknown' }`.
+   */
+  INVITE_INVALID: 'INVITE_INVALID',
+  /** Signed in with another email than the invitation's (403). `details` is `{ email }`. */
+  INVITE_EMAIL_MISMATCH: 'INVITE_EMAIL_MISMATCH',
+  /** Inviting someone who is already an admin (409). */
+  INVITE_ALREADY_ADMIN: 'INVITE_ALREADY_ADMIN',
+  /** An admin cannot remove their own admin role (400). */
+  ADMIN_SELF_REMOVE: 'ADMIN_SELF_REMOVE',
+  /** Removing that admin would leave the shop without an active admin (409). */
+  ADMIN_LAST: 'ADMIN_LAST',
+  /**
+   * The owner's account (OWNER_EMAIL) is always an active admin: it cannot be removed from the
+   * team, disabled or invited again (403).
+   */
+  OWNER_PROTECTED: 'OWNER_PROTECTED',
+  /** Only the owner (OWNER_EMAIL) may do this, e.g. delete a customer account (403). */
+  OWNER_ONLY: 'OWNER_ONLY',
+  /** That account is an admin: remove the admin role first (403). */
+  ACCOUNT_IS_ADMIN: 'ACCOUNT_IS_ADMIN',
+  /**
+   * The account still has orders in progress — awaiting payment, not yet delivered, or owed a
+   * refund (409). `details` is `{ orders: { orderNo, status }[] }`.
+   */
+  ACCOUNT_HAS_OPEN_ORDERS: 'ACCOUNT_HAS_OPEN_ORDERS',
   /** The reorder list is not exactly the options of that type (400). */
   OPTION_REORDER_MISMATCH: 'OPTION_REORDER_MISMATCH',
 } as const;

@@ -15,4 +15,5 @@ export * from './slots';
 export * from './preset';
 export * from './order';
 export * from './admin';
+export * from './account-email';
 export * from './theme';

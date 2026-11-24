@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MeController } from './me.controller';
+import { OwnerService } from './owner.service';
 import { PasswordService } from './password.service';
 import { RefreshSession, RefreshSessionSchema } from './refresh-session.schema';
 import { SessionsService } from './sessions.service';
@@ -15,7 +16,7 @@ import { UsersService } from './users.service';
     ]),
   ],
   controllers: [MeController],
-  providers: [UsersService, PasswordService, SessionsService],
-  exports: [UsersService, PasswordService, SessionsService, MongooseModule],
+  providers: [UsersService, PasswordService, SessionsService, OwnerService],
+  exports: [UsersService, PasswordService, SessionsService, OwnerService, MongooseModule],
 })
 export class UsersModule {}

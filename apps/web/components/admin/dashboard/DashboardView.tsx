@@ -19,7 +19,7 @@ import { formatBaht } from '@/lib/money';
 import { useDashboard } from '@/lib/queries/admin';
 import { useErrorText } from '@/lib/errors';
 import { adminCustomerPath, adminFlowerPath, adminOrderPath, adminRoutes } from '@/lib/routes';
-import { AdminPageHeader, AdminPanel, LoadError, Swatch } from '../ui';
+import { AdminPageHeader, AdminPanel, LoadError, Swatch, usePersonName } from '../ui';
 import { SalesChart } from './SalesChart';
 
 /** A card whose header links to the filtered page it summarises. */
@@ -123,6 +123,7 @@ function SalesTile({
  */
 export function DashboardView() {
   const t = useTranslations('Admin.dashboard');
+  const personName = usePersonName();
   const locale = useLocale() as Locale;
   const errorText = useErrorText();
   const { data, error, refetch, isPending } = useDashboard();
@@ -200,7 +201,7 @@ export function DashboardView() {
                     {data.refunds.recent.map((o) => (
                       <RowLink key={o.id} href={adminOrderPath(o.id)}>
                         <span className="font-medium tabular-nums">{o.orderNo}</span>
-                        <span className="truncate text-muted">{o.customer.name}</span>
+                        <span className="truncate text-muted">{personName(o.customer)}</span>
                         <span className="ml-auto tabular-nums">{formatBaht(o.totalSatang)}</span>
                       </RowLink>
                     ))}

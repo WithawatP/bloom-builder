@@ -1,6 +1,7 @@
 import type { CatalogResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { expect, type Page } from './fixtures';
+import { signUp } from './accounts';
 
 // The checkout flow shared by checkout.spec.ts and stripe-js.spec.ts (a helper module, not a spec,
 // so importing it does not register tests twice): a fresh customer with a default address arranges
@@ -43,11 +44,7 @@ export async function signUpAndArrange(
 ): Promise<{ flowerId: string; catalog: CatalogResponse }> {
   const email = `checkout-${tag}-${Date.now()}@example.com`;
   const password = 'checkout-e2e-password';
-  const auth = (await (
-    await request.post(`${api}/auth/register`, {
-      data: { email, password, name: 'Checkout E2E', locale: 'en' },
-    })
-  ).json()) as { accessToken: string };
+  const auth = await signUp(request, api, { email, password, name: 'Checkout E2E', locale: 'en' });
   const headers = { Authorization: `Bearer ${auth.accessToken}` };
   if (options.defaultProvince === 'pathum_thani') {
     // The first address saved is the default.

@@ -32,7 +32,8 @@ import {
   parseActor,
   toAdminOrder,
   toAdminOrderSummary,
-  UNKNOWN_PERSON,
+  DELETED_PERSON,
+  toAdminPerson,
 } from './admin-order.mapper';
 
 type ListQuery = z.output<typeof adminOrderListQuerySchema>;
@@ -126,7 +127,7 @@ export class AdminOrdersService {
       items: items.map((o) =>
         toAdminOrderSummary(
           o,
-          people.get(o.userId.toHexString()) ?? UNKNOWN_PERSON(o.userId),
+          people.get(o.userId.toHexString()) ?? DELETED_PERSON(o.userId),
           snapshotUrl,
         ),
       ),
@@ -270,12 +271,7 @@ export class AdminOrdersService {
     const rows = await this.users
       .find({ _id: { $in: ids } }, { name: 1, email: 1 })
       .lean<{ _id: Types.ObjectId; name: string; email: string }[]>();
-    return new Map(
-      rows.map((u) => [
-        u._id.toHexString(),
-        { id: u._id.toHexString(), name: u.name, email: u.email },
-      ]),
-    );
+    return new Map(rows.map((u) => [u._id.toHexString(), toAdminPerson(u)]));
   }
 
   private async describe(order: LeanOrder, snapshotUrl: SnapshotUrl): Promise<AdminOrder> {
@@ -300,13 +296,8 @@ export class AdminOrdersService {
       order,
       {
         customer: customer
-          ? {
-              id: customer._id.toHexString(),
-              name: customer.name,
-              email: customer.email,
-              phone: customer.phone ?? null,
-            }
-          : { ...UNKNOWN_PERSON(order.userId), phone: null },
+          ? { ...toAdminPerson(customer), phone: customer.phone ?? null }
+          : { ...DELETED_PERSON(order.userId), phone: null },
         modelKeys: new Map(flowerRows.map((f) => [f._id.toHexString(), f.modelKey])),
         lots: new Map(
           lotRows.map((l) => [

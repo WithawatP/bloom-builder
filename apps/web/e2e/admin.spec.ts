@@ -1,16 +1,13 @@
-import {
-  type AuthResponse,
-  type CatalogResponse,
-  type CheckoutResponse,
-  deliveryDates,
-} from '@bloom-builder/shared';
+import { type CatalogResponse, type CheckoutResponse, deliveryDates } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
+import { signUp } from './accounts';
 
 // Back office end to end (SPEC §8, M5) on the e2e api + test database: an admin receives a lot and
 // the shop's stock goes up; an admin moves an order and the customer sees it in their timeline; an
-// admin cancels an order and its stems go back. Desktop only (the admin works at a desk; phones
+// admin cancels an order and its stems go back; the owner deletes a customer and the order stays
+// (M5.2). Desktop only (the admin works at a desk; phones
 // are covered by the review screens), serial: the tests share one flower's stock figure.
 test.describe.configure({ mode: 'serial' });
 test.skip(({ isMobile }) => isMobile, 'desktop only');
@@ -60,11 +57,12 @@ async function paidOrder(
 ) {
   const email = `admin-e2e-${Date.now()}@example.com`;
   const password = 'admin-e2e-password';
-  const auth = (await (
-    await request.post(`${api}/auth/register`, {
-      data: { email, password, name: 'Admin E2E customer', locale: 'en' },
-    })
-  ).json()) as AuthResponse;
+  const auth = await signUp(request, api, {
+    email,
+    password,
+    name: 'Admin E2E customer',
+    locale: 'en',
+  });
   const headers = { Authorization: `Bearer ${auth.accessToken}` };
   const [address] = (await (
     await request.post(`${api}/me/addresses`, {
@@ -205,4 +203,50 @@ test('admin cancels an order with a reason → stems go back, refund flagged', a
   // Listed under "Refund owed".
   await page.goto('/en/admin/orders?needsRefund=true');
   await expect(page.getByRole('link', { name: order.orderNo })).toBeVisible();
+});
+
+test('the owner deletes a customer with a delivered order → the order shows a deleted customer', async ({
+  page,
+  request,
+  api,
+}) => {
+  const { flower, catalog } = await catalogFlower(request, api);
+  const order = await paidOrder(request, api, flower.id, catalog);
+  // The seeded admin is the owner here (OWNER_EMAIL in playwright.config.ts).
+  const admin = seedAdmin();
+  const auth = (await (await request.post(`${api}/auth/login`, { data: admin })).json()) as {
+    accessToken: string;
+  };
+  const headers = { Authorization: `Bearer ${auth.accessToken}` };
+  const steps = ['paid', 'preparing', 'out_for_delivery', 'delivered'];
+  for (let i = 1; i < steps.length; i += 1) {
+    const res = await request.patch(`${api}/admin/orders/${order.orderId}/status`, {
+      headers,
+      data: { from: steps[i - 1], status: steps[i] },
+    });
+    expect(res.status()).toBe(200);
+  }
+  const customerId = (
+    (await (await request.get(`${api}/admin/orders/${order.orderId}`, { headers })).json()) as {
+      customer: { id: string };
+    }
+  ).customer.id;
+
+  await signIn(page, admin.email, admin.password, `/admin/customers/${customerId}`);
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  const dialog = page.getByRole('dialog', { name: /Delete .*account\?/ });
+  await expect(dialog).toContainText('1 order stays');
+  const confirm = dialog.getByRole('button', { name: 'Delete permanently' });
+  // The button works only once the account's email is typed.
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(`Type ${order.email} to confirm`).fill('someone-else@example.com');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(`Type ${order.email} to confirm`).fill(order.email);
+  await confirm.click();
+
+  await expect(page).toHaveURL(/\/en\/admin\/customers$/);
+  await expect(page.getByText('Account deleted · 1 order kept')).toBeVisible();
+  await page.goto(`/en/admin/orders/${order.orderId}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(order.orderNo);
+  await expect(page.getByText('Deleted customer')).toBeVisible();
 });

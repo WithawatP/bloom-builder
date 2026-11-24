@@ -3,6 +3,13 @@ export const routes = {
   home: '/',
   login: '/login',
   register: '/register',
+  /** (M5.2) Email links: "check your email", the confirmation link, forgot / reset password. */
+  checkEmail: '/check-email',
+  verifyEmail: '/verify-email',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
+  /** (M5.2) Back-office invitation link. */
+  invite: '/invite',
   builder: '/builder',
   /** Order history, a tab of "my account" (M4.3; /orders redirects here, next.config.ts). */
   orders: '/account/orders',
@@ -24,6 +31,8 @@ export const adminRoutes = {
   customers: '/admin/customers',
   presets: '/admin/presets',
   delivery: '/admin/delivery',
+  /** (M5.2) Admins and invitations. */
+  team: '/admin/team',
 } as const;
 
 export const adminOrderPath = (id: string) => `${adminRoutes.orders}/${id}`;

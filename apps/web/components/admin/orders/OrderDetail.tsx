@@ -34,7 +34,15 @@ import {
   useUpdateOrderStatus,
 } from '@/lib/queries/admin';
 import { adminCustomerPath, adminFlowerPath, adminOrderPrintPath, adminRoutes } from '@/lib/routes';
-import { AdminPageHeader, AdminPanel, ConfirmModal, DetailRow, LoadError, Swatch } from '../ui';
+import {
+  AdminPageHeader,
+  AdminPanel,
+  ConfirmModal,
+  DetailRow,
+  LoadError,
+  Swatch,
+  usePersonName,
+} from '../ui';
 
 const OrderBouquetViewer = dynamic(() => import('./OrderBouquetViewer'), {
   ssr: false,
@@ -377,6 +385,7 @@ export function OrderDetail({ id }: { id: string }) {
   const tProvince = useTranslations('Province');
   const locale = useLocale() as Locale;
   const errorText = useErrorText();
+  const personName = usePersonName();
   const { data: order, error, refetch, isPending } = useAdminOrder(id);
   const [show3d, setShow3d] = useState(false);
 
@@ -533,11 +542,15 @@ export function OrderDetail({ id }: { id: string }) {
           <AdminPanel title={t('customer')}>
             <dl className="flex flex-col gap-2">
               <DetailRow label={t('name')}>
-                <Link href={adminCustomerPath(order.customer.id)} className="hover:underline">
-                  {order.customer.name}
-                </Link>
+                {order.customer.deleted ? (
+                  <span className="text-muted">{personName(order.customer)}</span>
+                ) : (
+                  <Link href={adminCustomerPath(order.customer.id)} className="hover:underline">
+                    {order.customer.name}
+                  </Link>
+                )}
               </DetailRow>
-              <DetailRow label={t('email')}>{order.customer.email}</DetailRow>
+              <DetailRow label={t('email')}>{order.customer.email || '—'}</DetailRow>
               <DetailRow label={t('phone')}>{order.customer.phone ?? '—'}</DetailRow>
             </dl>
           </AdminPanel>

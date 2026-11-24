@@ -26,9 +26,23 @@ export interface Env {
   BLOB_READ_WRITE_TOKEN: string;
   /** Where local snapshots are written (gitignored). */
   SNAPSHOT_DIR: string;
+  /** Brevo API key (`xkeysib-…`), required outside tests (M5.2); '' only with NODE_ENV=test. */
+  BREVO_API_KEY: string;
+  /** Sender address verified in Brevo (a Gmail address works without an own domain). */
+  EMAIL_FROM: string;
+  /** Sender name shown in the inbox. */
+  EMAIL_FROM_NAME: string;
+  /** Abuse limits (RATE_LIMITS in shared). `false` only outside production (tests, Playwright). */
+  RATE_LIMITS_ENABLED: boolean;
+  /**
+   * The owner's email, lowercase: that account is always an active, confirmed admin (OwnerService).
+   * Required outside tests; '' only with NODE_ENV=test.
+   */
+  OWNER_EMAIL: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
  * WEB_ORIGIN may list several origins, comma-separated — `pnpm dev:lan` allows both
@@ -140,6 +154,34 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     str(raw, 'SNAPSHOT_DIR') || resolve(__dirname, '../../storage/snapshots'),
   );
 
+  // Email (M5.2): Brevo everywhere but tests, which keep emails in memory (EmailModule).
+  const brevoKey = str(raw, 'BREVO_API_KEY');
+  const emailFrom = str(raw, 'EMAIL_FROM');
+  if (nodeEnv !== 'test') {
+    if (brevoKey === '') {
+      errors.push('BREVO_API_KEY is missing (Brevo → SMTP & API → API keys, starts with xkeysib-)');
+    }
+    if (emailFrom === '') {
+      errors.push('EMAIL_FROM is missing (the sender address verified in Brevo → Senders)');
+    } else if (!EMAIL_PATTERN.test(emailFrom)) {
+      errors.push(`EMAIL_FROM must be an email address, got "${emailFrom}"`);
+    }
+  }
+  const rateLimits = str(raw, 'RATE_LIMITS') || 'on';
+  if (rateLimits !== 'on' && rateLimits !== 'off') {
+    errors.push(`RATE_LIMITS must be on or off, got "${rateLimits}"`);
+  }
+  if (isProduction && rateLimits === 'off') {
+    errors.push('RATE_LIMITS=off is for tests only');
+  }
+
+  const ownerEmail = str(raw, 'OWNER_EMAIL').toLowerCase();
+  if (ownerEmail === '') {
+    if (nodeEnv !== 'test') errors.push('OWNER_EMAIL is required (the owner admin account)');
+  } else if (!EMAIL_PATTERN.test(ownerEmail)) {
+    errors.push(`OWNER_EMAIL must be an email address, got "${ownerEmail}"`);
+  }
+
   if (errors.length > 0) {
     throw new Error(`Invalid environment:\n  - ${errors.join('\n  - ')}`);
   }
@@ -158,5 +200,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
     BLOB_READ_WRITE_TOKEN: blobToken,
     SNAPSHOT_DIR: snapshotDir,
+    BREVO_API_KEY: brevoKey,
+    EMAIL_FROM: emailFrom,
+    EMAIL_FROM_NAME: str(raw, 'EMAIL_FROM_NAME') || 'Bloom Builder',
+    RATE_LIMITS_ENABLED: rateLimits !== 'off',
+    OWNER_EMAIL: ownerEmail,
   };
 }

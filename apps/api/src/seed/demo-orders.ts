@@ -42,8 +42,8 @@ export interface DemoOrdersSummary {
 export const CONFIRM_DEV_FLAG = '--confirm-dev-database';
 
 /**
- * `bloom-builder-test` (Playwright), `bloom_builder_test` (jest)… A positive check on purpose: the
- * dev database is not always named `-dev` (this project's is plain `bloom-builder`).
+ * `bloom-builder-test` (Playwright), `bloom_builder_test` (jest)… A positive check on purpose: a
+ * dev database is not always named `-dev` (this project's was plain `bloom-builder` until M5.2).
  */
 export function isTestDatabase(databaseName: string): boolean {
   return /(^|[-_])test($|[-_])/i.test(databaseName);
@@ -231,6 +231,7 @@ export async function seedDemoOrders(
             },
           ],
           isDisabled: false,
+          emailVerifiedAt: joined,
           createdAt: joined,
           updatedAt: joined,
         },

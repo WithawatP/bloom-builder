@@ -24,7 +24,12 @@ import { type LeanOrder, Order } from '../orders/order.schema';
 import { SellableStockService } from '../stock/sellable-stock.service';
 import { type LeanStockLot, StockLot } from '../stock/stock-lot.schema';
 import { User } from '../users/user.schema';
-import { NEEDS_REFUND_FILTER, toAdminOrderSummary, UNKNOWN_PERSON } from './admin-order.mapper';
+import {
+  DELETED_PERSON,
+  NEEDS_REFUND_FILTER,
+  toAdminOrderSummary,
+  toAdminPerson,
+} from './admin-order.mapper';
 
 const RECENT = 5;
 
@@ -229,15 +234,14 @@ export class DashboardService {
 
   private async newCustomers(today: string, now: Date): Promise<Dashboard['newCustomers']> {
     const since = (n: number) => startOfBusinessDay(addDays(today, -(n - 1)));
-    const filter = (n: number) => ({
-      role: 'customer' as const,
-      createdAt: { $gte: since(n), $lte: now },
-    });
+    // Unconfirmed sign-ups are not customers yet (and vanish after the TTL).
+    const verified = { role: 'customer' as const, emailVerifiedAt: { $ne: null } };
+    const filter = (n: number) => ({ ...verified, createdAt: { $gte: since(n), $lte: now } });
     const [last7Days, last30Days, recent] = await Promise.all([
       this.users.countDocuments(filter(7)),
       this.users.countDocuments(filter(DASHBOARD_SALES_DAYS)),
       this.users
-        .find({ role: 'customer' }, { name: 1, email: 1, createdAt: 1 })
+        .find(verified, { name: 1, email: 1, createdAt: 1 })
         .sort({ createdAt: -1, _id: -1 })
         .limit(RECENT)
         .lean<{ _id: Types.ObjectId; name: string; email: string; createdAt: Date }[]>(),
@@ -245,12 +249,7 @@ export class DashboardService {
     return {
       last7Days,
       last30Days,
-      recent: recent.map((u) => ({
-        id: u._id.toHexString(),
-        name: u.name,
-        email: u.email,
-        createdAt: u.createdAt.toISOString(),
-      })),
+      recent: recent.map((u) => ({ ...toAdminPerson(u), createdAt: u.createdAt.toISOString() })),
     };
   }
 
@@ -263,19 +262,14 @@ export class DashboardService {
     const owners = await this.users
       .find({ _id: { $in: recent.map((o) => o.userId) } }, { name: 1, email: 1 })
       .lean<{ _id: Types.ObjectId; name: string; email: string }[]>();
-    const ownerOf = new Map(
-      owners.map((u) => [
-        u._id.toHexString(),
-        { id: u._id.toHexString(), name: u.name, email: u.email },
-      ]),
-    );
+    const ownerOf = new Map(owners.map((u) => [u._id.toHexString(), toAdminPerson(u)]));
     return {
       count: rows.length,
       totalSatang: rows.reduce((sum, o) => sum + o.pricing.totalSatang, 0),
       recent: recent.map((o) =>
         toAdminOrderSummary(
           o,
-          ownerOf.get(o.userId.toHexString()) ?? UNKNOWN_PERSON(o.userId),
+          ownerOf.get(o.userId.toHexString()) ?? DELETED_PERSON(o.userId),
           snapshotUrl,
         ),
       ),

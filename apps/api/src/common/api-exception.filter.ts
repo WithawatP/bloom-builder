@@ -30,6 +30,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
       const payload = exception.getResponse();
 
       if (isApiError(payload)) {
+        const retryAfter = (payload.details as { retryAfterSeconds?: unknown } | undefined)
+          ?.retryAfterSeconds;
+        if (payload.code === ErrorCode.RATE_LIMITED && typeof retryAfter === 'number') {
+          res.setHeader('Retry-After', String(retryAfter));
+        }
         res.status(status).json(payload);
         return;
       }

@@ -16,13 +16,17 @@ import type {
   AdminPresetPage,
   CreateFlowerRequest,
   CreateOptionRequest,
+  CreateInviteRequest,
   CreateStockLotRequest,
   Dashboard,
+  DeleteCustomerResponse,
   DeliveryZone,
   Flower,
   Option,
   OptionType,
   StockLot,
+  Team,
+  TeamInvite,
   UpdateCustomerRequest,
   UpdateDeliveryZoneRequest,
   UpdateFlowerRequest,
@@ -70,6 +74,7 @@ export const adminKeys = {
   presets: ['admin', 'presets'] as const,
   presetList: (q: AdminPresetListQuery) => ['admin', 'presets', 'list', q] as const,
   zones: ['admin', 'delivery-zones'] as const,
+  team: ['admin', 'team'] as const,
 };
 
 /** Only an admin's session fetches (the layout guards too; this avoids 403 noise while it loads). */
@@ -340,6 +345,23 @@ export function useUpdateCustomer(id: string) {
   });
 }
 
+/** Owner only (M5.2): the account and its personal data go; its orders stay. */
+export function useDeleteCustomer(id: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () =>
+      authFetch<DeleteCustomerResponse>(`/admin/customers/${id}`, { method: 'DELETE' }),
+    // Not the customer's own query: refetching it would flash a 404 before the page leaves.
+    onSuccess: () =>
+      invalidate(
+        [...adminKeys.customers, 'list'],
+        adminKeys.orders,
+        adminKeys.presets,
+        adminKeys.dashboard,
+      ),
+  });
+}
+
 // ---------- presets ----------
 
 export function useAdminPresets(query: AdminPresetListQuery) {
@@ -388,4 +410,47 @@ export function useUpdateDeliveryZone() {
       authFetch<DeliveryZone>(`/admin/delivery-zones/${id}`, { method: 'PATCH', json: body }),
     onSuccess: () => invalidate(adminKeys.zones, catalogKeys.all),
   });
+}
+
+// ---------- team (M5.2) ----------
+
+export function useTeam() {
+  return useQuery({
+    queryKey: adminKeys.team,
+    queryFn: () => authFetch<Team>('/admin/team'),
+    enabled: useIsAdmin(),
+  });
+}
+
+function useTeamMutation<V, R>(request: (variables: V) => Promise<R>) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: request,
+    // A removed admin is a customer again: the customers list changes too.
+    onSuccess: () => invalidate(adminKeys.team, adminKeys.customers),
+  });
+}
+
+export function useInviteAdmin() {
+  return useTeamMutation((body: CreateInviteRequest) =>
+    authFetch<TeamInvite>('/admin/team/invites', { method: 'POST', json: body }),
+  );
+}
+
+export function useResendInvite() {
+  return useTeamMutation((id: string) =>
+    authFetch<TeamInvite>(`/admin/team/invites/${id}/resend`, { method: 'POST' }),
+  );
+}
+
+export function useRevokeInvite() {
+  return useTeamMutation((id: string) =>
+    authFetch<void>(`/admin/team/invites/${id}`, { method: 'DELETE' }),
+  );
+}
+
+export function useRemoveAdmin() {
+  return useTeamMutation((id: string) =>
+    authFetch<void>(`/admin/team/members/${id}`, { method: 'DELETE' }),
+  );
 }

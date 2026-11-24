@@ -51,11 +51,15 @@ export interface Paged<T> {
 }
 export { ADMIN_PAGE_SIZE };
 
-/** Who someone is, in a list row. */
+/**
+ * Who someone is, in a list row. `deleted`: the account was deleted (M5.2) and its orders kept;
+ * name and email are then empty and the web shows "deleted customer" without a link.
+ */
 export const adminPersonSchema = z.object({
   id: objectIdSchema,
   name: z.string(),
   email: z.string(),
+  deleted: z.boolean(),
 });
 export type AdminPerson = z.infer<typeof adminPersonSchema>;
 
@@ -238,12 +242,20 @@ export type ReorderOptionsRequest = z.input<typeof reorderOptionsRequestSchema>;
 export const ADMIN_CUSTOMER_SORTS = ['newest', 'oldest', 'spent_desc', 'orders_desc'] as const;
 export type AdminCustomerSort = (typeof ADMIN_CUSTOMER_SORTS)[number];
 
-/** GET /admin/customers — every account (admins too, so they show up with their role). */
+/** Accounts that confirmed their email, or sign-ups still waiting (deleted after the TTL). */
+export const ADMIN_CUSTOMER_VERIFICATIONS = ['verified', 'unverified'] as const;
+export type AdminCustomerVerification = (typeof ADMIN_CUSTOMER_VERIFICATIONS)[number];
+
+/**
+ * GET /admin/customers — every account (admins too, so they show up with their role). Confirmed
+ * accounts only unless `verification=unverified` (M5.2).
+ */
 export const adminCustomerListQuerySchema = z.object({
   /** Name, email or phone. */
   q: searchQuerySchema,
   role: userRoleSchema.optional(),
   disabled: booleanQuerySchema.optional(),
+  verification: z.enum(ADMIN_CUSTOMER_VERIFICATIONS).default('verified'),
   sort: z.enum(ADMIN_CUSTOMER_SORTS).default('newest'),
   page: pageQuerySchema,
 });
@@ -256,6 +268,12 @@ export const adminCustomerSummarySchema = z.object({
   phone: z.string().nullable(),
   role: userRoleSchema,
   isDisabled: z.boolean(),
+  /** The owner (OWNER_EMAIL): cannot be disabled. */
+  isOwner: z.boolean(),
+  /** False for a sign-up that has not opened its confirmation link yet (cannot sign in). */
+  emailVerified: z.boolean(),
+  /** When an unconfirmed sign-up is deleted automatically (TTL index); null once confirmed. */
+  autoDeleteAt: isoDateTimeSchema.nullable(),
   /** Paid and later, not cancelled (the dashboard's sales). */
   orderCount: z.int().nonnegative(),
   totalSpentSatang: satangSchema,
@@ -273,13 +291,33 @@ export const adminCustomerSchema = adminCustomerSummarySchema.extend({
   /** Every order but pending reservations, newest first. */
   orders: z.array(adminOrderSummarySchema),
   presets: z.array(presetSchema),
+  /** The signed-in admin is the owner, so may delete this account (M5.2). */
+  viewerIsOwner: z.boolean(),
 });
 export type AdminCustomer = z.infer<typeof adminCustomerSchema>;
 
 /**
+ * DELETE /admin/customers/:id — owner only (OWNER_ONLY). Removes the account and everything
+ * personal (profile, addresses, presets, sessions, email links); its orders stay, shown as a
+ * deleted customer, with the delivery address they were placed with. Never the owner
+ * (OWNER_PROTECTED) or another admin (ACCOUNT_IS_ADMIN), nor while an order is in progress
+ * (ACCOUNT_HAS_OPEN_ORDERS).
+ */
+export const deleteCustomerResponseSchema = z.object({
+  /** Orders kept without the account; 0 = nothing of the account is left. */
+  ordersKept: z.int().nonnegative(),
+});
+export type DeleteCustomerResponse = z.infer<typeof deleteCustomerResponseSchema>;
+
+export const openOrdersDetailsSchema = z.object({
+  orders: z.array(z.object({ orderNo: z.string(), status: orderStatusSchema })),
+});
+export type OpenOrdersDetails = z.infer<typeof openOrdersDetailsSchema>;
+
+/**
  * PATCH /admin/customers/:id. Disabling signs the account out everywhere at once (its sessions are
  * revoked; the access token is re-checked per request) and it cannot sign in again until enabled.
- * An admin cannot disable themselves (ADMIN_SELF_DISABLE).
+ * An admin cannot disable themselves (ADMIN_SELF_DISABLE); nobody can disable the owner (OWNER_PROTECTED).
  */
 export const updateCustomerRequestSchema = z
   .strictObject({
