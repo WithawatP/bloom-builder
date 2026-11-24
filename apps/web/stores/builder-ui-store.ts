@@ -13,6 +13,14 @@ export interface ScreenPoint {
 
 export type CameraCommand = 'rotate' | 'reset';
 
+/** What a guest pressed that needs an account (M5.1): carried on after sign-in. */
+export const GUEST_ACTIONS = ['save', 'order', 'presets'] as const;
+export type GuestAction = (typeof GUEST_ACTIONS)[number];
+
+export function isGuestAction(value: string | null): value is GuestAction {
+  return (GUEST_ACTIONS as readonly (string | null)[]).includes(value);
+}
+
 /** What the last swap/move did, for the screen-reader announcement. */
 export type ArrangeEvent =
   | { kind: 'swap'; stemId: string; otherStemId: string; nonce: number }
@@ -35,6 +43,10 @@ export interface BuilderUiState {
    * land on, or null outside the bouquet.
    */
   cardTargetAt: ((x: number, y: number) => CardDropTarget | null) | null;
+  /** The "sign in to save / order" sheet a guest opened, or null (M5.1). */
+  guestGate: GuestAction | null;
+  /** Save was pressed before signing in: the save control opens its dialog once it can. */
+  saveRequested: boolean;
 
   setCategory: (category: BuilderCategory) => void;
   selectStem: (stemId: string | null) => void;
@@ -48,6 +60,9 @@ export interface BuilderUiState {
   ) => void;
   setCardDrag: (drag: BuilderUiState['cardDrag']) => void;
   setCardTargetAt: (resolve: BuilderUiState['cardTargetAt']) => void;
+  openGuestGate: (action: GuestAction) => void;
+  closeGuestGate: () => void;
+  setSaveRequested: (requested: boolean) => void;
 }
 
 export function createBuilderUiStore(): UseBoundStore<StoreApi<BuilderUiState>> {
@@ -60,8 +75,13 @@ export function createBuilderUiStore(): UseBoundStore<StoreApi<BuilderUiState>> 
     arrangeEvent: null,
     cardDrag: null,
     cardTargetAt: null,
+    guestGate: null,
+    saveRequested: false,
 
     setCategory: (category) => set({ category }),
+    openGuestGate: (guestGate) => set({ guestGate }),
+    closeGuestGate: () => set({ guestGate: null }),
+    setSaveRequested: (saveRequested) => set({ saveRequested }),
     selectStem: (selectedStemId) => set({ selectedStemId }),
     setSpawnOrigin: (stemId, point) =>
       set((state) => ({ spawnOrigins: { ...state.spawnOrigins, [stemId]: point } })),

@@ -6,6 +6,7 @@ import {
   calculateBouquetPrice,
   CARD_MESSAGE_MAX,
   DELIVERY_SLOTS,
+  type DeliveryProvince,
   type DeliverySlot,
   deliveryDates,
   ErrorCode,
@@ -18,6 +19,7 @@ import {
   type ValidationIssue,
 } from '@bloom-builder/shared';
 import { CalendarClock, ChevronRight, CircleAlert, MapPin, Plus } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AddressFormModal } from '@/components/shop/account/AddressFormModal';
@@ -34,11 +36,11 @@ import { isApiRequestError } from '@/lib/api';
 import { captureBouquetSnapshot } from '@/lib/builder/snapshot';
 import { checkoutSession, type CheckoutDraft } from '@/lib/checkout/session';
 import { cn } from '@/lib/cn';
-import { useErrorText } from '@/lib/errors';
+import { closedZoneProvince, useErrorText } from '@/lib/errors';
 import { formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useAddresses } from '@/lib/queries/account';
-import { useCatalog } from '@/lib/queries/catalog';
+import { catalogKeys, useCatalog } from '@/lib/queries/catalog';
 import { useCheckout } from '@/lib/queries/orders';
 import { orderPath, routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
@@ -46,6 +48,17 @@ import { AddressAddress, AddressPickerModal } from './AddressPicker';
 import { DeliveryTimeSheet } from './DeliveryTimeSheet';
 
 type FieldName = 'addressId' | 'deliveryDate' | 'deliverySlot' | 'cardMessage';
+
+/** One line of "what is missing": its text and where tapping it goes. */
+interface MissingItem {
+  key: 'zone' | 'addressId' | 'deliverySlot';
+  /** The field it belongs to (its error shows there too); none for the closed-zone line. */
+  field?: FieldName;
+  text: string;
+  go: () => void;
+  /** A button label instead of the chevron ("Change address"). */
+  action?: string;
+}
 
 /**
  * /checkout (SPEC §5, §8; M4.1 layout): everything important visible without scrolling.
@@ -134,6 +147,7 @@ function CheckoutForm({
   const tProvince = useTranslations('Province');
   const locale = useLocale() as Locale;
   const router = useRouter();
+  const queryClient = useQueryClient();
   const errorText = useErrorText();
   const addresses = useAddresses();
   const checkout = useCheckout();
@@ -155,14 +169,24 @@ function CheckoutForm({
   const [picking, setPicking] = useState(false);
   const [timeSheet, setTimeSheet] = useState(false);
   const [sheetKey, setSheetKey] = useState(0);
+  /** Provinces the api just refused (DELIVERY_ZONE_CLOSED) before the catalog caught up. */
+  const [closedNow, setClosedNow] = useState<readonly DeliveryProvince[]>([]);
   const whenErrorId = useId();
   const cardId = useId();
   const cardHintId = useId();
 
-  // The default address is preselected until the customer picks one.
+  // Delivery to a province can be paused by the shop (admin, M5.1): the catalog lists open zones.
+  const isOpen = (province: DeliveryProvince) =>
+    !closedNow.includes(province) && catalog.deliveryZones.some((z) => z.province === province);
+  // The default address is preselected until the customer picks one — unless its province is
+  // paused: then nothing is picked for them, and the card says why.
   const list = addresses.data ?? [];
-  const addressId = pickedAddressId ?? (list.find((a) => a.isDefault) ?? list[0])?.id ?? null;
+  const preferred = list.find((a) => a.isDefault) ?? list[0];
+  const preferredOpen = preferred ? isOpen(preferred.province) : false;
+  const addressId = pickedAddressId ?? (preferred && preferredOpen ? preferred.id : null);
   const selected = list.find((a) => a.id === addressId) ?? null;
+  const closedProvince = selected && !isOpen(selected.province) ? selected.province : null;
+  const defaultClosed = !selected && preferred && !preferredOpen ? preferred.province : null;
 
   const flowers = useMemo(() => new Map(catalog.flowers.map((f) => [f.id, f])), [catalog.flowers]);
   const paper = catalog.papers.find((p) => p.id === paperId);
@@ -180,9 +204,10 @@ function CheckoutForm({
           deliveryFeeSatang: zoneFee ?? 0,
         })
       : null;
-  const deliveryLabel = selected
-    ? t('price.delivery', { province: tProvince(selected.province) })
-    : null;
+  const deliveryLabel =
+    selected && !closedProvince
+      ? t('price.delivery', { province: tProvince(selected.province) })
+      : null;
 
   // "Pink rose ×2 · ฿90", then paper and ribbon (the React compiler memoizes this).
   const lines: BouquetLine[] = (() => {
@@ -219,13 +244,36 @@ function CheckoutForm({
     return out;
   })();
 
-  // What still has to be filled in, in page order (shown once Pay has been pressed).
-  const missing: { field: 'addressId' | 'deliverySlot'; text: string }[] = attempted
-    ? [
-        ...(!selected ? [{ field: 'addressId' as const, text: t('missing.address') }] : []),
-        ...(!slot ? [{ field: 'deliverySlot' as const, text: t('missing.slot') }] : []),
-      ]
-    : [];
+  const closedText = closedProvince
+    ? t('address.closed', { province: tProvince(closedProvince) })
+    : null;
+  // What still has to be done, in page order. A paused province is listed at once (it blocks
+  // paying whatever else is filled in); empty fields once Pay has been pressed.
+  const missing: MissingItem[] = [];
+  if (closedText) {
+    missing.push({
+      key: 'zone',
+      text: closedText,
+      go: () => setPicking(true),
+      action: t('address.changeAddress'),
+    });
+  }
+  if (attempted && !selected) {
+    missing.push({
+      key: 'addressId',
+      field: 'addressId',
+      text: t('missing.address'),
+      go: () => focusField('addressId'),
+    });
+  }
+  if (attempted && !slot) {
+    missing.push({
+      key: 'deliverySlot',
+      field: 'deliverySlot',
+      text: t('missing.slot'),
+      go: () => focusField('deliverySlot'),
+    });
+  }
   const fieldError = (field: FieldName): string | undefined =>
     serverErrors[field] ?? missing.find((m) => m.field === field)?.text;
 
@@ -238,7 +286,7 @@ function CheckoutForm({
     setFormError(null);
     setShortage(null);
     setServerErrors({});
-    if (!selected || !slot || !paperId || !ribbonId) return;
+    if (!selected || closedProvince || !slot || !paperId || !ribbonId) return;
 
     const snapshot =
       draft?.snapshot ??
@@ -274,6 +322,13 @@ function CheckoutForm({
         setShortage((error.details as StockShortage[] | undefined) ?? []);
         return;
       }
+      // Paused while this page was open: show it on the address, and refresh the open zones.
+      const closed = closedZoneProvince(error);
+      if (closed) {
+        setClosedNow((provinces) => [...provinces, closed]);
+        void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
+        return;
+      }
       const issues = isApiRequestError(error)
         ? (error.details as ValidationIssue[] | undefined)
         : undefined;
@@ -300,18 +355,20 @@ function CheckoutForm({
   // Phone bar: one line that never scrolls (M4.2) — "Missing: delivery time", "2 things missing",
   // or the first line of a stock / server error. Tapping it goes to the first field (or the full
   // message in the page).
-  const barLine: { text: string; go: () => void } | null =
-    missing.length > 0
-      ? {
+  const first = missing[0];
+  const barLine: { text: string; go: () => void; action?: string } | null = first
+    ? first.key === 'zone'
+      ? first
+      : {
           text:
             missing.length === 1
-              ? t('missing.one', { item: t(`missing.short.${missing[0]!.field}`) })
+              ? t('missing.one', { item: t(`missing.short.${first.key}`) })
               : t('missing.many', { count: missing.length }),
-          go: () => focusField(missing[0]!.field),
+          go: first.go,
         }
-      : shortage || formError
-        ? { text: shortage ? t('shortage.title') : formError!, go: showPageProblems }
-        : null;
+    : shortage || formError
+      ? { text: shortage ? t('shortage.title') : formError!, go: showPageProblems }
+      : null;
   const slotError = fieldError('deliverySlot');
   const dateError = fieldError('deliveryDate');
   const addressError = fieldError('addressId');
@@ -408,22 +465,65 @@ function CheckoutForm({
                     )}
                   </p>
                   <AddressAddress address={selected} />
+                  {closedText && (
+                    <div className="mt-2 flex flex-col gap-2 rounded-field bg-danger/10 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="flex items-start gap-1.5 text-[13px] text-danger">
+                        <CircleAlert
+                          aria-hidden
+                          strokeWidth={2}
+                          className="mt-0.5 size-4 shrink-0"
+                        />
+                        <span>
+                          <span className="font-medium">{closedText}</span>
+                          <span className="block text-ink">{t('address.closedHint')}</span>
+                        </span>
+                      </p>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        data-field="addressId"
+                        className="shrink-0 self-start sm:self-center"
+                        onClick={() => setPicking(true)}
+                      >
+                        {t('address.changeAddress')}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
               <div className="flex flex-col items-start gap-3">
-                <p className="text-sm text-muted">{t('address.none')}</p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  data-field="addressId"
-                  aria-invalid={addressError ? true : undefined}
-                  className={cn(addressError && 'ring-2 ring-danger')}
-                  icon={<Plus strokeWidth={1.8} className="size-4" />}
-                  onClick={() => setAdding(true)}
-                >
-                  {t('address.add')}
-                </Button>
+                <p className="text-sm text-muted">
+                  {defaultClosed
+                    ? t('address.defaultClosed', { province: tProvince(defaultClosed) })
+                    : t('address.none')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {defaultClosed && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      data-field="addressId"
+                      aria-invalid={addressError ? true : undefined}
+                      className={cn(addressError && 'ring-2 ring-danger')}
+                      icon={<MapPin strokeWidth={1.8} className="size-4" />}
+                      onClick={() => setPicking(true)}
+                    >
+                      {t('address.pick')}
+                    </Button>
+                  )}
+                  <Button
+                    variant={defaultClosed ? 'ghost' : 'secondary'}
+                    size="sm"
+                    data-field={defaultClosed ? undefined : 'addressId'}
+                    aria-invalid={!defaultClosed && addressError ? true : undefined}
+                    className={cn(!defaultClosed && addressError && 'ring-2 ring-danger')}
+                    icon={<Plus strokeWidth={1.8} className="size-4" />}
+                    onClick={() => setAdding(true)}
+                  >
+                    {t('address.add')}
+                  </Button>
+                </div>
               </div>
             )}
             {addressError && <FieldError message={addressError} />}
@@ -576,7 +676,13 @@ function CheckoutForm({
               >
                 <CircleAlert aria-hidden strokeWidth={2} className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{barLine.text}</span>
-                <ChevronRight aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+                {barLine.action ? (
+                  <span className="shrink-0 text-ink underline underline-offset-4">
+                    {barLine.action}
+                  </span>
+                ) : (
+                  <ChevronRight aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+                )}
               </button>
             </p>
           )}
@@ -608,6 +714,7 @@ function CheckoutForm({
           const fee = feeOf(a.province);
           return fee === undefined ? null : formatBaht(fee);
         }}
+        isClosed={(a) => !isOpen(a.province)}
         onChange={(id) => {
           setAddressId(id);
           clearServerError('addressId');
@@ -731,8 +838,8 @@ function ErrorLine({ message }: { message: string }) {
   );
 }
 
-/** What is still missing, each a button that takes you to (and focuses) its field. */
-function MissingList({ items }: { items: readonly { field: FieldName; text: string }[] }) {
+/** What is still missing, each a button that takes you to it (its field, or the address picker). */
+function MissingList({ items }: { items: readonly MissingItem[] }) {
   const t = useTranslations('Checkout.missing');
   if (items.length === 0) return null;
   return (
@@ -740,15 +847,19 @@ function MissingList({ items }: { items: readonly { field: FieldName; text: stri
       <p className="text-sm font-medium text-danger">{t('title')}</p>
       <ul className="flex flex-col">
         {items.map((item) => (
-          <li key={item.field}>
+          <li key={item.key}>
             <button
               type="button"
-              onClick={() => focusField(item.field)}
+              onClick={item.go}
               className="-mx-2 flex min-h-9 w-[calc(100%+16px)] items-center gap-1.5 rounded-field px-2 text-left text-sm text-danger underline-offset-4 hover:underline"
             >
               <CircleAlert aria-hidden strokeWidth={2} className="size-4 shrink-0" />
               <span className="flex-1">{item.text}</span>
-              <ChevronRight aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+              {item.action ? (
+                <span className="shrink-0 text-ink underline">{item.action}</span>
+              ) : (
+                <ChevronRight aria-hidden strokeWidth={2} className="size-4 shrink-0" />
+              )}
             </button>
           </li>
         ))}

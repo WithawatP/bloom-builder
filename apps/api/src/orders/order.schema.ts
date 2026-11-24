@@ -10,7 +10,11 @@ import {
   PAYMENT_STATUSES,
   type PaymentProviderName,
   type PaymentStatus,
+  REFUND_STATUSES,
+  type RefundStatus,
   type SlotIndex,
+  STATUS_ENTRY_TYPES,
+  type StatusEntryType,
 } from '@bloom-builder/shared';
 import { type HydratedDocument, Types } from 'mongoose';
 import { LocalizedTextProp, LocalizedTextPropSchema } from '../common/localized-text.schema';
@@ -122,6 +126,13 @@ export class OrderPayment {
 
   @Prop({ type: Date, default: null })
   paidAt: Date | null;
+
+  /**
+   * `manual_required` once money must go back (cancelled by an admin, or paid after the order
+   * expired); an admin marks it `refunded` (Stripe refunds are M7). Older orders have no field.
+   */
+  @Prop({ type: String, enum: REFUND_STATUSES, default: 'none' })
+  refundStatus?: RefundStatus;
 }
 const OrderPaymentSchema = SchemaFactory.createForClass(OrderPayment);
 
@@ -138,6 +149,14 @@ export class StatusHistoryEntry {
 
   @Prop({ type: String, required: true })
   by: StatusActor;
+
+  /** `revert`: an admin stepped the order back to `status` (M5.1). Absent on older entries. */
+  @Prop({ type: String, enum: STATUS_ENTRY_TYPES, default: 'change' })
+  type?: StatusEntryType;
+
+  /** Why (an admin's cancel or revert reason). */
+  @Prop({ type: String, default: null })
+  note?: string | null;
 }
 const StatusHistoryEntrySchema = SchemaFactory.createForClass(StatusHistoryEntry);
 
@@ -190,6 +209,10 @@ export class Order {
   @Prop({ type: [StatusHistoryEntrySchema], required: true })
   statusHistory: StatusHistoryEntry[];
 
+  /** Set when an admin cancels the order (M5). */
+  @Prop({ type: String, default: null })
+  cancelReason?: string | null;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -200,6 +223,9 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ status: 1, reservationExpiresAt: 1 });
 OrderSchema.index({ 'payment.paymentIntentId': 1 }, { sparse: true });
+// Back office (M5): the orders list (by delivery date), dashboard sales (by paid date).
+OrderSchema.index({ 'delivery.date': 1, status: 1 });
+OrderSchema.index({ 'payment.paidAt': 1 });
 
 /** Per-day order counters: `_id` = `orderNo:YYYYMMDD`. */
 @Schema({ collection: 'counters', versionKey: false })

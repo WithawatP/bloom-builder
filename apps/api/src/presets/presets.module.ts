@@ -16,5 +16,6 @@ import { PresetsService } from './presets.service';
   ],
   controllers: [PresetsController],
   providers: [PresetsService],
+  exports: [PresetsService, MongooseModule],
 })
 export class PresetsModule {}

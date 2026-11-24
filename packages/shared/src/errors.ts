@@ -64,8 +64,13 @@ export const ErrorCode = {
    * ValidationIssue[] naming the fields (`stems.0.flowerId`, `paperId`, `ribbonId`).
    */
   CHECKOUT_UNKNOWN_ITEM: 'CHECKOUT_UNKNOWN_ITEM',
-  /** `addressId` is not one of the user's addresses, or its province has no active zone (400). */
+  /** `addressId` is not one of the user's addresses (400). A closed province is DELIVERY_ZONE_CLOSED. */
   CHECKOUT_ADDRESS_INVALID: 'CHECKOUT_ADDRESS_INVALID',
+  /**
+   * The address is the user's, but delivery to its province is switched off for now (409, M5.1).
+   * `details` is `{ province: DeliveryProvince }`; the web shows "ขณะนี้งดจัดส่งใน<จังหวัด>".
+   */
+  DELIVERY_ZONE_CLOSED: 'DELIVERY_ZONE_CLOSED',
   /** The delivery date is outside tomorrow … +DELIVERY_MAX_DAYS_AHEAD days (400). */
   CHECKOUT_DELIVERY_DATE_INVALID: 'CHECKOUT_DELIVERY_DATE_INVALID',
   /**
@@ -79,6 +84,23 @@ export const ErrorCode = {
   PAYMENT_PROVIDER_ERROR: 'PAYMENT_PROVIDER_ERROR',
   /** Stripe webhook without a valid signature (400). */
   WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
+
+  // Back office (M5)
+  /**
+   * The order is no longer in the status the admin saw (someone else moved it first) (409).
+   * `details` is `{ current: OrderStatus }`.
+   */
+  ORDER_STATUS_CONFLICT: 'ORDER_STATUS_CONFLICT',
+  /** That status cannot follow the order's status (one step forward, or cancel from paid/preparing) (400). */
+  ORDER_TRANSITION_INVALID: 'ORDER_TRANSITION_INVALID',
+  /** The order has no refund to settle (409). */
+  ORDER_REFUND_NOT_REQUIRED: 'ORDER_REFUND_NOT_REQUIRED',
+  /** Writing off more stems than are left in the lot (409). `details` is `{ remaining }`. */
+  LOT_ADJUST_EXCEEDS_REMAINING: 'LOT_ADJUST_EXCEEDS_REMAINING',
+  /** An admin cannot disable their own account (400). */
+  ADMIN_SELF_DISABLE: 'ADMIN_SELF_DISABLE',
+  /** The reorder list is not exactly the options of that type (400). */
+  OPTION_REORDER_MISMATCH: 'OPTION_REORDER_MISMATCH',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

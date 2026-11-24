@@ -40,7 +40,7 @@ import type { Env } from '../config/env';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
 import { SNAPSHOT_STORAGE, type SnapshotStorage } from '../snapshots/snapshot-storage';
 import { CheckoutService } from './checkout.service';
-import { type SnapshotUrl, toOrderDto, toOrderSummary } from './order.mapper';
+import { snapshotUrls, toOrderDto, toOrderSummary } from './order.mapper';
 import { type PaymentOutcome, OrderPaymentsService } from './order-payments.service';
 import { type LeanOrder, Order } from './order.schema';
 
@@ -61,7 +61,11 @@ export class CheckoutController {
     ErrorCode.CHECKOUT_DELIVERY_DATE_INVALID,
     ErrorCode.SNAPSHOT_INVALID,
   )
-  @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.CHECKOUT_OUT_OF_STOCK)
+  @ApiErrorResponse(
+    HttpStatus.CONFLICT,
+    ErrorCode.CHECKOUT_OUT_OF_STOCK,
+    ErrorCode.DELIVERY_ZONE_CLOSED,
+  )
   @ApiErrorResponse(HttpStatus.BAD_GATEWAY, ErrorCode.PAYMENT_PROVIDER_ERROR)
   create(
     @CurrentUser() user: AuthUser,
@@ -69,16 +73,6 @@ export class CheckoutController {
   ): Promise<CheckoutResponse> {
     return this.checkout.checkout(user.id, body);
   }
-}
-
-/**
- * Snapshot URLs on the api origin this request came in on (M4.4): a phone that calls
- * http://<LAN IP>:4000 gets images from there, this computer from http://localhost:4000. Vercel
- * Blob URLs are the same everywhere.
- */
-function snapshotUrls(storage: SnapshotStorage, req: Request): SnapshotUrl {
-  const origin = `${req.protocol}://${req.get('host') ?? 'localhost'}`;
-  return (key) => storage.publicUrl(key, origin);
 }
 
 /** Mongo sort per `?sort=`; ties (same instant or total) fall back to newest first, then the id. */

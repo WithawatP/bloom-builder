@@ -1,13 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type {
-  createOptionRequestSchema,
-  Option as OptionDto,
-  OptionType,
-  updateOptionRequestSchema,
+import {
+  type createOptionRequestSchema,
+  ErrorCode,
+  type Option as OptionDto,
+  type OptionType,
+  type reorderOptionsRequestSchema,
+  type updateOptionRequestSchema,
 } from '@bloom-builder/shared';
-import type { Model } from 'mongoose';
+import { type Model, Types } from 'mongoose';
 import type { z } from 'zod';
+import { ApiException } from '../common/api-exception';
 import { notFound } from '../common/errors';
 import { type LeanOption, Option } from './option.schema';
 
@@ -58,6 +61,36 @@ export class OptionsService {
       .lean<LeanOption>();
     if (!option) throw notFound('Option');
     return toOptionDto(option);
+  }
+
+  /**
+   * New order for every option of one type: `ids` must be exactly those options (each once), and
+   * each gets sortOrder = its index. The builder and catalog list options by sortOrder.
+   */
+  async reorder(input: z.output<typeof reorderOptionsRequestSchema>): Promise<OptionDto[]> {
+    const current = await this.options.find({ type: input.type }, { _id: 1 }).lean();
+    const known = new Set(current.map((o) => o._id.toHexString()));
+    const given = new Set(input.ids);
+    if (
+      given.size !== input.ids.length ||
+      given.size !== known.size ||
+      input.ids.some((id) => !known.has(id))
+    ) {
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.OPTION_REORDER_MISMATCH,
+        `ids must list every ${input.type} option exactly once`,
+      );
+    }
+    await this.options.bulkWrite(
+      input.ids.map((id, index) => ({
+        updateOne: {
+          filter: { _id: new Types.ObjectId(id) },
+          update: { $set: { sortOrder: index } },
+        },
+      })),
+    );
+    return this.list(input.type);
   }
 
   /**

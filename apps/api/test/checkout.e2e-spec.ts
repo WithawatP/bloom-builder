@@ -554,7 +554,12 @@ describe('checkout, payments and orders (e2e)', () => {
       .collection('deliveryZones')
       .updateOne({ _id: zone!._id }, { $set: { isActive: false } });
     try {
-      await expectCode({}, ErrorCode.CHECKOUT_ADDRESS_INVALID);
+      const closed = await checkout(alice, {});
+      expect(closed.status).toBe(409);
+      expect(closed.body).toMatchObject({
+        code: ErrorCode.DELIVERY_ZONE_CLOSED,
+        details: { province: 'bangkok' },
+      });
     } finally {
       await ctx.connection
         .collection('deliveryZones')

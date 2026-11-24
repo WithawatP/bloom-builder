@@ -1,6 +1,13 @@
 import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
 import { addDays, startOfBusinessDay, todayInBusinessTz } from '@bloom-builder/shared';
 import request from 'supertest';
+import { cleanupDemoData, DEMO_CUSTOMER_EMAIL } from '../src/scripts/cleanup-demo';
+import {
+  assertDemoOrdersAllowed,
+  DEMO_ORDER_NO,
+  isTestDatabase,
+  seedDemoOrders,
+} from '../src/seed/demo-orders';
 import { readSeedEnv, runSeed, type SeedEnv } from '../src/seed/seed';
 import { SEED_FLOWERS, SEED_OPTIONS } from '../src/seed/seed-data';
 import { closeTestApp, createTestApp, type TestContext } from './utils/test-app';
@@ -180,5 +187,88 @@ describe('seed (e2e)', () => {
 
   it('refuses to run without valid seed credentials', () => {
     expect(() => readSeedEnv({ SEED_ADMIN_EMAIL: 'x@y.co' })).toThrow(/SEED_ADMIN_PASSWORD/);
+  });
+
+  it('--demo-orders: every status over 30 days, stock taken FIFO, once per database', async () => {
+    await runSeed(ctx.app, env);
+    const lotsBefore = await ctx.connection
+      .collection('stockLots')
+      .aggregate([{ $group: { _id: null, n: { $sum: '$quantityRemaining' } } }])
+      .toArray();
+    const demo = await seedDemoOrders(ctx.app, {
+      customerEmail: env.SEED_CUSTOMER_EMAIL,
+      customerPassword: env.SEED_CUSTOMER_PASSWORD,
+      adminEmail: env.SEED_ADMIN_EMAIL,
+    });
+    expect(demo.skipped).toBe(false);
+    expect(demo.created).toBeGreaterThanOrEqual(30);
+    expect(demo.customers).toBe(6);
+    for (const status of ['paid', 'delivered', 'cancelled', 'expired'] as const) {
+      expect(demo.byStatus[status]).toBeGreaterThan(0);
+    }
+    const orders = ctx.connection.collection('orders');
+    expect(await orders.countDocuments({ orderNo: DEMO_ORDER_NO })).toBe(demo.created);
+    expect(await orders.countDocuments({ status: 'expired', 'payment.status': 'succeeded' })).toBe(
+      1,
+    );
+    // Orders that still hold stems took them from the lots.
+    const held = await orders
+      .aggregate([
+        { $match: { status: { $in: ['paid', 'preparing', 'out_for_delivery'] } } },
+        { $unwind: '$lotAllocations' },
+        { $group: { _id: null, n: { $sum: '$lotAllocations.qty' } } },
+      ])
+      .toArray();
+    const lotsAfter = await ctx.connection
+      .collection('stockLots')
+      .aggregate([{ $group: { _id: null, n: { $sum: '$quantityRemaining' } } }])
+      .toArray();
+    expect((lotsBefore[0]?.n as number) - (lotsAfter[0]?.n as number)).toBe(held[0]?.n ?? 0);
+
+    const again = await seedDemoOrders(ctx.app, {
+      customerEmail: env.SEED_CUSTOMER_EMAIL,
+      customerPassword: env.SEED_CUSTOMER_PASSWORD,
+      adminEmail: env.SEED_ADMIN_EMAIL,
+    });
+    expect(again).toMatchObject({ skipped: true, created: 0 });
+    expect(() => assertDemoOrdersAllowed('production', 'bloom-builder-dev')).toThrow();
+    expect(() => assertDemoOrdersAllowed('development', 'bloom-builder-prod')).toThrow();
+    // M5.1: a test database freely; any other (the dev one) only with --confirm-dev-database.
+    for (const dev of ['bloom-builder', 'bloom-builder-dev']) {
+      expect(() => assertDemoOrdersAllowed('development', dev)).toThrow(/--confirm-dev-database/);
+      expect(() => assertDemoOrdersAllowed('development', dev, { confirmDev: true })).not.toThrow();
+    }
+    expect(() => assertDemoOrdersAllowed('test', 'bloom-builder-test')).not.toThrow();
+    expect(isTestDatabase('bloom_builder_test')).toBe(true);
+    expect(isTestDatabase('bloom-builder')).toBe(false);
+    expect(isTestDatabase('contest')).toBe(false);
+
+    // cleanup:demo (M5.1): a dry run counts, the real run removes every demo order and customer
+    // and puts every held stem back — the lots end where they were before the demo orders.
+    // An admin moved one demo order on to delivered meanwhile: its stems come back too.
+    const moved = await orders.findOne({ orderNo: DEMO_ORDER_NO, status: 'paid' });
+    await orders.updateOne({ _id: moved!._id }, { $set: { status: 'delivered' } });
+    const dry = await cleanupDemoData(ctx.connection, { dryRun: true });
+    expect(dry.orders).toBe(demo.created);
+    expect(dry.users).toBe(6);
+    expect(await orders.countDocuments({ orderNo: DEMO_ORDER_NO })).toBe(demo.created);
+    const done = await cleanupDemoData(ctx.connection);
+    expect(done).toMatchObject({
+      orders: demo.created,
+      users: 6,
+      skipped: 0,
+      stemsReturned: held[0]?.n ?? 0,
+    });
+    expect(await orders.countDocuments({ orderNo: DEMO_ORDER_NO })).toBe(0);
+    const users = ctx.connection.collection('users');
+    expect(await users.countDocuments({ email: DEMO_CUSTOMER_EMAIL })).toBe(0);
+    // The seed's own demo customer stays.
+    expect(await users.countDocuments({ email: env.SEED_CUSTOMER_EMAIL })).toBe(1);
+    const lotsClean = await ctx.connection
+      .collection('stockLots')
+      .aggregate([{ $group: { _id: null, n: { $sum: '$quantityRemaining' } } }])
+      .toArray();
+    expect(lotsClean[0]?.n).toBe(lotsBefore[0]?.n);
+    expect(await cleanupDemoData(ctx.connection)).toMatchObject({ orders: 0, users: 0 });
   });
 });

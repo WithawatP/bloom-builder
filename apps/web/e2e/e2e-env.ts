@@ -47,3 +47,13 @@ export function e2eMongoUri(): string {
   }
   return uri;
 }
+
+/** The seeded admin (SEED_ADMIN_* in apps/api/.env; the e2e api seeds the test database with it). */
+export function seedAdmin(): { email: string; password: string } {
+  const devEnv = existsSync(API_ENV_FILE) ? parseEnv(readFileSync(API_ENV_FILE, 'utf8')) : {};
+  const email = process.env.SEED_ADMIN_EMAIL ?? devEnv.SEED_ADMIN_EMAIL;
+  const password = process.env.SEED_ADMIN_PASSWORD ?? devEnv.SEED_ADMIN_PASSWORD;
+  if (!email || !password)
+    throw new Error('Set SEED_ADMIN_EMAIL/PASSWORD in apps/api/.env for e2e');
+  return { email: email.toLowerCase(), password };
+}

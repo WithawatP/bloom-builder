@@ -108,7 +108,13 @@ export class OrderPaymentsService {
       if (order.status === 'expired' && order.payment.status !== 'succeeded') {
         await this.orders.updateOne(
           { _id: order._id },
-          { $set: { 'payment.status': 'succeeded', 'payment.paidAt': now } },
+          {
+            $set: {
+              'payment.status': 'succeeded',
+              'payment.paidAt': now,
+              'payment.refundStatus': 'manual_required',
+            },
+          },
           { session },
         );
         return { kind: 'late_payment', order };

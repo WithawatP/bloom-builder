@@ -14,3 +14,8 @@ export function validationError(message: string, details?: unknown): ApiExceptio
 export function isDuplicateKeyError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 11000;
 }
+
+/** A user's search text as a literal, case-insensitive regex (never a pattern they control). */
+export function searchRegex(text: string): RegExp {
+  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+}

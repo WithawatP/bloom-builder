@@ -1,8 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  addDays,
+  type adjustStockLotRequestSchema,
   type createStockLotRequestSchema,
   ErrorCode,
+  LOT_EXPIRING_SOON_DAYS,
   startOfBusinessDay,
   type StockLot as StockLotDto,
   toBusinessDate,
@@ -14,12 +17,24 @@ import type { z } from 'zod';
 import { ApiException } from '../common/api-exception';
 import { notFound, validationError } from '../common/errors';
 import { FlowersService } from '../flowers/flowers.service';
+import { User } from '../users/user.schema';
 import { type LeanStockLot, StockLot } from './stock-lot.schema';
 
 const MAX_UPDATE_ATTEMPTS = 5;
 
-export function toStockLotDto(lot: LeanStockLot, today = todayInBusinessTz()): StockLotDto {
+/** Admin names by id (hex), for "recorded by". */
+export type AdminNames = ReadonlyMap<string, string>;
+
+export function toStockLotDto(
+  lot: LeanStockLot,
+  today = todayInBusinessTz(),
+  names: AdminNames = new Map(),
+): StockLotDto {
   const expiresAt = toBusinessDate(lot.expiresAt);
+  const isExpired = expiresAt < today;
+  const adjustments = lot.adjustments ?? [];
+  const nameOf = (id: Types.ObjectId | null | undefined) =>
+    id ? (names.get(id.toHexString()) ?? null) : null;
   return {
     id: lot._id.toHexString(),
     flowerId: lot.flowerId.toHexString(),
@@ -29,7 +44,17 @@ export function toStockLotDto(lot: LeanStockLot, today = todayInBusinessTz()): S
     expiresAt,
     note: lot.note ?? null,
     createdBy: lot.createdBy ? lot.createdBy.toHexString() : null,
-    isExpired: expiresAt < today,
+    createdByName: nameOf(lot.createdBy),
+    isExpired,
+    isExpiringSoon: !isExpired && expiresAt <= addDays(today, LOT_EXPIRING_SOON_DAYS),
+    wastedQty: adjustments.reduce((sum, a) => sum + a.qty, 0),
+    adjustments: adjustments.map((a) => ({
+      qty: a.qty,
+      reason: a.reason,
+      at: a.at.toISOString(),
+      by: a.by ? a.by.toHexString() : null,
+      byName: nameOf(a.by),
+    })),
     createdAt: lot.createdAt.toISOString(),
     updatedAt: lot.updatedAt.toISOString(),
   };
@@ -51,8 +76,27 @@ function assertExpiryAfterReceipt(receivedAt: Date, expiresAt: Date): void {
 export class StockLotsService {
   constructor(
     @InjectModel(StockLot.name) private readonly lots: Model<StockLot>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     private readonly flowers: FlowersService,
   ) {}
+
+  /** Names of the admins who created or adjusted these lots. */
+  private async names(lots: readonly LeanStockLot[]): Promise<AdminNames> {
+    const ids = new Set<string>();
+    for (const lot of lots) {
+      if (lot.createdBy) ids.add(lot.createdBy.toHexString());
+      for (const a of lot.adjustments ?? []) if (a.by) ids.add(a.by.toHexString());
+    }
+    if (ids.size === 0) return new Map();
+    const rows = await this.users
+      .find({ _id: { $in: [...ids].map((id) => new Types.ObjectId(id)) } }, { name: 1 })
+      .lean<{ _id: Types.ObjectId; name: string }[]>();
+    return new Map(rows.map((u) => [u._id.toHexString(), u.name]));
+  }
+
+  private async dto(lot: LeanStockLot): Promise<StockLotDto> {
+    return toStockLotDto(lot, todayInBusinessTz(), await this.names([lot]));
+  }
 
   /** Oldest first (FIFO order). Lots of soft-deleted flowers stay readable. */
   async list(flowerId: string): Promise<StockLotDto[]> {
@@ -62,11 +106,12 @@ export class StockLotsService {
       .sort({ receivedAt: 1, _id: 1 })
       .lean<LeanStockLot[]>();
     const today = todayInBusinessTz();
-    return lots.map((lot) => toStockLotDto(lot, today));
+    const names = await this.names(lots);
+    return lots.map((lot) => toStockLotDto(lot, today, names));
   }
 
   async get(flowerId: string, lotId: string): Promise<StockLotDto> {
-    return toStockLotDto(await this.find(flowerId, lotId));
+    return this.dto(await this.find(flowerId, lotId));
   }
 
   async create(
@@ -88,7 +133,7 @@ export class StockLotsService {
       note: input.note ?? null,
       createdBy: new Types.ObjectId(adminId),
     });
-    return toStockLotDto(doc.toObject<LeanStockLot>());
+    return this.dto(doc.toObject<LeanStockLot>());
   }
 
   /**
@@ -140,7 +185,7 @@ export class StockLotsService {
           { returnDocument: 'after', runValidators: true },
         )
         .lean<LeanStockLot>();
-      if (updated) return toStockLotDto(updated);
+      if (updated) return this.dto(updated);
       // Someone sold from / edited the lot in between: re-read and re-check.
     }
     throw new ApiException(
@@ -148,6 +193,48 @@ export class StockLotsService {
       ErrorCode.LOT_QUANTITY_BELOW_USED,
       'The lot changed concurrently, please retry',
     );
+  }
+
+  /**
+   * Writes stems off (wilted, broken): lowers quantityRemaining, never below zero (conditional
+   * update, so a concurrent sale cannot be oversold), and records who and why. quantityReceived
+   * stays what was delivered, so the lot can no longer be deleted.
+   */
+  async adjust(
+    flowerId: string,
+    lotId: string,
+    input: z.output<typeof adjustStockLotRequestSchema>,
+    adminId: string,
+    now: Date = new Date(),
+  ): Promise<StockLotDto> {
+    const lot = await this.find(flowerId, lotId);
+    const updated = await this.lots
+      .findOneAndUpdate(
+        { _id: lot._id, quantityRemaining: { $gte: input.qty } },
+        {
+          $inc: { quantityRemaining: -input.qty },
+          $push: {
+            adjustments: {
+              qty: input.qty,
+              reason: input.reason,
+              at: now,
+              by: new Types.ObjectId(adminId),
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .lean<LeanStockLot>();
+    if (!updated) {
+      const current = await this.find(flowerId, lotId);
+      throw new ApiException(
+        HttpStatus.CONFLICT,
+        ErrorCode.LOT_ADJUST_EXCEEDS_REMAINING,
+        `Only ${current.quantityRemaining} stems are left in this lot`,
+        { remaining: current.quantityRemaining },
+      );
+    }
+    return this.dto(updated);
   }
 
   /** Only lots nothing has been taken from can be deleted (orders keep lotAllocations). */

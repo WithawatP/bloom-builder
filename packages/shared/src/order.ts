@@ -54,11 +54,84 @@ export function isCustomerVisibleStatus(status: OrderStatus): boolean {
   return (CUSTOMER_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
 }
 
+/**
+ * Admin status flow (M5): one step forward at a time. Cancelling is allowed from paid/preparing
+ * only; it returns the stems to their lots and flags the payment for a manual refund.
+ */
+export const ORDER_STATUS_FLOW = [
+  'paid',
+  'preparing',
+  'out_for_delivery',
+  'delivered',
+] as const satisfies readonly OrderStatus[];
+
+/** The status an admin can move the order to next, or null at the end of the flow. */
+export function nextOrderStatus(status: OrderStatus): OrderStatus | null {
+  const i = (ORDER_STATUS_FLOW as readonly OrderStatus[]).indexOf(status);
+  return i >= 0 && i < ORDER_STATUS_FLOW.length - 1 ? ORDER_STATUS_FLOW[i + 1]! : null;
+}
+
+/**
+ * The status an admin can step the order back to (M5.1 "แก้ไขสถานะ"), or null. One step at a time,
+ * never back to `pending_payment` (so not from `paid`), and a cancelled or expired order stays so.
+ */
+export function previousOrderStatus(status: OrderStatus): OrderStatus | null {
+  const i = (ORDER_STATUS_FLOW as readonly OrderStatus[]).indexOf(status);
+  return i >= 1 ? ORDER_STATUS_FLOW[i - 1]! : null;
+}
+
+/**
+ * Kind of a statusHistory entry: `change` (checkout, payment, expiry, an admin's step forward or
+ * cancel) or `revert` (an admin stepped the status back; its `status` is the one it went back to).
+ */
+export const STATUS_ENTRY_TYPES = ['change', 'revert'] as const;
+export type StatusEntryType = (typeof STATUS_ENTRY_TYPES)[number];
+
+/**
+ * The history a customer sees (M5.1): it follows the current status and never shows a revert.
+ * Replays the entries — a revert to S drops what came after the last S — so an order stepped back
+ * from out_for_delivery to preparing reads pending_payment → paid → preparing.
+ */
+export function customerStatusHistory<T extends { status: OrderStatus; type?: StatusEntryType }>(
+  history: readonly T[],
+): T[] {
+  const kept: T[] = [];
+  for (const entry of history) {
+    if (entry.type !== 'revert') {
+      kept.push(entry);
+      continue;
+    }
+    const last = kept.findLastIndex((e) => e.status === entry.status);
+    if (last >= 0) kept.length = last + 1;
+  }
+  return kept;
+}
+
+export const CANCELLABLE_ORDER_STATUSES = [
+  'paid',
+  'preparing',
+] as const satisfies readonly OrderStatus[];
+
+export function isCancellableStatus(status: OrderStatus): boolean {
+  return (CANCELLABLE_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
+}
+
+/** Orders that count as sales on the dashboard: paid and later, not cancelled. */
+export const SALES_ORDER_STATUSES = ORDER_STATUS_FLOW;
+
 export const PAYMENT_PROVIDERS = ['stripe', 'mock'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
 
 export const PAYMENT_STATUSES = ['pending', 'succeeded', 'failed', 'canceled'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/**
+ * `manual_required`: money was taken but the order will not be delivered — cancelled by an admin,
+ * or paid after it had expired (docs/SPEC.md §5). Refunding through Stripe is M7; until then an
+ * admin refunds by hand and marks it `refunded`.
+ */
+export const REFUND_STATUSES = ['none', 'manual_required', 'refunded'] as const;
+export type RefundStatus = (typeof REFUND_STATUSES)[number];
 
 // ---------- delivery ----------
 

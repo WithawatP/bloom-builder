@@ -1,6 +1,7 @@
 import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
+  adjustStockLotRequestSchema,
   createStockLotRequestSchema,
   ErrorCode,
   type StockLot,
@@ -61,6 +62,21 @@ export class AdminStockLotsController {
     @ZodBody(updateStockLotRequestSchema) body: z.output<typeof updateStockLotRequestSchema>,
   ): Promise<StockLot> {
     return this.lots.update(flowerId, lotId, body);
+  }
+
+  /** Write stems off (waste) with a reason. */
+  @Post(':lotId/adjustments')
+  @ApiZodResponse(HttpStatus.CREATED, stockLotSchema)
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR)
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
+  @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.LOT_ADJUST_EXCEEDS_REMAINING)
+  adjust(
+    @CurrentUser() admin: AuthUser,
+    @Param('flowerId', ParseObjectIdPipe) flowerId: string,
+    @Param('lotId', ParseObjectIdPipe) lotId: string,
+    @ZodBody(adjustStockLotRequestSchema) body: z.output<typeof adjustStockLotRequestSchema>,
+  ): Promise<StockLot> {
+    return this.lots.adjust(flowerId, lotId, body, admin.id);
   }
 
   @Delete(':lotId')
