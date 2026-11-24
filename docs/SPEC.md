@@ -474,7 +474,7 @@ POST   /auth/reset-password { token, password }   # → AuthResponse (session �
 POST   /auth/invites/inspect { token }       # { email, invitedByName, expiresAt, accountExists } · 400 INVITE_INVALID { reason: expired|used|revoked|unknown }
 POST   /auth/invites/accept { token }        # @Auth() · อีเมลต้องตรง (403 INVITE_EMAIL_MISMATCH { email }) → UserProfile role admin
 POST   /auth/invites/register { token, name, password, phone?, locale? }   # 201 AuthResponse · มีบัญชีแล้ว 409 EMAIL_TAKEN
-GET    /dev/outbox?to=                       # EMAIL_PROVIDER=log + ไม่ใช่ production เท่านั้น (Playwright อ่านลิงก์)
+GET    /dev/outbox?to=                       # ลงทะเบียนเฉพาะ NODE_ENV=test (Playwright อ่านลิงก์จากอีเมลในหน่วยความจำ)
 # ส่งอีเมล/login/สมัคร เกินกำหนด → 429 RATE_LIMITED { retryAfterSeconds } · ผู้ให้บริการอีเมลล้ม → 502 EMAIL_DELIVERY_FAILED
 GET    /me                      PATCH /me            PATCH /me/password
 GET/POST/PATCH/DELETE /me/addresses[/:id]            POST /me/addresses/:id/default
@@ -528,7 +528,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M4.2 | แก้หลังรีวิว M4.1 (การ์ดช่อ checkout, QR, stepper บนสุด + แถบ expired, ที่อยู่ container เดียวกัน, รหัสผ่านใน sheet, ปุ่ม Preset, ลูกศรแถวการ์ด, แถบสิ่งที่ขาด 1 บรรทัด) + Hero 3D หน้าแรก | ทีม Web | ✅ เสร็จ (merge แล้ว) |
 | M5 | Admin ทั้งหมด + dashboard: layout/sidebar, ดอกไม้+ล็อต (ตัดของเสีย), กระดาษ/โบว์ (เรียงลำดับ), คำสั่งซื้อ (สถานะทีละขั้น, ยกเลิกคืนสต็อก, ป้ายคืนเงิน, 3D read-only, ใบจัดช่อ), ลูกค้า (ระงับ), Preset, ค่าส่ง, dashboard, `seed --demo-orders` | ทีม API + Admin | ✅ เสร็จ (merge แล้ว) |
 | M5.1 | แก้หลังรีวิว M5: dialog ยืนยันทุกการเปลี่ยนสถานะ + "แก้ไขสถานะ" ย้อน 1 ขั้น (ลูกค้าไม่เห็น revert), เขตปิดส่งใน checkout (`DELIVERY_ZONE_CLOSED`), admin responsive (iPad rail/sidebar, คอลัมน์ตามความกว้าง, การ์ดบนมือถือ, modal ตามคีย์บอร์ด), guest builder + sheet ชวน login แล้วทำ action ต่อ, ลบ demo order ใน dev + `cleanup:demo` + `--demo-orders` เฉพาะ DB test | ทีม API + Web + Admin | ✅ เสร็จ (merge แล้ว) |
-| M5.2 | ยืนยันอีเมลก่อน login (guest builder กลับมาพร้อมช่อเดิม) + ลืมรหัสผ่าน + เชิญ admin (`/admin/team`) ทางอีเมล (Brevo / log) + rate limit ใน MongoDB + ย้าย dev DB เป็น `bloom-builder-dev` (`db:copy`) | ทีม API + Web + Admin | 🟡 รอรีวิว (branch `feat/m5.2-email`) |
+| M5.2 | ยืนยันอีเมลก่อน login (guest builder กลับมาพร้อมช่อเดิม) + ลืมรหัสผ่าน + เชิญ admin (`/admin/team`) ทางอีเมล (Brevo) + เจ้าของระบบถาวร (`OWNER_EMAIL`) + rate limit ใน MongoDB + ย้าย dev DB เป็น `bloom-builder-dev` (`db:copy`) | ทีม API + Web + Admin | 🟡 รอรีวิว (branch `feat/m5.2-email`) |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp) | ทีม Assets | ⬜ หลัง M5.2 |
@@ -549,7 +549,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | api | Railway หรือ Render | webhook ต้องมี URL สาธารณะ; Render แผนฟรีมี cold start (Stripe retry webhook ให้อยู่แล้ว) |
 | db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
 | รูป | Vercel Blob | snapshot ช่อ (store แบบ public) · Hobby: advanced ops 2,000/เดือน → 1 ครั้งต่อ checkout |
-| อีเมล | Brevo (transactional API) | (M5.2) **แผนฟรี 300 ฉบับ/วัน** (รวมทุกชนิด ไม่สะสมข้ามวัน ไม่จำกัดเวลา ไม่ต้องใช้บัตร) — ตรวจ 24 พ.ย. 2026 จาก [Brevo Help: About Brevo's pricing plans](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · เกินแล้ว transactional ค้างคิว retry ได้ราว 1,000 ฉบับ ที่เหลือไม่ถูกส่ง · ผู้ส่ง = Gmail ที่ยืนยันใน Brevo (ไม่มีโดเมนของตัวเอง ไม่มี SPF/DKIM ของโดเมนเรา → อีเมลอาจเข้า spam) · rate limit ต่ออีเมล (1/นาที 5/ชม.) กันโควตาหมด |
+| อีเมล | Brevo (transactional API) | (M5.2) ใช้ทั้ง dev และ production (dev ส่งอีเมลจริงเข้ากล่องจริง นับรวมโควตาเดียวกัน) · **แผนฟรี 300 ฉบับ/วัน** (รวมทุกชนิด ไม่สะสมข้ามวัน ไม่จำกัดเวลา ไม่ต้องใช้บัตร) — ตรวจ 24 พ.ย. 2026 จาก [Brevo Help: About Brevo's pricing plans](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · เกินแล้ว transactional ค้างคิว retry ได้ราว 1,000 ฉบับ ที่เหลือไม่ถูกส่ง · ผู้ส่ง = Gmail ที่ยืนยันใน Brevo (ไม่มีโดเมนของตัวเอง ไม่มี SPF/DKIM ของโดเมนเรา → อีเมลอาจเข้า spam) · rate limit ต่ออีเมล (1/นาที 5/ชม.) กันโควตาหมด |
 
 ```
 # api — Atlas, database ตาม environment (dev: bloom-builder-dev · prod: bloom-builder-prod)
@@ -559,8 +559,9 @@ STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (ว่าง = ดิสก์ local ตอน dev)
 WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้ · (M5.2) ลิงก์ในอีเมลใช้ Origin ของคำขอถ้าอยู่ในรายการนี้ (dev:lan บนมือถือได้ลิงก์ที่เปิดบนมือถือได้) ไม่งั้นใช้ตัวแรก
-EMAIL_PROVIDER=brevo|log         # (M5.2) ค่าเริ่มต้น log (พิมพ์หัวเรื่อง + ลิงก์ลง terminal, เก็บในหน่วยความจำ) · production บังคับ brevo
 BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   EMAIL_FROM_NAME=Bloom Builder
+                                 # (M5.2) Brevo เป็นตัวส่งเดียวทั้ง dev และ production · ขาด BREVO_API_KEY/EMAIL_FROM = api ไม่ยอมเริ่ม (บอกว่าขาดตัวไหน)
+                                 # NODE_ENV=test (jest, Playwright) เท่านั้นที่ใช้ TestOutbox ในหน่วยความจำแทน (ไม่ส่งจริง ไม่พิมพ์ลง terminal) + GET /dev/outbox · เลือกผ่าน env อื่นไม่ได้
 OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)
 RATE_LIMITS=on                   # off ได้เฉพาะเทส (Playwright api, jest) · production ห้าม off
 # web

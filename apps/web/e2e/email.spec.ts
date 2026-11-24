@@ -4,7 +4,7 @@ import { seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 
 // M5.2 (SPEC §6/§8): email confirmation before the first sign-in, forgot/reset password and
-// back-office invitations, reading every link from the e2e api's log outbox (GET /dev/outbox).
+// back-office invitations, reading every link from the e2e api's in-memory outbox (GET /dev/outbox).
 
 async function signIn(page: Page, email: string, password: string, next = '/builder') {
   await page.goto(`/en/login?next=${encodeURIComponent(next)}`);

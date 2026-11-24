@@ -1,32 +1,45 @@
-import { Global, Module } from '@nestjs/common';
+import { type DynamicModule, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import { BrevoEmailProvider } from './brevo-email.provider';
-import { DevOutboxController } from './dev-outbox.controller';
-import { EMAIL_PROVIDER, type EmailProvider } from './email-provider';
+import { EMAIL_SENDER } from './email-provider';
 import { EmailService } from './email.service';
-import { LogEmailProvider } from './log-email.provider';
+import { TestOutbox } from './test-outbox';
+import { TestOutboxController } from './test-outbox.controller';
 
-/** Email (M5.2): EMAIL_PROVIDER=brevo (production) | log (development, tests). */
-@Global()
-@Module({
-  controllers: [DevOutboxController],
-  providers: [
-    LogEmailProvider,
-    {
-      provide: EMAIL_PROVIDER,
-      inject: [ConfigService, LogEmailProvider],
-      useFactory: (config: ConfigService<Env, true>, log: LogEmailProvider): EmailProvider =>
-        config.get('EMAIL_PROVIDER', { infer: true }) === 'brevo'
-          ? new BrevoEmailProvider({
+/**
+ * Email (M5.2): Brevo in development and production. Under NODE_ENV=test the in-memory TestOutbox
+ * replaces it and GET /dev/outbox exists; nothing else can choose it.
+ */
+@Module({})
+export class EmailModule {
+  static register(nodeEnv: string | undefined): DynamicModule {
+    if (nodeEnv === 'test') {
+      return {
+        module: EmailModule,
+        global: true,
+        controllers: [TestOutboxController],
+        providers: [TestOutbox, { provide: EMAIL_SENDER, useExisting: TestOutbox }, EmailService],
+        exports: [EmailService, TestOutbox],
+      };
+    }
+    return {
+      module: EmailModule,
+      global: true,
+      providers: [
+        {
+          provide: EMAIL_SENDER,
+          inject: [ConfigService],
+          useFactory: (config: ConfigService<Env, true>) =>
+            new BrevoEmailProvider({
               apiKey: config.get('BREVO_API_KEY', { infer: true }),
               fromEmail: config.get('EMAIL_FROM', { infer: true }),
               fromName: config.get('EMAIL_FROM_NAME', { infer: true }),
-            })
-          : log,
-    },
-    EmailService,
-  ],
-  exports: [EmailService, EMAIL_PROVIDER, LogEmailProvider],
-})
-export class EmailModule {}
+            }),
+        },
+        EmailService,
+      ],
+      exports: [EmailService],
+    };
+  }
+}

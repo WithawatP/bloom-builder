@@ -4,7 +4,7 @@ import { ErrorCode, type Locale } from '@bloom-builder/shared';
 import type { Request } from 'express';
 import { ApiException } from '../common/api-exception';
 import { type Env, webOrigins } from '../config/env';
-import { EMAIL_PROVIDER, type EmailKind, type EmailProvider } from './email-provider';
+import { EMAIL_SENDER, type EmailKind, type EmailProvider } from './email-provider';
 import { renderEmail, type TemplateData } from './templates';
 
 /** The web page each kind of link opens (under /<locale>). */
@@ -30,7 +30,7 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name);
 
   constructor(
-    @Inject(EMAIL_PROVIDER) private readonly provider: EmailProvider,
+    @Inject(EMAIL_SENDER) private readonly provider: EmailProvider,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -60,7 +60,7 @@ export class EmailService {
       });
     } catch (err) {
       this.logger.error(
-        `Could not send [${input.kind}] via ${this.provider.name}: ${err instanceof Error ? err.message : String(err)}`,
+        `Could not send [${input.kind}]: ${err instanceof Error ? err.message : String(err)}`,
       );
       throw new ApiException(
         HttpStatus.BAD_GATEWAY,

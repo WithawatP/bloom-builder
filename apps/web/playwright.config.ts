@@ -28,10 +28,10 @@ export default defineConfig({
         MONGODB_URI: e2eMongoUri(),
         PORT: String(E2E_API_PORT),
         WEB_ORIGIN: E2E_WEB_URL,
+        // M5.2: NODE_ENV=test keeps emails in memory (GET /dev/outbox) instead of Brevo; every run
+        // signs up many accounts from one address, so the abuse limits are off (the api e2e tests
+        // cover them).
         NODE_ENV: 'test',
-        // M5.2: emails stay in memory (GET /dev/outbox); every run signs up many accounts from
-        // one address, so the abuse limits are off (the api e2e tests cover them).
-        EMAIL_PROVIDER: 'log',
         RATE_LIMITS: 'off',
         OWNER_EMAIL: seedAdmin().email,
       },

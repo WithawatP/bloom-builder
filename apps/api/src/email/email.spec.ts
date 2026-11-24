@@ -1,6 +1,9 @@
 import { themeColors } from '@bloom-builder/shared';
 import { BREVO_SEND_URL, BrevoEmailProvider } from './brevo-email.provider';
 import { EMAIL_KINDS } from './email-provider';
+import { EmailModule } from './email.module';
+import { TestOutbox } from './test-outbox';
+import { TestOutboxController } from './test-outbox.controller';
 import { escapeHtml, renderEmail } from './templates';
 
 describe('email templates', () => {
@@ -78,5 +81,18 @@ describe('BrevoEmailProvider', () => {
       fetchImpl,
     );
     await expect(provider.send(message)).rejects.toThrow('401');
+  });
+});
+
+describe('EmailModule', () => {
+  it('gives the in-memory outbox and GET /dev/outbox to tests only', () => {
+    const test = EmailModule.register('test');
+    expect(test.controllers).toEqual([TestOutboxController]);
+    expect(test.providers).toContain(TestOutbox);
+    for (const nodeEnv of ['development', 'production', undefined]) {
+      const real = EmailModule.register(nodeEnv);
+      expect(real.controllers ?? []).toEqual([]);
+      expect(real.providers).not.toContain(TestOutbox);
+    }
   });
 });

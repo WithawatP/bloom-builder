@@ -11,12 +11,11 @@ export interface BrevoConfig {
 }
 
 /**
- * Brevo transactional email API (M5.2, EMAIL_PROVIDER=brevo). Free plan: 300 emails a day
+ * Brevo transactional email API (M5.2), the sender everywhere but tests. Free plan: 300 emails a day
  * (docs/SPEC.md §11). The sender must be verified in Brevo; without an own domain that is a Gmail
  * address, so messages may land in spam — the web says so on "check your email".
  */
 export class BrevoEmailProvider implements EmailProvider {
-  readonly name = 'brevo' as const;
   private readonly logger = new Logger('Email');
 
   constructor(

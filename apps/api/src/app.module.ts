@@ -25,7 +25,9 @@ import { UsersModule } from './users/users.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
-    EmailModule,
+    // Chosen while the module graph is built, before ConfigService exists: NODE_ENV=test (jest,
+    // playwright.config.ts) swaps Brevo for the in-memory outbox and adds GET /dev/outbox.
+    EmailModule.register(process.env.NODE_ENV),
     RateLimitModule,
     UsersModule,
     AuthModule,

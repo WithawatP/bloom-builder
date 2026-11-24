@@ -12,7 +12,7 @@ import { type Connection, Types } from 'mongoose';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import type { EmailKind } from '../../src/email/email-provider';
-import { LogEmailProvider } from '../../src/email/log-email.provider';
+import { TestOutbox } from '../../src/email/test-outbox';
 
 export interface TestContext {
   app: INestApplication<App>;
@@ -31,9 +31,8 @@ export interface TestAppOptions {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestContext> {
   const replSet = await MongoMemoryReplSet.create({ replSet: { name: 'rs0', count: 1 } });
   process.env.MONGODB_URI = replSet.getUri('bloom_builder_test');
-  // Emails are kept in memory (LogEmailProvider); rate limits off unless a spec turns them on —
-  // every spec signs up many accounts from 127.0.0.1.
-  process.env.EMAIL_PROVIDER = 'log';
+  // Jest runs with NODE_ENV=test, so emails stay in memory (TestOutbox). Rate limits are off
+  // unless a spec turns them on — every spec signs up many accounts from 127.0.0.1.
   process.env.RATE_LIMITS = 'off';
   Object.assign(process.env, options.env);
 
@@ -81,9 +80,9 @@ export interface SignedIn {
   password: string;
 }
 
-/** The emails LogEmailProvider "sent" in this app. */
-export function outbox(ctx: TestContext): LogEmailProvider {
-  return ctx.app.get(LogEmailProvider);
+/** The emails "sent" in this app. */
+export function outbox(ctx: TestContext): TestOutbox {
+  return ctx.app.get(TestOutbox);
 }
 
 /** The token of the newest email of `kind` to `email` (from its link's `?token=`). */

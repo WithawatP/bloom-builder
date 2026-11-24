@@ -1,8 +1,8 @@
 import type { AuthResponse, RegisterRequest, VerifyEmailResponse } from '@bloom-builder/shared';
 import { type APIRequestContext, expect } from '@playwright/test';
 
-// (M5.2) Accounts must confirm their email before signing in. The e2e api runs with
-// EMAIL_PROVIDER=log, which keeps every email in memory behind GET /dev/outbox?to=<email>.
+// (M5.2) Accounts must confirm their email before signing in. The e2e api runs with NODE_ENV=test,
+// which keeps every email in memory behind GET /dev/outbox?to=<email> (never sent through Brevo).
 
 export type EmailKind = 'verify_email' | 'reset_password' | 'admin_invite';
 
