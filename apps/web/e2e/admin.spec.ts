@@ -1,12 +1,8 @@
-import {
-  type AuthResponse,
-  type CatalogResponse,
-  type CheckoutResponse,
-  deliveryDates,
-} from '@bloom-builder/shared';
+import { type CatalogResponse, type CheckoutResponse, deliveryDates } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
+import { signUp } from './accounts';
 
 // Back office end to end (SPEC §8, M5) on the e2e api + test database: an admin receives a lot and
 // the shop's stock goes up; an admin moves an order and the customer sees it in their timeline; an
@@ -60,11 +56,12 @@ async function paidOrder(
 ) {
   const email = `admin-e2e-${Date.now()}@example.com`;
   const password = 'admin-e2e-password';
-  const auth = (await (
-    await request.post(`${api}/auth/register`, {
-      data: { email, password, name: 'Admin E2E customer', locale: 'en' },
-    })
-  ).json()) as AuthResponse;
+  const auth = await signUp(request, api, {
+    email,
+    password,
+    name: 'Admin E2E customer',
+    locale: 'en',
+  });
   const headers = { Authorization: `Bearer ${auth.accessToken}` };
   const [address] = (await (
     await request.post(`${api}/me/addresses`, {

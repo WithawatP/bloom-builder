@@ -1,5 +1,6 @@
 import type { CatalogResponse } from '@bloom-builder/shared';
 import { expect, type Page, test } from './fixtures';
+import { signUp } from './accounts';
 
 // Desktop: drag a flower card from the picker onto the bouquet (M4.3, SPEC §6). One drag onto the
 // empty bouquet adds the stem; a drag let go outside the bouquet adds nothing; a click still adds.
@@ -27,9 +28,7 @@ async function dragCard(page: Page, card: ReturnType<Page['getByRole']>, x: numb
 test('drag a flower card onto the bouquet', async ({ page, request, api: API }) => {
   const email = `card-drag-e2e-${Date.now()}@example.com`;
   const password = 'card-drag-e2e-password';
-  await request
-    .post(`${API}/auth/register`, { data: { email, password, name: 'Drag E2E', locale: 'en' } })
-    .then((res) => expect(res.status()).toBe(201));
+  await signUp(request, API, { email, password, name: 'Drag E2E', locale: 'en' });
   const catalog = (await (await request.get(`${API}/catalog`)).json()) as CatalogResponse;
   const [first, second] = catalog.flowers.filter((f) => f.sellableStock >= 2);
   expect(second, 'two flowers in stock').toBeDefined();

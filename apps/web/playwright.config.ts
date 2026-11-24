@@ -29,6 +29,10 @@ export default defineConfig({
         PORT: String(E2E_API_PORT),
         WEB_ORIGIN: E2E_WEB_URL,
         NODE_ENV: 'test',
+        // M5.2: emails stay in memory (GET /dev/outbox); every run signs up many accounts from
+        // one address, so the abuse limits are off (the api e2e tests cover them).
+        EMAIL_PROVIDER: 'log',
+        RATE_LIMITS: 'off',
       },
       reuseExistingServer: false,
       timeout: 180_000,

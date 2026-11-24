@@ -6,6 +6,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { deliveryDates } from '@bloom-builder/shared';
 import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
+import { signUp } from './accounts';
 
 // The review pack: one set of screenshots for every round (replaces the per-round mNN-screens
 // specs and scripts). Thai, desktop (1440×900) and mobile (Pixel 7), saved to
@@ -49,11 +50,7 @@ const PNG =
   ]).toString('base64');
 
 async function register(request: APIRequestContext, api: string, email: string, password: string) {
-  const auth = (await (
-    await request.post(`${api}/auth/register`, {
-      data: { email, password, name: 'ลูกค้ารีวิว', locale: 'th' },
-    })
-  ).json()) as AuthResponse;
+  const auth = await signUp(request, api, { email, password, name: 'ลูกค้ารีวิว', locale: 'th' });
   const headers = { Authorization: `Bearer ${auth.accessToken}` };
   const addresses = (await (
     await request.post(`${api}/me/addresses`, { headers, data: address })
@@ -236,11 +233,7 @@ test('presets', async ({ page, request, api: API }, info) => {
   const shot = shooter(page, 'presets', info.project.name);
   const email = `presets-screens-${info.project.name}-${Date.now()}@example.com`;
   const password = 'presets-screens-password';
-  const auth = (await (
-    await request.post(`${API}/auth/register`, {
-      data: { email, password, name: 'ลูกค้ารีวิว', locale: 'th' },
-    })
-  ).json()) as AuthResponse;
+  const auth = await signUp(request, API, { email, password, name: 'ลูกค้ารีวิว', locale: 'th' });
   const catalog = (await (await request.get(`${API}/catalog`)).json()) as CatalogResponse;
   const f = (slug: string) => catalog.flowers.find((x) => x.slug === slug)!.id;
   const save = (name: string, stems: { slug: string; slot: number }[]) =>
@@ -575,11 +568,12 @@ test('m5.1 zone', async ({ page, request, api }, info) => {
     });
   });
   const email = `m51-zone-${project}-${Date.now()}@example.com`;
-  const auth = (await (
-    await request.post(`${api}/auth/register`, {
-      data: { email, password: 'm51-password', name: 'ลูกค้ารีวิว', locale: 'th' },
-    })
-  ).json()) as AuthResponse;
+  const auth = await signUp(request, api, {
+    email,
+    password: 'm51-password',
+    name: 'ลูกค้ารีวิว',
+    locale: 'th',
+  });
   const headers = { Authorization: `Bearer ${auth.accessToken}` };
   await request.post(`${api}/me/addresses`, {
     headers,

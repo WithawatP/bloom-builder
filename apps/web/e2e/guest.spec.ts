@@ -1,6 +1,7 @@
 import type { CatalogResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { expect, type Page, test } from './fixtures';
+import { lastEmail, linkPath, signUp } from './accounts';
 
 // The guest builder (M5.1, SPEC §6/§8): /builder without signing in works for everything but
 // saving, ordering and the Preset tab, which open a "sign in or sign up" sheet. Signing in (or up)
@@ -32,9 +33,7 @@ test('guest arranges → Order → sign in → checkout with the same bouquet', 
   const flower = await laneFlower(request, api, mobile);
   const email = `guest-order-${info.project.name}-${Date.now()}@example.com`;
   const password = 'guest-e2e-password';
-  await request.post(`${api}/auth/register`, {
-    data: { email, password, name: 'Guest E2E', locale: 'en' },
-  });
+  await signUp(request, api, { email, password, name: 'Guest E2E', locale: 'en' });
   // (An address, so checkout can show one.)
   const auth = (await (
     await request.post(`${api}/auth/login`, { data: { email, password } })
@@ -85,13 +84,15 @@ test('guest arranges → Order → sign in → checkout with the same bouquet', 
   await expect(page.getByRole('region', { name: 'Deliver to' })).toContainText('Home');
 });
 
-test('guest → Save → sign up → back in the builder with the save dialog open', async ({
+test('guest → Save → sign up → confirm the email in a new tab → the save dialog, same bouquet', async ({
   page,
+  context,
   request,
   api,
 }, info) => {
   test.skip(info.project.name === 'mobile', 'one project is enough for the register path');
   const flower = await laneFlower(request, api, false);
+  const email = `guest-save-${Date.now()}@example.com`;
   await page.goto('/en/builder');
   await arrangeTwo(page, flower.name.en);
 
@@ -100,15 +101,25 @@ test('guest → Save → sign up → back in the builder with the save dialog op
   await gate.getByRole('link', { name: 'Sign up' }).click();
   await expect(page).toHaveURL(/\/en\/register\?next=/);
   await page.getByLabel('Name').fill('Guest Saver');
-  await page.getByLabel('Email').fill(`guest-save-${Date.now()}@example.com`);
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('guest-e2e-password');
   await page.getByLabel('Confirm password').fill('guest-e2e-password');
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  const save = page.getByRole('dialog', { name: 'Save this bouquet' });
+  // M5.2: no session yet — "check your email".
+  await expect(page).toHaveURL(/\/en\/check-email\?/);
+  await expect(page.getByTestId('email-sent')).toContainText(email);
+  await expect(page.getByRole('button', { name: /Send again in/ })).toBeDisabled();
+
+  // The link opens in another tab (its own sessionStorage): the bouquet comes from the api.
+  const mail = await lastEmail(request, api, email, 'verify_email');
+  const tab = await context.newPage();
+  await tab.goto(linkPath(mail.link));
+  await expect(tab.getByTestId('email-verified')).toBeVisible();
+  const save = tab.getByRole('dialog', { name: 'Save this bouquet' });
   await expect(save).toBeVisible({ timeout: 30_000 });
-  await expect(page).toHaveURL(/\/en\/builder$/);
-  await expect(page.getByLabel(/2 of 6 stems/).first()).toBeVisible();
+  await expect(tab).toHaveURL(/\/en\/builder$/);
+  await expect(tab.getByLabel(/2 of 6 stems/).first()).toBeVisible();
   await save.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await expect(tab.getByText(/Saved/).first()).toBeVisible();
 });
