@@ -1,4 +1,8 @@
-import type { Order as OrderDto, OrderSummary } from '@bloom-builder/shared';
+import {
+  customerStatusHistory,
+  type Order as OrderDto,
+  type OrderSummary,
+} from '@bloom-builder/shared';
 import type { Request } from 'express';
 import type { SnapshotStorage } from '../snapshots/snapshot-storage';
 import type { LeanOrder } from './order.schema';
@@ -81,7 +85,11 @@ export function toOrderDto(o: LeanOrder, snapshotUrl: SnapshotUrl): OrderDto {
       paidAt: o.payment.paidAt ? o.payment.paidAt.toISOString() : null,
     },
     reservationExpiresAt: o.reservationExpiresAt.toISOString(),
-    statusHistory: o.statusHistory.map((h) => ({ status: h.status, at: h.at.toISOString() })),
+    // The customer's timeline follows the current status; reverts stay in the back office (M5.1).
+    statusHistory: customerStatusHistory(o.statusHistory).map((h) => ({
+      status: h.status,
+      at: h.at.toISOString(),
+    })),
     createdAt: o.createdAt.toISOString(),
   };
 }

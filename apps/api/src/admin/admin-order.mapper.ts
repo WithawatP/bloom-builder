@@ -100,6 +100,7 @@ export function toAdminOrder(
         at: h.at.toISOString(),
         by: actor.by,
         byName: actor.adminId ? (extras.adminNames.get(actor.adminId) ?? null) : null,
+        type: h.type ?? 'change',
         note: h.note ?? null,
       };
     }),

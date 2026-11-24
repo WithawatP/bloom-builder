@@ -23,6 +23,7 @@ import {
   PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
   REFUND_STATUSES,
+  STATUS_ENTRY_TYPES,
 } from './order';
 import { presetNameSchema, presetSchema, slotIndexSchema } from './preset';
 import { localeSchema, userNameSchema, userRoleSchema } from './user';
@@ -120,7 +121,9 @@ export const adminStatusEntrySchema = z.object({
   by: z.enum(STATUS_ACTOR_KINDS),
   /** The admin's name when `by` is `admin`. */
   byName: z.string().nullable(),
-  /** Cancel reason. */
+  /** `revert`: an admin stepped the order back to `status` (M5.1); hidden from the customer. */
+  type: z.enum(STATUS_ENTRY_TYPES),
+  /** Why: a cancel or revert reason. */
   note: z.string().nullable(),
 });
 export type AdminStatusEntry = z.infer<typeof adminStatusEntrySchema>;
@@ -184,6 +187,17 @@ export const updateOrderStatusRequestSchema = z
     path: ['reason'],
   });
 export type UpdateOrderStatusRequest = z.input<typeof updateOrderStatusRequestSchema>;
+
+/**
+ * PATCH /admin/orders/:id/revert (M5.1 "แก้ไขสถานะ"): one step back from `from` (see
+ * `previousOrderStatus` — never to pending_payment, never out of cancelled/expired), with a reason.
+ * Same conflict rule as a step forward: 409 ORDER_STATUS_CONFLICT when the order moved meanwhile.
+ */
+export const revertOrderStatusRequestSchema = z.strictObject({
+  from: orderStatusSchema,
+  reason: z.string().trim().min(1).max(ORDER_CANCEL_REASON_MAX),
+});
+export type RevertOrderStatusRequest = z.input<typeof revertOrderStatusRequestSchema>;
 
 /** PATCH /admin/orders/:id/refund — the money was given back by hand (Stripe refunds are M7). */
 export const markOrderRefundedRequestSchema = z.strictObject({

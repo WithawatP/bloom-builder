@@ -71,6 +71,42 @@ export function nextOrderStatus(status: OrderStatus): OrderStatus | null {
   return i >= 0 && i < ORDER_STATUS_FLOW.length - 1 ? ORDER_STATUS_FLOW[i + 1]! : null;
 }
 
+/**
+ * The status an admin can step the order back to (M5.1 "แก้ไขสถานะ"), or null. One step at a time,
+ * never back to `pending_payment` (so not from `paid`), and a cancelled or expired order stays so.
+ */
+export function previousOrderStatus(status: OrderStatus): OrderStatus | null {
+  const i = (ORDER_STATUS_FLOW as readonly OrderStatus[]).indexOf(status);
+  return i >= 1 ? ORDER_STATUS_FLOW[i - 1]! : null;
+}
+
+/**
+ * Kind of a statusHistory entry: `change` (checkout, payment, expiry, an admin's step forward or
+ * cancel) or `revert` (an admin stepped the status back; its `status` is the one it went back to).
+ */
+export const STATUS_ENTRY_TYPES = ['change', 'revert'] as const;
+export type StatusEntryType = (typeof STATUS_ENTRY_TYPES)[number];
+
+/**
+ * The history a customer sees (M5.1): it follows the current status and never shows a revert.
+ * Replays the entries — a revert to S drops what came after the last S — so an order stepped back
+ * from out_for_delivery to preparing reads pending_payment → paid → preparing.
+ */
+export function customerStatusHistory<T extends { status: OrderStatus; type?: StatusEntryType }>(
+  history: readonly T[],
+): T[] {
+  const kept: T[] = [];
+  for (const entry of history) {
+    if (entry.type !== 'revert') {
+      kept.push(entry);
+      continue;
+    }
+    const last = kept.findLastIndex((e) => e.status === entry.status);
+    if (last >= 0) kept.length = last + 1;
+  }
+  return kept;
+}
+
 export const CANCELLABLE_ORDER_STATUSES = [
   'paid',
   'preparing',

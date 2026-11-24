@@ -13,6 +13,8 @@ import {
   REFUND_STATUSES,
   type RefundStatus,
   type SlotIndex,
+  STATUS_ENTRY_TYPES,
+  type StatusEntryType,
 } from '@bloom-builder/shared';
 import { type HydratedDocument, Types } from 'mongoose';
 import { LocalizedTextProp, LocalizedTextPropSchema } from '../common/localized-text.schema';
@@ -148,7 +150,11 @@ export class StatusHistoryEntry {
   @Prop({ type: String, required: true })
   by: StatusActor;
 
-  /** Why (an admin's cancel reason). */
+  /** `revert`: an admin stepped the order back to `status` (M5.1). Absent on older entries. */
+  @Prop({ type: String, enum: STATUS_ENTRY_TYPES, default: 'change' })
+  type?: StatusEntryType;
+
+  /** Why (an admin's cancel or revert reason). */
   @Prop({ type: String, default: null })
   note?: string | null;
 }

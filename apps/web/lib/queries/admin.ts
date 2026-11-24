@@ -27,6 +27,7 @@ import type {
   UpdateDeliveryZoneRequest,
   UpdateFlowerRequest,
   UpdateOptionRequest,
+  RevertOrderStatusRequest,
   UpdateOrderStatusRequest,
 } from '@bloom-builder/shared';
 import {
@@ -144,6 +145,13 @@ export function useUpdateOrderStatus(id: string) {
       return order;
     },
   };
+}
+
+/** "แก้ไขสถานะ" (M5.1): one step back with a reason. Stock is untouched. */
+export function useRevertOrderStatus(id: string) {
+  return useOrderMutation((body: RevertOrderStatusRequest) =>
+    authFetch<AdminOrder>(`/admin/orders/${id}/revert`, { method: 'PATCH', json: body }),
+  );
 }
 
 export function useMarkRefunded(id: string) {

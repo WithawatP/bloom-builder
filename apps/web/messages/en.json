@@ -708,7 +708,18 @@
         "customer": "by the customer",
         "payment": "by the payment provider",
         "system": "by the system (timeout)"
-      }
+      },
+      "moveTitle": "Change the status of {orderNo}?",
+      "moveBody": "From “{from}” → “{to}”. The customer sees the new status on their order at once.",
+      "more": "More",
+      "revert": "Correct status",
+      "revertTitle": "Correct the status of {orderNo}",
+      "revertBody": "Step back from “{from}” to “{to}” — one step at a time, for a status changed by mistake. The customer sees the current status; the history with your reason stays in the back office.",
+      "revertConfirm": "Back to “{status}”",
+      "revertPlaceholder": "e.g. Pressed by mistake, the driver has not left yet",
+      "revertReasonRequired": "Give a reason before stepping back",
+      "reverted": "Back to “{status}”",
+      "revertedTo": "Stepped back to"
     },
     "print": {
       "back": "Back to the order",

@@ -42,6 +42,7 @@ const ADMIN_ROUTES: [method: 'get' | 'post' | 'patch' | 'delete', path: string][
   ['get', '/admin/orders'],
   ['get', `/admin/orders/${ID}`],
   ['patch', `/admin/orders/${ID}/status`],
+  ['patch', `/admin/orders/${ID}/revert`],
   ['patch', `/admin/orders/${ID}/refund`],
   ['get', '/admin/flowers'],
   ['post', '/admin/flowers'],
@@ -249,6 +250,92 @@ describe('back office (e2e)', () => {
       expect(
         (await getOrder(id)).statusHistory.filter((h) => h.status === 'preparing'),
       ).toHaveLength(1);
+    });
+
+    it('steps back one status with a reason; the customer never sees the revert (M5.1)', async () => {
+      const id = await paidOrder();
+      const revert = (body: object) =>
+        http().patch(`/admin/orders/${id}/revert`).set(asAdmin()).send(body);
+
+      // Never back to pending_payment.
+      const fromPaid = await revert({ from: 'paid', reason: 'กดผิด' }).expect(400);
+      expect((fromPaid.body as ApiError).code).toBe(ErrorCode.ORDER_TRANSITION_INVALID);
+
+      await move(id, { from: 'paid', status: 'preparing' }).expect(200);
+      await move(id, { from: 'preparing', status: 'out_for_delivery' }).expect(200);
+
+      // A reason is required.
+      await revert({ from: 'out_for_delivery' }).expect(400);
+      await revert({ from: 'out_for_delivery', reason: '   ' }).expect(400);
+
+      const back = (
+        await revert({ from: 'out_for_delivery', reason: 'กดผิด รถยังไม่ออก' }).expect(200)
+      ).body as AdminOrder;
+      expect(back.status).toBe('preparing');
+      expect(back.statusHistory.at(-1)).toMatchObject({
+        status: 'preparing',
+        type: 'revert',
+        by: 'admin',
+        byName: 'แอดมินทดสอบ',
+        note: 'กดผิด รถยังไม่ออก',
+      });
+      // The admin keeps the full history, forward steps included.
+      expect(back.statusHistory.map((h) => [h.status, h.type])).toEqual([
+        ['pending_payment', 'change'],
+        ['paid', 'change'],
+        ['preparing', 'change'],
+        ['out_for_delivery', 'change'],
+        ['preparing', 'revert'],
+      ]);
+
+      // A stale revert (double submit, or the order moved meanwhile) → 409 with the current status.
+      const stale = await revert({ from: 'out_for_delivery', reason: 'อีกครั้ง' }).expect(409);
+      expect(stale.body).toMatchObject({
+        code: ErrorCode.ORDER_STATUS_CONFLICT,
+        details: { current: 'preparing' },
+      });
+
+      // The customer's timeline follows the current status, without the revert.
+      const mine = (await http().get(`/me/orders/${id}`).set(asCustomer()).expect(200))
+        .body as Order;
+      expect(mine.status).toBe('preparing');
+      expect(mine.statusHistory.map((h) => h.status)).toEqual([
+        'pending_payment',
+        'paid',
+        'preparing',
+      ]);
+      expect(mine.statusHistory[2]!.at).toBe(back.statusHistory[2]!.at);
+
+      // Forward again works as before.
+      await move(id, { from: 'preparing', status: 'out_for_delivery' }).expect(200);
+    });
+
+    it('two concurrent reverts: exactly one wins; cancelled and expired cannot be reverted', async () => {
+      const id = await paidOrder();
+      await move(id, { from: 'paid', status: 'preparing' }).expect(200);
+      const results = await Promise.all(
+        [1, 2].map(() =>
+          http()
+            .patch(`/admin/orders/${id}/revert`)
+            .set(asAdmin())
+            .send({ from: 'preparing', reason: 'กดซ้อน' }),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      const order = await getOrder(id);
+      expect(order.status).toBe('paid');
+      expect(order.statusHistory.filter((h) => h.type === 'revert')).toHaveLength(1);
+
+      await move(id, { from: 'paid', status: 'cancelled', reason: 'ลูกค้าขอยกเลิก' }).expect(200);
+      for (const from of ['cancelled', 'expired'] as const) {
+        const res = await http()
+          .patch(`/admin/orders/${id}/revert`)
+          .set(asAdmin())
+          .send({ from, reason: 'กู้คืน' })
+          .expect(400);
+        expect((res.body as ApiError).code).toBe(ErrorCode.ORDER_TRANSITION_INVALID);
+      }
+      expect((await getOrder(id)).status).toBe('cancelled');
     });
 
     it('cancelling needs a reason, returns the stems to their lots and flags a refund', async () => {

@@ -121,7 +121,7 @@ test('admin receives a lot → the shop’s stock goes up', async ({ page, reque
   await expect.poll(() => stockOf(request, api, flower.id)).toBe(before + 7);
 });
 
-test('admin moves an order one step → the customer sees it in the timeline', async ({
+test('admin moves an order (confirmed) and steps it back → the customer sees the current status', async ({
   page,
   browser,
   request,
@@ -134,11 +134,34 @@ test('admin moves an order one step → the customer sees it in the timeline', a
 
   // Found by its number in the list, opened from there.
   await page.getByRole('searchbox', { name: 'Search orders' }).fill(order.orderNo);
+  // The search lands in the URL after a debounce (router.replace): wait for it, or it can replace
+  // the order page the click just opened.
+  await expect(page).toHaveURL(new RegExp(`q=${order.orderNo}`));
   await page.getByRole('link', { name: order.orderNo }).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(order.orderNo);
+  // Every step forward asks first (M5.1).
   await page.getByRole('button', { name: 'Start arranging' }).click();
+  const confirm = page.getByRole('dialog', { name: `Change the status of ${order.orderNo}?` });
+  await expect(confirm).toContainText('From “Paid” → “Preparing”');
+  await confirm.getByRole('button', { name: 'Start arranging' }).click();
   await expect(page.getByText('Moved to “Preparing”')).toBeVisible();
+  await page.getByRole('button', { name: 'Out for delivery' }).click();
+  await page
+    .getByRole('dialog', { name: `Change the status of ${order.orderNo}?` })
+    .getByRole('button', { name: 'Out for delivery' })
+    .click();
+  await expect(page.getByText('Moved to “Out for delivery”')).toBeVisible();
+
+  // Pressed by mistake: ⋯ → Correct status, one step back with a reason.
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Correct status' }).click();
+  const revert = page.getByRole('dialog', { name: `Correct the status of ${order.orderNo}` });
+  await revert.getByRole('button', { name: 'Back to “Preparing”' }).click();
+  await expect(revert.getByText('Give a reason before stepping back')).toBeVisible();
+  await revert.getByLabel('Reason').fill('Pressed by mistake');
+  await revert.getByRole('button', { name: 'Back to “Preparing”' }).click();
   await expect(page.getByRole('button', { name: 'Out for delivery' })).toBeVisible();
+  await expect(page.getByText('“Pressed by mistake”')).toBeVisible();
 
   const customer = await (await browser.newContext()).newPage();
   // A second browser context (the customer) needs the same reroute to the e2e api as fixtures.ts.
@@ -149,6 +172,9 @@ test('admin moves an order one step → the customer sees it in the timeline', a
     );
   await signIn(customer, order.email, order.password, `/account/orders/${order.orderId}`);
   await expect(customer.getByText('Preparing').first()).toBeVisible();
+  // The customer's timeline follows the current status: no revert, nothing about the mistake.
+  await expect(customer.getByText('Pressed by mistake')).toHaveCount(0);
+  await expect(customer.getByText('Stepped back to')).toHaveCount(0);
   await customer.context().close();
 });
 

@@ -30,6 +30,7 @@ import {
   dashboardSchema,
   ErrorCode,
   markOrderRefundedRequestSchema,
+  revertOrderStatusRequestSchema,
   updateAdminPresetRequestSchema,
   updateCustomerRequestSchema,
   updateOrderStatusRequestSchema,
@@ -106,6 +107,25 @@ export class AdminOrdersController {
     @Req() req: Request,
   ): Promise<AdminOrder> {
     return this.orders.updateStatus(id, body, admin.id, snapshotUrls(this.snapshots, req));
+  }
+
+  /** "แก้ไขสถานะ": one step back with a reason (never to pending_payment, never out of cancelled/expired). */
+  @Patch(':id/revert')
+  @ApiZodResponse(HttpStatus.OK, adminOrderSchema)
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.ORDER_TRANSITION_INVALID,
+  )
+  @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
+  @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.ORDER_STATUS_CONFLICT)
+  revertStatus(
+    @CurrentUser() admin: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @ZodBody(revertOrderStatusRequestSchema) body: z.output<typeof revertOrderStatusRequestSchema>,
+    @Req() req: Request,
+  ): Promise<AdminOrder> {
+    return this.orders.revertStatus(id, body, admin.id, snapshotUrls(this.snapshots, req));
   }
 
   /** The money was given back by hand. */

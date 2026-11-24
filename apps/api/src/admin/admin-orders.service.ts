@@ -11,6 +11,8 @@ import {
   isCancellableStatus,
   nextOrderStatus,
   type OrderStatus,
+  previousOrderStatus,
+  type revertOrderStatusRequestSchema,
   todayInBusinessTz,
   toBusinessDate,
   type updateOrderStatusRequestSchema,
@@ -35,6 +37,7 @@ import {
 
 type ListQuery = z.output<typeof adminOrderListQuerySchema>;
 type StatusBody = z.output<typeof updateOrderStatusRequestSchema>;
+type RevertBody = z.output<typeof revertOrderStatusRequestSchema>;
 
 /** Reservations that never became orders: hidden from the list unless asked for. */
 const HIDDEN_BY_DEFAULT: OrderStatus[] = ['pending_payment', 'expired'];
@@ -182,17 +185,64 @@ export class AdminOrdersService {
       if (order && cancelling) await this.allocator.restore(order.lotAllocations, session);
       return order;
     });
-    if (!updated) {
-      const current = await this.orders.findById(_id, { status: 1 }).lean<LeanOrder>();
-      if (!current) throw notFound('Order');
+    if (!updated) throw await this.conflict(_id);
+    return this.describe(updated, snapshotUrl);
+  }
+
+  /**
+   * "แก้ไขสถานะ" (M5.1): one step back from `body.from`, with a reason, recorded as a `revert` entry.
+   * Never back to pending_payment, never out of cancelled/expired (previousOrderStatus). Stock is
+   * untouched — every status it can go between holds the same stems. Conditional on `from` like a
+   * step forward, so a double submit or a second admin gets 409 ORDER_STATUS_CONFLICT.
+   */
+  async revertStatus(
+    id: string,
+    body: RevertBody,
+    adminId: string,
+    snapshotUrl: SnapshotUrl,
+    now: Date = new Date(),
+  ): Promise<AdminOrder> {
+    const to = previousOrderStatus(body.from);
+    if (!to) {
       throw new ApiException(
-        HttpStatus.CONFLICT,
-        ErrorCode.ORDER_STATUS_CONFLICT,
-        `The order is ${current.status} now`,
-        { current: current.status },
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.ORDER_TRANSITION_INVALID,
+        `An order in ${body.from} cannot be stepped back`,
       );
     }
+    const _id = new Types.ObjectId(id);
+    const updated = await this.orders
+      .findOneAndUpdate(
+        { _id, status: body.from },
+        {
+          $set: { status: to },
+          $push: {
+            statusHistory: {
+              status: to,
+              at: now,
+              by: `admin:${adminId}`,
+              type: 'revert',
+              note: body.reason,
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .lean<LeanOrder>();
+    if (!updated) throw await this.conflict(_id);
     return this.describe(updated, snapshotUrl);
+  }
+
+  /** 404, or 409 ORDER_STATUS_CONFLICT with the status the order is in now. */
+  private async conflict(_id: Types.ObjectId): Promise<ApiException> {
+    const current = await this.orders.findById(_id, { status: 1 }).lean<LeanOrder>();
+    if (!current) return notFound('Order');
+    return new ApiException(
+      HttpStatus.CONFLICT,
+      ErrorCode.ORDER_STATUS_CONFLICT,
+      `The order is ${current.status} now`,
+      { current: current.status },
+    );
   }
 
   /** The money was given back by hand (refunds through Stripe are M7). */
