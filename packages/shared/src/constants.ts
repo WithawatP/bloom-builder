@@ -62,6 +62,42 @@ export const MAX_ADDRESSES_PER_USER = 10;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
+// ---- email links (M5.2, docs/SPEC.md §2 `emailTokens` / `adminInvites`) ----
+
+/** A sign-up must be confirmed from its email link before the account can sign in. */
+export const EMAIL_VERIFY_TTL_HOURS = 24;
+/** "Forgot password" links. */
+export const PASSWORD_RESET_TTL_MINUTES = 60;
+/** Back-office invitations. */
+export const ADMIN_INVITE_TTL_DAYS = 7;
+/** Accounts never confirmed are deleted this long after signing up (a TTL index). */
+export const UNVERIFIED_ACCOUNT_TTL_DAYS = 7;
+
+export interface RateLimitRule {
+  limit: number;
+  windowSeconds: number;
+}
+
+/**
+ * Abuse limits (M5.2), counted in MongoDB so they hold across serverless instances. A request over
+ * a limit gets 429 RATE_LIMITED with `details.retryAfterSeconds`.
+ */
+export const RATE_LIMITS = {
+  /** POST /auth/login. */
+  loginPerIp: { limit: 30, windowSeconds: 15 * 60 },
+  loginPerEmail: { limit: 10, windowSeconds: 15 * 60 },
+  /** POST /auth/register (new accounts). */
+  registerPerIp: { limit: 10, windowSeconds: 60 * 60 },
+  /**
+   * Every email the shop sends to one address (sign-up, resend, forgot password, invitation):
+   * one per minute and at most 5 an hour…
+   */
+  emailCooldown: { limit: 1, windowSeconds: 60 },
+  emailPerAddress: { limit: 5, windowSeconds: 60 * 60 },
+  /** …and at most 20 an hour asked for from one IP address. */
+  emailPerIp: { limit: 20, windowSeconds: 60 * 60 },
+} as const satisfies Record<string, RateLimitRule>;
+
 /**
  * Business time zone for calendar dates (delivery dates, lot expiry dates).
  * Bangkok has no DST, so the offset is fixed.
