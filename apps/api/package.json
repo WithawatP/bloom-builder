@@ -13,6 +13,7 @@
     "cleanup:demo": "ts-node --transpile-only src/scripts/cleanup-demo.main.ts",
     "restock": "ts-node --transpile-only src/scripts/restock.main.ts",
     "db:copy": "ts-node --transpile-only src/scripts/db-copy.main.ts",
+    "migrate:email-verified": "ts-node --transpile-only src/scripts/email-verified.main.ts",
     "migrate:snapshot-keys": "ts-node --transpile-only src/scripts/snapshot-keys.main.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",

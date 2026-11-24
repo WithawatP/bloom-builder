@@ -10,6 +10,7 @@ import {
   registerUser,
   type TestContext,
   uniqueEmail,
+  verifyEmail,
 } from './utils/test-app';
 
 describe('auth (e2e)', () => {
@@ -31,14 +32,23 @@ describe('auth (e2e)', () => {
   }
 
   describe('POST /auth/register', () => {
-    it('creates a customer, returns an access token and sets an httpOnly refresh cookie', async () => {
+    it('creates an unconfirmed customer, emails a link, and signs in only when it is opened (M5.2)', async () => {
       const email = uniqueEmail();
       const res = await http()
         .post('/auth/register')
         .send({ email: email.toUpperCase(), password: 'correct horse battery', name: 'Jane' })
         .expect(201);
-      const body = res.body as AuthResponse;
+      expect(res.body).toEqual({ email });
+      expect(refreshCookieOf(res)).toBeUndefined();
 
+      const stored = await ctx.connection
+        .collection('users')
+        .findOne({ email }, { projection: { passwordHash: 1, emailVerifiedAt: 1 } });
+      expect(stored?.passwordHash).toMatch(/^\$argon2id\$/);
+      expect(stored?.emailVerifiedAt).toBeNull();
+
+      const verified = await verifyEmail(ctx, email);
+      const body = verified.body as AuthResponse;
       expect(body.tokenType).toBe('Bearer');
       expect(body.expiresIn).toBe(900);
       expect(body.user).toMatchObject({
@@ -51,17 +61,12 @@ describe('auth (e2e)', () => {
       });
       expect(JSON.stringify(body)).not.toContain('passwordHash');
 
-      const cookie = (res.headers['set-cookie'] as unknown as string[]).find((c) =>
+      const cookie = (verified.headers['set-cookie'] as unknown as string[]).find((c) =>
         c.startsWith('bb_refresh='),
       );
       expect(cookie).toMatch(/HttpOnly/i);
       expect(cookie).toMatch(/Path=\/auth/);
       expect(cookie).toMatch(/SameSite=Lax/i);
-
-      const stored = await ctx.connection
-        .collection('users')
-        .findOne({ email }, { projection: { passwordHash: 1 } });
-      expect(stored?.passwordHash).toMatch(/^\$argon2id\$/);
     });
 
     it('rejects a duplicate email (case-insensitive) with 409 EMAIL_TAKEN', async () => {

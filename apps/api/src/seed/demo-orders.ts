@@ -231,6 +231,7 @@ export async function seedDemoOrders(
             },
           ],
           isDisabled: false,
+          emailVerifiedAt: joined,
           createdAt: joined,
           updatedAt: joined,
         },

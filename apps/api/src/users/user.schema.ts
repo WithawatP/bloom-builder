@@ -94,9 +94,34 @@ export class User {
   @Prop({ type: Boolean, required: true, default: false })
   isDisabled: boolean;
 
+  /**
+   * (M5.2) When the address was confirmed (email link, password reset or an invitation). Null =
+   * not yet: the account cannot sign in. Accounts from before M5.2 were migrated as confirmed
+   * (`pnpm --filter api migrate:email-verified`).
+   */
+  @Prop({ type: Date, default: null })
+  emailVerifiedAt: Date | null;
+
+  /**
+   * (M5.2) Set on sign-up, removed when the email is confirmed: a TTL index deletes accounts never
+   * confirmed by then (UNVERIFIED_ACCOUNT_TTL_DAYS) — works on any host, no cron needed.
+   */
+  @Prop({ type: Date })
+  unverifiedExpiresAt?: Date;
+
+  /** (M5.2) When the current admin role was given; null for customers. */
+  @Prop({ type: Date, default: null })
+  adminSince: Date | null;
+
+  /** (M5.2) The admin whose invitation made this account an admin; null for the seeded admin. */
+  @Prop({ type: Types.ObjectId, default: null })
+  adminInvitedBy: Types.ObjectId | null;
+
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type UserDocument = HydratedDocument<User>;
 export const UserSchema = SchemaFactory.createForClass(User);
+UserSchema.index({ unverifiedExpiresAt: 1 }, { expireAfterSeconds: 0 });
+UserSchema.index({ role: 1 });

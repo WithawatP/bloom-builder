@@ -213,6 +213,17 @@ export async function runSeed(
     );
   }
 
+  // (M5.2) Seeded accounts count as confirmed; the seeded admin has been one since it was made.
+  const seededEmails = accounts.map((a) => a.email);
+  await users.updateMany(
+    { email: { $in: seededEmails }, emailVerifiedAt: null },
+    { $set: { emailVerifiedAt: new Date() }, $unset: { unverifiedExpiresAt: 1 } },
+  );
+  await users.collection.updateMany(
+    { email: { $in: seededEmails }, role: 'admin', adminSince: null },
+    [{ $set: { adminSince: '$createdAt' } }],
+  );
+
   const [flowerCount, lotCount, optionCount, zoneCount, userCount] = await Promise.all([
     flowers.countDocuments({ slug: { $in: SEED_FLOWERS.map((f) => f.slug) } }),
     lots.countDocuments({ note: /^\[seed\] / }),
