@@ -8,6 +8,7 @@ import {
   Menu,
   ReceiptText,
   Scroll,
+  ShieldCheck,
   Store,
   Truck,
   UserRound,
@@ -35,6 +36,7 @@ const NAV = [
   { key: 'customers', href: adminRoutes.customers, icon: Users },
   { key: 'presets', href: adminRoutes.presets, icon: Bookmark },
   { key: 'delivery', href: adminRoutes.delivery, icon: Truck },
+  { key: 'team', href: adminRoutes.team, icon: ShieldCheck },
 ] as const;
 
 type NavKey = (typeof NAV)[number]['key'];
