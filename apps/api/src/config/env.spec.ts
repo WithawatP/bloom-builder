@@ -39,7 +39,6 @@ describe('validateEnv', () => {
       SNAPSHOT_DIR: expect.stringMatching(/storage[\\/]snapshots$/),
       BREVO_API_KEY: 'xkeysib-abc',
       EMAIL_FROM: 'bloom.builder.shop@gmail.com',
-      EMAIL_FROM_NAME: 'Bloom Builder',
       RATE_LIMITS_ENABLED: true,
       OWNER_EMAIL: 'owner@example.com',
     });

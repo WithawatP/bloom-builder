@@ -27,6 +27,7 @@
 | Deploy | Vercel (web) + Railway/Render (api) + MongoDB Atlas |
 | ภาษา | ไทย + อังกฤษ |
 | 3D assets | สร้างใน **Blender ผ่าน blender-mcp** (ฟรี) |
+| ชื่อร้าน | (M5.4) **laidokk** (ตัวเล็กทั้งหมด ไทยและอังกฤษใช้เหมือนกัน) = `BRAND_NAME` ใน `packages/shared/src/constants.ts` · ไฟล์แปลใช้ตัวแปร `{brand}` (เติมครั้งเดียวใน `apps/web/i18n/request.ts`) · อีเมล (หัวเรื่อง เนื้อหา ชื่อผู้ส่ง) ใช้ค่าเดียวกัน ไม่มี env ชื่อผู้ส่ง · ชื่อภายในคงเดิม: package `@bloom-builder/*`, database `bloom-builder-*`, cookie `bb_refresh`, key `bb_*` ใน storage, prefix เลข order `BB-`, ชื่อ repo/โฟลเดอร์ · โลโก้ (ดอก low-poly ในวงกลม cloud) ไม่มีตัวอักษรจึงคงเดิม |
 
 ### สมมติฐานที่ใช้ไปก่อน (แก้ได้)
 - **A1** "6 ดอก" = 6 ก้านรวมกัน (ดอกชนิดเดียวกันซ้ำได้) · **ข้อความบนหน้าจอใช้หน่วย "ดอก" เสมอ** (M4.3: "6 ดอก", "3 / 6 ดอก", "ในช่อนี้ · 6 ดอก") ส่วนในโค้ดยังเรียก stem
@@ -40,7 +41,6 @@
 
 ### ยังเปิดอยู่
 - [ ] รายชื่อดอกไม้ชนิดแรก + สีหลักของแต่ละดอก
-- [ ] ชื่อแบรนด์/โลโก้ (ตอนนี้ใช้ชื่อชั่วคราว "Bloom Builder")
 
 ---
 
@@ -561,7 +561,7 @@ STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (ว่าง = ดิสก์ local ตอน dev)
 WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้ · (M5.2) ลิงก์ในอีเมลใช้ Origin ของคำขอถ้าอยู่ในรายการนี้ (dev:lan บนมือถือได้ลิงก์ที่เปิดบนมือถือได้) ไม่งั้นใช้ตัวแรก
-BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   EMAIL_FROM_NAME=Bloom Builder
+BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   # ชื่อผู้ส่ง = BRAND_NAME (shared) ไม่มี env
                                  # (M5.2) Brevo เป็นตัวส่งเดียวทั้ง dev และ production · ขาด BREVO_API_KEY/EMAIL_FROM = api ไม่ยอมเริ่ม (บอกว่าขาดตัวไหน)
                                  # NODE_ENV=test (jest, Playwright) เท่านั้นที่ใช้ TestOutbox ในหน่วยความจำแทน (ไม่ส่งจริง ไม่พิมพ์ลง terminal) + GET /dev/outbox · เลือกผ่าน env อื่นไม่ได้
 OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)

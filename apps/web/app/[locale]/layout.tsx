@@ -1,3 +1,4 @@
+import { BRAND_NAME } from '@bloom-builder/shared';
 import type { Metadata } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -25,6 +26,14 @@ export async function generateMetadata({ params }: LayoutProps<'/[locale]'>): Pr
   return {
     title: { default: t('title'), template: t('titleTemplate', { page: '%s' }) },
     description: t('description'),
+    applicationName: BRAND_NAME,
+    openGraph: {
+      type: 'website',
+      siteName: BRAND_NAME,
+      title: t('title'),
+      description: t('description'),
+      locale: locale === 'th' ? 'th_TH' : 'en_US',
+    },
   };
 }
 

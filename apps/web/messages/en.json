@@ -1,7 +1,7 @@
 {
   "Metadata": {
-    "title": "Bouquet Room",
-    "titleTemplate": "{page} · Bouquet Room",
+    "title": "{brand}",
+    "titleTemplate": "{page} · {brand}",
     "description": "Arrange your own bouquet stem by stem in 3D, delivered in Bangkok and Pathum Thani"
   },
   "Common": {
@@ -17,7 +17,7 @@
     "optional": "Optional"
   },
   "Brand": {
-    "name": "Bouquet Room"
+    "name": "{brand}"
   },
   "Nav": {
     "label": "Main menu",
@@ -323,7 +323,7 @@
     "checkBody": "We sent a confirmation link to <b>{email}</b>. Open it within {hours} hours to start.",
     "checkContinue": "Once confirmed we'll take you back to your bouquet, on any device.",
     "spamTitle": "No email?",
-    "spamBody": "Look in your spam or promotions folder too. It comes from Bloom Builder.",
+    "spamBody": "Look in your spam or promotions folder too. It comes from {brand}.",
     "resend": "Send again",
     "resendIn": "Send again in {seconds} s",
     "resent": "Sent a new email",
@@ -648,7 +648,7 @@
     },
     "shell": {
       "title": "Back office",
-      "subtitle": "Bloom Builder",
+      "subtitle": "{brand}",
       "backToShop": "Back to the shop",
       "logout": "Sign out",
       "forbiddenTitle": "This page is for shop staff",
@@ -815,7 +815,7 @@
       "title": "Arrangement sheet",
       "hint": "Prints on one A4 page (the menu and buttons are left out)",
       "print": "Print",
-      "sheet": "Arrangement sheet · Bloom Builder",
+      "sheet": "Arrangement sheet · {brand}",
       "slot": "Slot {slot}",
       "snapshotAlt": "Bouquet",
       "flowers": "Flowers ({count, plural, one {# stem} other {# stems}})",

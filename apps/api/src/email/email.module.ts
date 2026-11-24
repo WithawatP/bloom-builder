@@ -1,4 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+import { BRAND_NAME } from '@bloom-builder/shared';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import { BrevoEmailProvider } from './brevo-email.provider';
@@ -34,7 +35,8 @@ export class EmailModule {
             new BrevoEmailProvider({
               apiKey: config.get('BREVO_API_KEY', { infer: true }),
               fromEmail: config.get('EMAIL_FROM', { infer: true }),
-              fromName: config.get('EMAIL_FROM_NAME', { infer: true }),
+              // The sender name is the shop name (BRAND_NAME, M5.4), not an env var.
+              fromName: BRAND_NAME,
             }),
         },
         EmailService,

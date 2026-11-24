@@ -1,8 +1,9 @@
-import type {
-  ApiError,
-  AuthResponse,
-  EmailSentResponse,
-  VerifyEmailResponse,
+import {
+  type ApiError,
+  type AuthResponse,
+  BRAND_NAME,
+  type EmailSentResponse,
+  type VerifyEmailResponse,
 } from '@bloom-builder/shared';
 import { Types } from 'mongoose';
 import request from 'supertest';
@@ -69,7 +70,7 @@ describe('account emails (e2e)', () => {
 
       const sent = outbox(ctx).last(email, 'verify_email')!;
       expect(sent.locale).toBe('en');
-      expect(sent.subject).toBe('Confirm your email · Bloom Builder');
+      expect(sent.subject).toBe(`Confirm your email · ${BRAND_NAME}`);
       expect(sent.link).toMatch(/^http:\/\/localhost:3000\/en\/verify-email\?token=[\w-]{43}$/);
       expect(sent.html).toContain(sent.link.replace(/&/g, '&amp;'));
       expect(sent.text).toContain(sent.link);
@@ -183,7 +184,7 @@ describe('account emails (e2e)', () => {
       await signUp(lan, { locale: 'th' }).set('Origin', 'http://192.168.1.20:3000').expect(201);
       const th = outbox(ctx).last(lan, 'verify_email')!;
       expect(th.link).toMatch(/^http:\/\/192\.168\.1\.20:3000\/th\/verify-email\?token=/);
-      expect(th.subject).toBe('ยืนยันอีเมลของคุณ · Bloom Builder');
+      expect(th.subject).toBe(`ยืนยันอีเมลของคุณ · ${BRAND_NAME}`);
       expect(th.html).toContain('lang="th"');
 
       const evil = uniqueEmail('evil');

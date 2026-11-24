@@ -1,4 +1,4 @@
-import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
+import { type AuthResponse, BRAND_NAME, type CatalogResponse } from '@bloom-builder/shared';
 import { lastEmail, linkPath, signUp } from './accounts';
 import { seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
@@ -54,7 +54,7 @@ test('guest → Order → sign up → confirm in another tab → checkout with t
   await expect(page).toHaveURL(/\/en\/login/);
 
   const mail = await lastEmail(request, api, email, 'verify_email');
-  expect(mail.subject).toBe('Confirm your email · Bloom Builder');
+  expect(mail.subject).toBe(`Confirm your email · ${BRAND_NAME}`);
   const tab = await context.newPage();
   await tab.goto(linkPath(mail.link));
   await expect(tab.getByTestId('email-verified')).toContainText('Welcome, Email Orderer');

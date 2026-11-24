@@ -30,8 +30,6 @@ export interface Env {
   BREVO_API_KEY: string;
   /** Sender address verified in Brevo (a Gmail address works without an own domain). */
   EMAIL_FROM: string;
-  /** Sender name shown in the inbox. */
-  EMAIL_FROM_NAME: string;
   /** Abuse limits (RATE_LIMITS in shared). `false` only outside production (tests, Playwright). */
   RATE_LIMITS_ENABLED: boolean;
   /**
@@ -202,7 +200,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     SNAPSHOT_DIR: snapshotDir,
     BREVO_API_KEY: brevoKey,
     EMAIL_FROM: emailFrom,
-    EMAIL_FROM_NAME: str(raw, 'EMAIL_FROM_NAME') || 'Bloom Builder',
     RATE_LIMITS_ENABLED: rateLimits !== 'off',
     OWNER_EMAIL: ownerEmail,
   };

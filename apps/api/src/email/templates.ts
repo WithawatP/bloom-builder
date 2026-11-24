@@ -5,6 +5,7 @@
 // Thai/Latin faces.
 import {
   ADMIN_INVITE_TTL_DAYS,
+  BRAND_NAME as BRAND,
   EMAIL_VERIFY_TTL_HOURS,
   type Locale,
   PASSWORD_RESET_TTL_MINUTES,
@@ -36,18 +37,15 @@ export interface TemplateData {
   link: string;
 }
 
-const BRAND = 'Bloom Builder';
-
 const COMMON = {
   th: {
     fallback: 'ถ้ากดปุ่มไม่ได้ คัดลอกลิงก์นี้ไปเปิดในเบราว์เซอร์',
-    footer: 'อีเมลนี้ส่งอัตโนมัติจาก Bloom Builder ร้านช่อดอกไม้ที่คุณจัดเองได้ · โปรดอย่าตอบกลับ',
+    footer: `อีเมลนี้ส่งอัตโนมัติจาก ${BRAND} ร้านช่อดอกไม้ที่คุณจัดเองได้ · โปรดอย่าตอบกลับ`,
     hello: (name: string) => (name ? `สวัสดีคุณ${name}` : 'สวัสดีค่ะ'),
   },
   en: {
     fallback: 'If the button does not work, copy this link into your browser',
-    footer:
-      'Sent automatically by Bloom Builder, the build-your-own bouquet shop · Please do not reply',
+    footer: `Sent automatically by ${BRAND}, the build-your-own bouquet shop · Please do not reply`,
     hello: (name: string) => (name ? `Hi ${name},` : 'Hello,'),
   },
 } as const;
@@ -59,17 +57,17 @@ function copyFor(kind: EmailKind, locale: Locale, data: TemplateData): Copy {
     switch (kind) {
       case 'verify_email':
         return {
-          subject: 'ยืนยันอีเมลของคุณ · Bloom Builder',
+          subject: `ยืนยันอีเมลของคุณ · ${BRAND}`,
           preheader: 'กดยืนยันอีเมลแล้วเริ่มจัดช่อได้เลย',
           heading: 'ยืนยันอีเมลของคุณ',
           greeting: hello,
-          body: 'ขอบคุณที่สมัครสมาชิก Bloom Builder กดปุ่มด้านล่างเพื่อยืนยันอีเมล แล้วเราจะพาคุณกลับไปจัดช่อต่อ',
+          body: `ขอบคุณที่สมัครสมาชิก ${BRAND} กดปุ่มด้านล่างเพื่อยืนยันอีเมล แล้วเราจะพาคุณกลับไปจัดช่อต่อ`,
           button: 'ยืนยันอีเมล',
           note: `ลิงก์นี้ใช้ได้ครั้งเดียวภายใน ${EMAIL_VERIFY_TTL_HOURS} ชั่วโมง ถ้าคุณไม่ได้สมัครสมาชิก ไม่ต้องทำอะไร`,
         };
       case 'reset_password':
         return {
-          subject: 'ตั้งรหัสผ่านใหม่ · Bloom Builder',
+          subject: `ตั้งรหัสผ่านใหม่ · ${BRAND}`,
           preheader: 'ลิงก์ตั้งรหัสผ่านใหม่ของคุณ',
           heading: 'ตั้งรหัสผ่านใหม่',
           greeting: hello,
@@ -79,11 +77,11 @@ function copyFor(kind: EmailKind, locale: Locale, data: TemplateData): Copy {
         };
       case 'admin_invite':
         return {
-          subject: `${inviter} เชิญคุณดูแลร้าน Bloom Builder`,
+          subject: `${inviter} เชิญคุณดูแลร้าน ${BRAND}`,
           preheader: 'คำเชิญเป็นผู้ดูแลระบบหลังร้าน',
           heading: 'คำเชิญเป็นผู้ดูแลร้าน',
           greeting: hello,
-          body: `${inviter} เชิญคุณช่วยดูแลระบบหลังร้านของ Bloom Builder (คำสั่งซื้อ สต็อกดอกไม้ และลูกค้า) กดปุ่มด้านล่างเพื่อรับคำเชิญ`,
+          body: `${inviter} เชิญคุณช่วยดูแลระบบหลังร้านของ ${BRAND} (คำสั่งซื้อ สต็อกดอกไม้ และลูกค้า) กดปุ่มด้านล่างเพื่อรับคำเชิญ`,
           button: 'รับคำเชิญ',
           note: `คำเชิญนี้ใช้ได้ครั้งเดียวภายใน ${ADMIN_INVITE_TTL_DAYS} วัน ถ้าคุณไม่รู้จักผู้เชิญ ไม่ต้องทำอะไร`,
         };
@@ -92,17 +90,17 @@ function copyFor(kind: EmailKind, locale: Locale, data: TemplateData): Copy {
   switch (kind) {
     case 'verify_email':
       return {
-        subject: 'Confirm your email · Bloom Builder',
+        subject: `Confirm your email · ${BRAND}`,
         preheader: 'Confirm your email and start arranging',
         heading: 'Confirm your email',
         greeting: hello,
-        body: 'Thanks for signing up to Bloom Builder. Press the button below to confirm your email and we will take you back to your bouquet.',
+        body: `Thanks for signing up to ${BRAND}. Press the button below to confirm your email and we will take you back to your bouquet.`,
         button: 'Confirm email',
         note: `This link works once, within ${EMAIL_VERIFY_TTL_HOURS} hours. If you did not sign up, you can ignore this email.`,
       };
     case 'reset_password':
       return {
-        subject: 'Reset your password · Bloom Builder',
+        subject: `Reset your password · ${BRAND}`,
         preheader: 'Your password reset link',
         heading: 'Reset your password',
         greeting: hello,
@@ -112,11 +110,11 @@ function copyFor(kind: EmailKind, locale: Locale, data: TemplateData): Copy {
       };
     case 'admin_invite':
       return {
-        subject: `${inviter} invited you to run Bloom Builder`,
+        subject: `${inviter} invited you to run ${BRAND}`,
         preheader: 'An invitation to the back office',
         heading: 'Join the shop team',
         greeting: hello,
-        body: `${inviter} invited you to help run the Bloom Builder back office (orders, flower stock and customers). Press the button below to accept.`,
+        body: `${inviter} invited you to help run the ${BRAND} back office (orders, flower stock and customers). Press the button below to accept.`,
         button: 'Accept invitation',
         note: `This invitation works once, within ${ADMIN_INVITE_TTL_DAYS} days. If you do not know the sender, ignore this email.`,
       };

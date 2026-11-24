@@ -1,4 +1,11 @@
-import type { ApiError, AuthResponse, InviteInfo, Team, UserProfile } from '@bloom-builder/shared';
+import {
+  type ApiError,
+  type AuthResponse,
+  BRAND_NAME,
+  type InviteInfo,
+  type Team,
+  type UserProfile,
+} from '@bloom-builder/shared';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { TeamService } from '../src/team/team.service';
@@ -54,7 +61,7 @@ describe('team (e2e)', () => {
     const res = await invite(email, owner, 'en').expect(201);
     expect(res.body).toMatchObject({ email, invitedBy: { id: owner.userId, name: 'Owner' } });
     const sent = outbox(ctx).last(email, 'admin_invite')!;
-    expect(sent.subject).toBe('Owner invited you to run Bloom Builder');
+    expect(sent.subject).toBe(`Owner invited you to run ${BRAND_NAME}`);
     expect(sent.link).toMatch(/\/en\/invite\?token=/);
     const token = emailToken(ctx, email, 'admin_invite');
 
@@ -92,7 +99,7 @@ describe('team (e2e)', () => {
     await invite(customer.email).expect(201);
     // The invitation reaches an existing account in its own language, by name.
     expect(outbox(ctx).last(customer.email, 'admin_invite')!.subject).toBe(
-      'Owner invited you to run Bloom Builder',
+      `Owner invited you to run ${BRAND_NAME}`,
     );
     const token = emailToken(ctx, customer.email, 'admin_invite');
     const info = (await http().post('/auth/invites/inspect').send({ token }).expect(200))

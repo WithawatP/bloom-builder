@@ -1,6 +1,13 @@
 // Business limits and fixed values. Source: docs/SPEC.md §1.
 // Never hardcode these elsewhere — import them from `@bloom-builder/shared`.
 
+/**
+ * The shop's name as customers see it (M5.4): header, tab titles, emails, admin. Lower case in
+ * both languages. Internal names (package `@bloom-builder/*`, databases, cookie `bb_refresh`,
+ * env vars, storage keys) keep "bloom-builder" / "bb".
+ */
+export const BRAND_NAME = 'laidokk';
+
 export const MAX_STEMS_PER_BOUQUET = 6;
 export const MAX_PRESETS_PER_USER = 5;
 export const ARRANGEMENT_FEE_SATANG = 10_000; // 100 บาท
