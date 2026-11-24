@@ -229,15 +229,14 @@ export class DashboardService {
 
   private async newCustomers(today: string, now: Date): Promise<Dashboard['newCustomers']> {
     const since = (n: number) => startOfBusinessDay(addDays(today, -(n - 1)));
-    const filter = (n: number) => ({
-      role: 'customer' as const,
-      createdAt: { $gte: since(n), $lte: now },
-    });
+    // Unconfirmed sign-ups are not customers yet (and vanish after the TTL).
+    const verified = { role: 'customer' as const, emailVerifiedAt: { $ne: null } };
+    const filter = (n: number) => ({ ...verified, createdAt: { $gte: since(n), $lte: now } });
     const [last7Days, last30Days, recent] = await Promise.all([
       this.users.countDocuments(filter(7)),
       this.users.countDocuments(filter(DASHBOARD_SALES_DAYS)),
       this.users
-        .find({ role: 'customer' }, { name: 1, email: 1, createdAt: 1 })
+        .find(verified, { name: 1, email: 1, createdAt: 1 })
         .sort({ createdAt: -1, _id: -1 })
         .limit(RECENT)
         .lean<{ _id: Types.ObjectId; name: string; email: string; createdAt: Date }[]>(),

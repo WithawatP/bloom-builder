@@ -140,12 +140,18 @@ export function CustomerDetail({ id }: { id: string }) {
             {c.isOwner && <Chip dot="salmon">{t('owner')}</Chip>}
             {c.isDisabled ? (
               <Chip dot="danger">{t('disabled')}</Chip>
-            ) : (
+            ) : c.emailVerified ? (
               <Chip dot="olive">{t('active')}</Chip>
+            ) : (
+              <Chip dot="muted">{t('unverified')}</Chip>
             )}
           </span>
         }
-        description={t('joined', { at: formatDateTime(c.createdAt, locale) })}
+        description={
+          c.autoDeleteAt
+            ? `${t('joined', { at: formatDateTime(c.createdAt, locale) })} · ${t('autoDelete', { date: formatDateTime(c.autoDeleteAt, locale) })}`
+            : t('joined', { at: formatDateTime(c.createdAt, locale) })
+        }
         actions={
           <>
             <Button

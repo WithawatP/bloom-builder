@@ -43,6 +43,8 @@ interface UserRow {
   phone?: string | null;
   role: AdminCustomerSummary['role'];
   isDisabled: boolean;
+  emailVerifiedAt?: Date | null;
+  unverifiedExpiresAt?: Date;
   createdAt: Date;
   orderCount: number;
   totalSpentSatang: number;
@@ -93,6 +95,9 @@ function toSummary(u: UserRow, isOwner: (email: string) => boolean): AdminCustom
     role: u.role,
     isDisabled: u.isDisabled,
     isOwner: isOwner(u.email),
+    emailVerified: !!u.emailVerifiedAt,
+    autoDeleteAt:
+      !u.emailVerifiedAt && u.unverifiedExpiresAt ? u.unverifiedExpiresAt.toISOString() : null,
     orderCount: u.orderCount,
     totalSpentSatang: u.totalSpentSatang,
     lastOrderAt: u.lastOrderAt ? u.lastOrderAt.toISOString() : null,
@@ -120,7 +125,9 @@ export class AdminCustomersService {
   private readonly isOwner = (email: string): boolean => this.owner.isOwnerEmail(email);
 
   async list(query: ListQuery): Promise<AdminCustomerPage> {
-    const match: QueryFilter<User> = {};
+    const match: QueryFilter<User> = {
+      emailVerifiedAt: query.verification === 'verified' ? { $ne: null } : null,
+    };
     if (query.role) match.role = query.role;
     if (query.disabled !== undefined) match.isDisabled = query.disabled;
     if (query.q) {

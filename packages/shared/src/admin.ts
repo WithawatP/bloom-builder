@@ -238,12 +238,20 @@ export type ReorderOptionsRequest = z.input<typeof reorderOptionsRequestSchema>;
 export const ADMIN_CUSTOMER_SORTS = ['newest', 'oldest', 'spent_desc', 'orders_desc'] as const;
 export type AdminCustomerSort = (typeof ADMIN_CUSTOMER_SORTS)[number];
 
-/** GET /admin/customers — every account (admins too, so they show up with their role). */
+/** Accounts that confirmed their email, or sign-ups still waiting (deleted after the TTL). */
+export const ADMIN_CUSTOMER_VERIFICATIONS = ['verified', 'unverified'] as const;
+export type AdminCustomerVerification = (typeof ADMIN_CUSTOMER_VERIFICATIONS)[number];
+
+/**
+ * GET /admin/customers — every account (admins too, so they show up with their role). Confirmed
+ * accounts only unless `verification=unverified` (M5.2).
+ */
 export const adminCustomerListQuerySchema = z.object({
   /** Name, email or phone. */
   q: searchQuerySchema,
   role: userRoleSchema.optional(),
   disabled: booleanQuerySchema.optional(),
+  verification: z.enum(ADMIN_CUSTOMER_VERIFICATIONS).default('verified'),
   sort: z.enum(ADMIN_CUSTOMER_SORTS).default('newest'),
   page: pageQuerySchema,
 });
@@ -258,6 +266,10 @@ export const adminCustomerSummarySchema = z.object({
   isDisabled: z.boolean(),
   /** The owner (OWNER_EMAIL): cannot be disabled. */
   isOwner: z.boolean(),
+  /** False for a sign-up that has not opened its confirmation link yet (cannot sign in). */
+  emailVerified: z.boolean(),
+  /** When an unconfirmed sign-up is deleted automatically (TTL index); null once confirmed. */
+  autoDeleteAt: isoDateTimeSchema.nullable(),
   /** Paid and later, not cancelled (the dashboard's sales). */
   orderCount: z.int().nonnegative(),
   totalSpentSatang: satangSchema,

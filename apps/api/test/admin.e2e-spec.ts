@@ -29,6 +29,7 @@ import {
   createAdmin,
   createTestApp,
   refreshCookieOf,
+  registerUnverified,
   registerUser,
   type SignedIn,
   type TestContext,
@@ -566,6 +567,37 @@ describe('back office (e2e)', () => {
       ).body as AdminCustomer;
       expect(detail.addresses).toHaveLength(1);
       expect(detail.orders.length).toBeGreaterThan(0);
+    });
+
+    it('lists confirmed accounts by default; sign-ups waiting for the link only when asked', async () => {
+      const pending = await registerUnverified(ctx, { name: 'ยังไม่ยืนยัน' });
+      const search = (extra = '') =>
+        http()
+          .get(`/admin/customers?q=${encodeURIComponent(pending.email)}${extra}`)
+          .set(asAdmin())
+          .expect(200)
+          .then((res) => res.body as AdminCustomerPage);
+
+      expect((await search()).items).toEqual([]);
+      const waiting = (await search('&verification=unverified')).items;
+      expect(waiting).toHaveLength(1);
+      expect(waiting[0]).toMatchObject({ emailVerified: false, name: 'ยังไม่ยืนยัน' });
+      const row = await ctx.connection
+        .collection('users')
+        .findOne({ email: pending.email }, { projection: { unverifiedExpiresAt: 1 } });
+      expect(waiting[0]!.autoDeleteAt).toBe((row!.unverifiedExpiresAt as Date).toISOString());
+
+      const confirmed = (
+        await http()
+          .get(`/admin/customers?q=${encodeURIComponent(customer.email)}&verification=unverified`)
+          .set(asAdmin())
+          .expect(200)
+      ).body as AdminCustomerPage;
+      expect(confirmed.items).toEqual([]);
+      const detail = (
+        await http().get(`/admin/customers/${customer.userId}`).set(asAdmin()).expect(200)
+      ).body as AdminCustomer;
+      expect(detail).toMatchObject({ emailVerified: true, autoDeleteAt: null });
     });
 
     it('edits name and phone', async () => {

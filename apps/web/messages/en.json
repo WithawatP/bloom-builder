@@ -1010,6 +1010,8 @@
       "allStates": "All",
       "active": "Active",
       "disabled": "Disabled",
+      "unverified": "Awaiting email confirmation",
+      "autoDelete": "Deleted automatically {date}",
       "sort": "Sort by",
       "sorts": {
         "newest": "Newest",
@@ -1031,6 +1033,8 @@
       "admin": "Admin",
       "active": "Active",
       "disabled": "Disabled",
+      "unverified": "Awaiting email confirmation",
+      "autoDelete": "Link not opened yet; deleted automatically {date}",
       "joined": "Joined {at}",
       "edit": "Edit name/phone",
       "editTitle": "Edit customer",
