@@ -256,6 +256,8 @@ export const adminCustomerSummarySchema = z.object({
   phone: z.string().nullable(),
   role: userRoleSchema,
   isDisabled: z.boolean(),
+  /** The owner (OWNER_EMAIL): cannot be disabled. */
+  isOwner: z.boolean(),
   /** Paid and later, not cancelled (the dashboard's sales). */
   orderCount: z.int().nonnegative(),
   totalSpentSatang: satangSchema,
@@ -279,7 +281,7 @@ export type AdminCustomer = z.infer<typeof adminCustomerSchema>;
 /**
  * PATCH /admin/customers/:id. Disabling signs the account out everywhere at once (its sessions are
  * revoked; the access token is re-checked per request) and it cannot sign in again until enabled.
- * An admin cannot disable themselves (ADMIN_SELF_DISABLE).
+ * An admin cannot disable themselves (ADMIN_SELF_DISABLE); nobody can disable the owner (OWNER_PROTECTED).
  */
 export const updateCustomerRequestSchema = z
   .strictObject({

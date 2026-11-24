@@ -25,6 +25,7 @@ import { isDuplicateKeyError, notFound } from '../common/errors';
 import { EmailService } from '../email/email.service';
 import { clientIp } from '../rate-limit/client-ip';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
+import { OwnerService } from '../users/owner.service';
 import { PasswordService } from '../users/password.service';
 import { toUserProfile } from '../users/user.mapper';
 import { User } from '../users/user.schema';
@@ -85,6 +86,7 @@ export class TeamService {
     private readonly limits: RateLimitService,
     private readonly passwords: PasswordService,
     private readonly auth: AuthService,
+    private readonly owner: OwnerService,
   ) {}
 
   // ---------- back office ----------
@@ -110,6 +112,7 @@ export class TeamService {
         adminSince: (m.adminSince ?? m.createdAt).toISOString(),
         invitedBy: ref(m.adminInvitedBy),
         isDisabled: m.isDisabled,
+        isOwner: this.owner.isOwnerEmail(m.email),
       })),
       invites: invites.map((i) => this.toInvite(i, people, now)),
       events: events.map((e) => ({
@@ -124,7 +127,8 @@ export class TeamService {
 
   /**
    * Emails an invitation. An address with an open invitation gets a fresh link instead (the old
-   * one is cancelled). 409 INVITE_ALREADY_ADMIN for a current admin.
+   * one is cancelled). 409 INVITE_ALREADY_ADMIN for a current admin; 403 OWNER_PROTECTED for the
+   * owner, whose role an invitation must never rewrite.
    */
   async invite(
     actorId: string,
@@ -132,6 +136,7 @@ export class TeamService {
     req: Request,
   ): Promise<TeamInvite> {
     const actor = await this.activeAdmin(actorId);
+    this.owner.assertNotOwner(input);
     await this.limits.consume(emailSendChecks(input.email, clientIp(req)));
     const existing = await this.users.findOne({ email: input.email }).lean<LeanUser>();
     if (existing?.role === 'admin') {
@@ -206,8 +211,8 @@ export class TeamService {
   }
 
   /**
-   * Makes an admin a customer again. Not yourself (400 ADMIN_SELF_REMOVE); never the last active
-   * admin (409 ADMIN_LAST). Runs in a transaction that bumps TEAM_LOCK_ID, so concurrent removals
+   * Makes an admin a customer again. Not yourself (400 ADMIN_SELF_REMOVE), not the owner (403
+   * OWNER_PROTECTED); never the last active admin (409 ADMIN_LAST). Runs in a transaction that bumps TEAM_LOCK_ID, so concurrent removals
    * are serialised.
    */
   async removeAdmin(actorId: string, targetId: string): Promise<void> {
@@ -232,6 +237,7 @@ export class TeamService {
         .session(session)
         .lean<LeanUser>();
       if (!target) throw notFound('Admin');
+      this.owner.assertNotOwner(target);
       const othersActive = await this.users
         .countDocuments({ role: 'admin', isDisabled: false, _id: { $ne: target._id } })
         .session(session);

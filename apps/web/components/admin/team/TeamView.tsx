@@ -127,7 +127,7 @@ function Avatar({ name }: { name: string }) {
 /**
  * /admin/team (M5.2, docs/SPEC.md §8): the admins (who invited them, since when), open invitations
  * (send again / cancel; expired ones flagged) and the log. Removing an admin asks first; nobody
- * can remove themselves and the api keeps at least one admin. Rows reflow — two columns from
+ * can remove themselves or the owner, and the api keeps at least one admin. Rows reflow — two columns from
  * landscape iPad, one card per row on a phone or portrait iPad; every control is ≥ 44px.
  */
 export function TeamView() {
@@ -206,6 +206,11 @@ export function TeamView() {
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="flex flex-wrap items-center gap-2 font-medium text-ink">
                         <span className="truncate">{m.name}</span>
+                        {m.isOwner && (
+                          <span className="rounded-full bg-peach px-2 py-0.5 text-xs text-price">
+                            {t('owner')}
+                          </span>
+                        )}
                         {self && (
                           <span className="rounded-full bg-cloud-2 px-2 py-0.5 text-xs text-olive-text">
                             {t('you')}
@@ -223,8 +228,10 @@ export function TeamView() {
                         {m.invitedBy ? t('invitedBy', { name: m.invitedBy.name }) : t('founding')}
                       </span>
                     </div>
-                    {self ? (
-                      <span className="hidden text-xs text-muted md:inline">{t('selfHint')}</span>
+                    {self || m.isOwner ? (
+                      <span className="hidden text-xs text-muted md:inline">
+                        {t(self ? 'selfHint' : 'ownerHint')}
+                      </span>
                     ) : (
                       <Button
                         variant="ghost"

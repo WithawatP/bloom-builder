@@ -110,7 +110,8 @@ function EditModal({ customer, onClose }: { customer: AdminCustomer; onClose: ()
 
 /**
  * /admin/customers/:id (docs/SPEC.md §8): profile, addresses, orders, presets; edit name and
- * phone; disable (signed out at once, cannot sign in) or enable. An admin cannot disable themselves.
+ * phone; disable (signed out at once, cannot sign in) or enable. An admin cannot disable themselves;
+ * nobody can disable the owner (no button).
  */
 export function CustomerDetail({ id }: { id: string }) {
   const t = useTranslations('Admin.customerDetail');
@@ -136,6 +137,7 @@ export function CustomerDetail({ id }: { id: string }) {
           <span className="flex flex-wrap items-center gap-3">
             {c.name}
             {c.role === 'admin' && <Chip dot="sky">{t('admin')}</Chip>}
+            {c.isOwner && <Chip dot="salmon">{t('owner')}</Chip>}
             {c.isDisabled ? (
               <Chip dot="danger">{t('disabled')}</Chip>
             ) : (
@@ -153,7 +155,7 @@ export function CustomerDetail({ id }: { id: string }) {
             >
               {t('edit')}
             </Button>
-            {c.isDisabled ? (
+            {c.isOwner ? null : c.isDisabled ? (
               <Button variant="secondary" onClick={() => setConfirm(true)}>
                 {t('enable')}
               </Button>
@@ -170,7 +172,11 @@ export function CustomerDetail({ id }: { id: string }) {
           </>
         }
       />
-      {isSelf && <p className="-mt-3 mb-4 text-xs text-muted">{t('selfDisable')}</p>}
+      {(isSelf || c.isOwner) && (
+        <p className="-mt-3 mb-4 text-xs text-muted">
+          {t(c.isOwner ? 'ownerDisable' : 'selfDisable')}
+        </p>
+      )}
 
       <div className="mb-4 grid grid-cols-3 gap-3">
         {[

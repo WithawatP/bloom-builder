@@ -189,6 +189,11 @@ test('invite admins: a new person signs up through the link; a customer signs in
   await expect(members).toContainText(customerEmail);
   await expect(page.getByText(`${customerEmail} เข้าร่วมทีม`).first()).toBeVisible();
 
+  // The seeded admin is the owner here (OWNER_EMAIL in playwright.config.ts): badge, no remove.
+  const ownerRow = members.getByRole('listitem').filter({ hasText: admin.email });
+  await expect(ownerRow).toContainText('เจ้าของระบบ');
+  await expect(ownerRow.getByRole('button')).toHaveCount(0);
+
   // Remove the customer again (asks first).
   await members
     .getByRole('listitem')

@@ -128,6 +128,11 @@ export const ErrorCode = {
   ADMIN_SELF_REMOVE: 'ADMIN_SELF_REMOVE',
   /** Removing that admin would leave the shop without an active admin (409). */
   ADMIN_LAST: 'ADMIN_LAST',
+  /**
+   * The owner's account (OWNER_EMAIL) is always an active admin: it cannot be removed from the
+   * team, disabled or invited again (403).
+   */
+  OWNER_PROTECTED: 'OWNER_PROTECTED',
   /** The reorder list is not exactly the options of that type (400). */
   OPTION_REORDER_MISMATCH: 'OPTION_REORDER_MISMATCH',
 } as const;

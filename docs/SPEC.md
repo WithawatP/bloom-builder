@@ -184,6 +184,7 @@ rateLimits   { _id: '<rule>:<subject>', count, resetAt }   // TTL ที่ rese
 - token สุ่ม 32 byte (base64url) อยู่ในลิงก์เท่านั้น DB เก็บแค่ hash · `next` (path ในเว็บ) + `bouquet` (ช่อของ guest) ติดไปกับ token ยืนยันอีเมล เพราะลิงก์มักเปิดในแท็บ/เบราว์เซอร์อื่นที่ไม่มี sessionStorage เดิม
 - บัญชีก่อน M5.2 ถือว่ายืนยันแล้ว: `pnpm --filter api migrate:email-verified` (emailVerifiedAt = createdAt · admin ได้ adminSince) รันแล้วกับ dev + test · seed ตั้งค่านี้ให้บัญชีที่สร้างเอง
 - **rate limit** (`RATE_LIMITS` ใน shared): login 30/15 นาทีต่อ IP + 10/15 นาทีต่ออีเมล · สมัคร 10/ชม.ต่อ IP · อีเมลทุกชนิดถึงที่อยู่เดียว 1 ฉบับ/60 วิ และ 5/ชม. · ขอส่งอีเมล 20/ชม.ต่อ IP → `429 RATE_LIMITED { retryAfterSeconds }` + header `Retry-After` · window เริ่มที่ครั้งแรก นับด้วย pipeline update ครั้งเดียว (atomic) ใน MongoDB จึงใช้ได้บน serverless · `RATE_LIMITS=off` ได้เฉพาะเทส · IP = `req.ip` (`trust proxy` 1 hop ใน production)
+- **เจ้าของระบบ (owner)**: บัญชีที่อีเมลตรง `OWNER_EMAIL` (env บังคับ ยกเว้น `NODE_ENV=test` · ไม่เขียนอีเมลลงโค้ด/seed/เอกสาร) เป็น admin ที่ยืนยันอีเมลแล้วและไม่ถูกระงับเสมอ (`OwnerService`): ตั้งตอน api บูต (idempotent ทำเฉพาะเมื่อมีบัญชีนี้อยู่แล้ว) และทุกครั้งที่บัญชีนี้เข้าสู่ระบบ (login / ลิงก์ยืนยันอีเมล / reset password / สมัครผ่านคำเชิญ) · **ยกระดับเฉพาะบัญชีที่ยืนยันอีเมลแล้ว** — ใครก็สมัครด้วยอีเมลนี้ได้ บัญชีที่ยังไม่ยืนยันจึงไม่ถูกแตะจนกว่าจะเปิดลิงก์ยืนยัน · ถอดสิทธิ์ / ระงับ / เชิญอีเมลนี้ → `403 OWNER_PROTECTED` (ระบบไม่มี endpoint ลบบัญชีหรือเปลี่ยน role ทางอื่น) · แก้ชื่อ/เบอร์ได้ตามปกติ · admin ระงับกันเองพร้อมกันจนเหลือ 0 คนไม่ได้ เพราะ owner ยังอยู่เสมอ
 - admin ขั้นต่ำ 1 คน: ถอดตัวเองไม่ได้ (`ADMIN_SELF_REMOVE`) · ถอดใน transaction ที่ `$inc` เอกสาร `counters._id = lock:adminTeam` ก่อน → ถอดกันเองพร้อมกันจะชนกันแล้ว retry (อีกฝ่ายไม่ใช่ admin แล้ว = 403) ไม่เกิด write skew · ตรวจ admin ที่ active อื่น ≥ 1 (`ADMIN_LAST`)
 
 ### `deliveryZones`
@@ -450,9 +451,9 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | `/admin/flowers/:id` | ตัวเลข: ขายได้พรุ่งนี้ / เหลือในล็อตที่ยังไม่หมดอายุ / ใกล้หมดอายุ / ค้างในล็อตหมดอายุ · ล็อตเรียง FIFO (ลำดับตัด #1, #2 … เฉพาะล็อตที่ยังขายได้) รับเข้า สดถึง รับมา/เหลือ หมายเหตุ + ประวัติตัดของเสีย ผู้บันทึก · ไฮไลต์ล็อตหมดอายุ (พื้น `cloud-2` ตัวจาง + ป้าย danger) และล็อตที่จะหมดใน `LOT_EXPIRING_SOON_DAYS` = 2 วัน (พื้น salmon อ่อน) · รับล็อตใหม่ (จำนวน, วันรับเข้า = วันนี้, สดถึง = +7, หมายเหตุ) · ตัดของเสีย (จำนวน ≤ ที่เหลือ + เหตุผล มีชิปเหตุผลสำเร็จรูป) · ลบล็อตได้เฉพาะล็อตที่ยังไม่มีดอกออกไปเลย |
 | `/admin/options` | กระดาษ / โบว์ แยกกลุ่ม: สี ชื่อ th/en ราคา เปิด/ปิดขาย · ลำดับด้วยปุ่มขึ้น/ลง (= ลำดับใน builder) · ปิดขาย → Preset ที่ใช้ขึ้น "เลิกขาย" (กติกา §0) · ลบถาวรมีคำเตือน |
 | `/admin/customers` | ค้นหาชื่อ/อีเมล/เบอร์ · กรองบทบาท/สถานะบัญชี · เรียงสมัครล่าสุด/ก่อน/ยอดซื้อ/จำนวนสั่ง · จำนวน order + ยอดซื้อรวม (paid ขึ้นไป ไม่นับยกเลิก) + วันสมัคร |
-| `/admin/customers/:id` | ข้อมูล ที่อยู่ order Preset (สถานะ + ราคาวันนี้) · แก้ชื่อ/เบอร์ · ระงับ/เปิดบัญชี (ระงับ = เพิกถอน session ทุกเครื่องทันที ล็อกอินไม่ได้) · ระงับตัวเองไม่ได้ |
+| `/admin/customers/:id` | ข้อมูล ที่อยู่ order Preset (สถานะ + ราคาวันนี้) · แก้ชื่อ/เบอร์ · ระงับ/เปิดบัญชี (ระงับ = เพิกถอน session ทุกเครื่องทันที ล็อกอินไม่ได้) · ระงับตัวเองไม่ได้ · (M5.2) เจ้าของระบบมีชิป "เจ้าของระบบ" (ในรายการลูกค้าด้วย) และไม่มีปุ่มระงับ (บรรทัดเล็กบอกเหตุผล) |
 | `/admin/presets` | Preset ทุกบัญชี (แก้ล่าสุดก่อน) กรองตามลูกค้า (`?customerId=`) / ค้นหา · ชื่อ ลูกค้า สีของช่อ สถานะ (พร้อมสั่ง/ดอกหมด/เลิกขาย) ราคาวันนี้ · เปลี่ยนชื่อ / ลบ (ยืนยัน) |
-| `/admin/team` | (M5.2) แผงผู้ดูแล (ชื่อ อีเมล "คุณ" ผู้ดูแลตั้งแต่ · เชิญโดย / ผู้ดูแลตั้งต้น · ปุ่มถอดสิทธิ์ + dialog ยืนยัน · ตัวเองไม่มีปุ่ม) + แผงคำเชิญที่รออยู่ (อีเมล ผู้เชิญ หมดอายุ/หมดอายุแล้ว · ส่งใหม่ = ลิงก์ใหม่ + อายุใหม่ · ยกเลิก + ยืนยัน · มือถือรวมเป็นเมนู ⋯) + แผงประวัติ (30 รายการล่าสุด) · ปุ่ม "เชิญผู้ดูแล" → dialog อีเมล + ภาษาของอีเมล · `desk:` 2 คอลัมน์ (ผู้ดูแล/คำเชิญ ซ้าย ประวัติขวา) · iPad แนวตั้ง/มือถือ คอลัมน์เดียว · ถอดแล้วผู้นั้นเสียสิทธิ์ตั้งแต่ request ถัดไป (เว็บ: 403 → อ่าน /me ใหม่ หน้า admin เปลี่ยนเป็น "หน้านี้สำหรับผู้ดูแลร้าน") · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens-m52` |
+| `/admin/team` | (M5.2) แผงผู้ดูแล (ชื่อ อีเมล ป้าย "เจ้าของระบบ" / "คุณ" ผู้ดูแลตั้งแต่ · เชิญโดย / ผู้ดูแลตั้งต้น · ปุ่มถอดสิทธิ์ + dialog ยืนยัน · ตัวเองและเจ้าของระบบไม่มีปุ่ม) + แผงคำเชิญที่รออยู่ (อีเมล ผู้เชิญ หมดอายุ/หมดอายุแล้ว · ส่งใหม่ = ลิงก์ใหม่ + อายุใหม่ · ยกเลิก + ยืนยัน · มือถือรวมเป็นเมนู ⋯) + แผงประวัติ (30 รายการล่าสุด) · ปุ่ม "เชิญผู้ดูแล" → dialog อีเมล + ภาษาของอีเมล · `desk:` 2 คอลัมน์ (ผู้ดูแล/คำเชิญ ซ้าย ประวัติขวา) · iPad แนวตั้ง/มือถือ คอลัมน์เดียว · ถอดแล้วผู้นั้นเสียสิทธิ์ตั้งแต่ request ถัดไป (เว็บ: 403 → อ่าน /me ใหม่ หน้า admin เปลี่ยนเป็น "หน้านี้สำหรับผู้ดูแลร้าน") · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens-m52` |
 | `/admin/delivery` | การ์ดต่อจังหวัด: ค่าส่ง (บาท) + สวิตช์เปิด/ปิดเขต · ปิดแล้ว catalog ไม่แสดงและ checkout ปฏิเสธ (M5.1: `409 DELIVERY_ZONE_CLOSED { province }`) |
 
 **Dashboard** (`GET /admin/dashboard` คำนวณตอนเรียก ไม่ใช้ cron จึงใช้ได้บนทุก host): ยอดขายวันนี้ / 7 วัน / 30 วัน (order `paid` ขึ้นไป ไม่นับ `cancelled` นับตามวันที่ `payment.paidAt` เวลา Asia/Bangkok) + กราฟเส้น 30 วัน (SVG วาดเอง สี olive, crosshair + tooltip, ตารางสำหรับ screen reader) · order แยกตามสถานะ (ทุกสถานะ) · ดอกขายดี top 5 (30 วัน) · สต็อกใกล้หมด (เปิดขาย และขายได้พรุ่งนี้ < 10) · ล็อตที่จะหมดอายุใน 2 วัน · ของเสีย 30 วัน (ดอกที่ค้างในล็อตที่หมดอายุในช่วงนั้น × ราคาวันนี้ + จำนวนที่ตัดของเสียด้วยมือ) · ลูกค้าใหม่ 7/30 วัน · order ที่ต้องคืนเงิน · ทุกการ์ดลิงก์ไปหน้าที่เกี่ยวข้องแบบกรองไว้แล้ว
@@ -497,13 +498,13 @@ PATCH  /admin/orders/:id/revert { from, reason }   # (M5.1) ย้อน 1 ข�
 PATCH  /admin/orders/:id/status { status, from, reason? }  # ทีละขั้น / ยกเลิกจาก paid|preparing (reason บังคับ) · transaction + conditional update บน `from` (กดซ้อน = 409 ORDER_STATUS_CONFLICT { current }) · ข้ามขั้น = 400 ORDER_TRANSITION_INVALID · ยกเลิกคืนดอกเข้าล็อตเดิม
 PATCH  /admin/orders/:id/refund { refundStatus: 'refunded' } # 409 ORDER_REFUND_NOT_REQUIRED ถ้าไม่มีเงินต้องคืน
 GET    /admin/customers?q&role&disabled&sort&page   GET /admin/customers/:id
-PATCH  /admin/customers/:id { name?, phone?, isDisabled? }  # ระงับ = เพิกถอน session ทั้งหมด · ระงับตัวเอง 400 ADMIN_SELF_DISABLE
+PATCH  /admin/customers/:id { name?, phone?, isDisabled? }  # ระงับ = เพิกถอน session ทั้งหมด · ระงับตัวเอง 400 ADMIN_SELF_DISABLE · ระงับเจ้าของระบบ 403 OWNER_PROTECTED · รายการ/รายละเอียดมี isOwner
 GET    /admin/presets?customerId&q&page   PATCH /admin/presets/:id { name }   DELETE /admin/presets/:id
 GET/POST/PATCH/DELETE /admin/delivery-zones[/:id]
-GET    /admin/team                           # (M5.2) { members, invites (เปิดอยู่ ทั้งที่หมดอายุแล้ว), events }
-POST   /admin/team/invites { email, locale } # มีคำเชิญเปิดอยู่ = ยกเลิกอันเก่าแล้วส่งใหม่ · admin อยู่แล้ว 409 INVITE_ALREADY_ADMIN
+GET    /admin/team                           # (M5.2) { members (+ isOwner), invites (เปิดอยู่ ทั้งที่หมดอายุแล้ว), events }
+POST   /admin/team/invites { email, locale } # มีคำเชิญเปิดอยู่ = ยกเลิกอันเก่าแล้วส่งใหม่ · admin อยู่แล้ว 409 INVITE_ALREADY_ADMIN · อีเมลเจ้าของระบบ 403 OWNER_PROTECTED
 POST   /admin/team/invites/:id/resend   DELETE /admin/team/invites/:id   # ไม่ใช่คำเชิญที่เปิดอยู่ = 404
-DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 409 ADMIN_LAST
+DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNER_PROTECTED · 409 ADMIN_LAST
 ```
 - Auth: access token อายุสั้น + refresh token ใน httpOnly cookie, hash รหัสผ่านด้วย argon2
 - Error format เดียวกันทุก endpoint: `{ code, message, details? }` (`code` ใช้แปลข้อความ th/en ฝั่ง web)
@@ -560,6 +561,7 @@ BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (�
 WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้ · (M5.2) ลิงก์ในอีเมลใช้ Origin ของคำขอถ้าอยู่ในรายการนี้ (dev:lan บนมือถือได้ลิงก์ที่เปิดบนมือถือได้) ไม่งั้นใช้ตัวแรก
 EMAIL_PROVIDER=brevo|log         # (M5.2) ค่าเริ่มต้น log (พิมพ์หัวเรื่อง + ลิงก์ลง terminal, เก็บในหน่วยความจำ) · production บังคับ brevo
 BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   EMAIL_FROM_NAME=Bloom Builder
+OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)
 RATE_LIMITS=on                   # off ได้เฉพาะเทส (Playwright api, jest) · production ห้าม off
 # web
 NEXT_PUBLIC_API_URL=

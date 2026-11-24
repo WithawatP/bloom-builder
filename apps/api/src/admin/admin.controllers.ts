@@ -175,6 +175,7 @@ export class AdminCustomersController {
     ErrorCode.VALIDATION_ERROR,
     ErrorCode.ADMIN_SELF_DISABLE,
   )
+  @ApiErrorResponse(HttpStatus.FORBIDDEN, ErrorCode.OWNER_PROTECTED)
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
   update(
     @CurrentUser() admin: AuthUser,

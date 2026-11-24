@@ -54,6 +54,7 @@ export class AdminTeamController {
   @Post('invites')
   @ApiZodResponse(HttpStatus.CREATED, teamInviteSchema)
   @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.INVITE_ALREADY_ADMIN)
+  @ApiErrorResponse(HttpStatus.FORBIDDEN, ErrorCode.OWNER_PROTECTED)
   @ApiErrorResponse(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.RATE_LIMITED)
   @ApiErrorResponse(HttpStatus.BAD_GATEWAY, ErrorCode.EMAIL_DELIVERY_FAILED)
   invite(
@@ -92,6 +93,7 @@ export class AdminTeamController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode.ADMIN_SELF_REMOVE)
   @ApiErrorResponse(HttpStatus.CONFLICT, ErrorCode.ADMIN_LAST)
+  @ApiErrorResponse(HttpStatus.FORBIDDEN, ErrorCode.OWNER_PROTECTED)
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
   remove(
     @CurrentUser() admin: AuthUser,

@@ -113,6 +113,8 @@ export const teamMemberSchema = z.object({
   /** Who invited them; null for the seeded admin. */
   invitedBy: personRefSchema.nullable(),
   isDisabled: z.boolean(),
+  /** The owner (OWNER_EMAIL): never removed or disabled. */
+  isOwner: z.boolean(),
 });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
 

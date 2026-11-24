@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_API_PORT, E2E_API_URL, E2E_WEB_URL, e2eMongoUri } from './e2e/e2e-env';
+import { E2E_API_PORT, E2E_API_URL, E2E_WEB_URL, e2eMongoUri, seedAdmin } from './e2e/e2e-env';
 
 // End-to-end flows: `pnpm --filter web e2e`. Data goes to a test database, never the dev one
 // (e2e/e2e-env.ts): Playwright seeds it and starts its own api on :4200, and specs import `test`
@@ -33,6 +33,7 @@ export default defineConfig({
         // one address, so the abuse limits are off (the api e2e tests cover them).
         EMAIL_PROVIDER: 'log',
         RATE_LIMITS: 'off',
+        OWNER_EMAIL: seedAdmin().email,
       },
       reuseExistingServer: false,
       timeout: 180_000,

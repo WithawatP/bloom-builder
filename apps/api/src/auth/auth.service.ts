@@ -14,6 +14,7 @@ import { clientIp } from '../rate-limit/client-ip';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import { AdminInvite, OPEN_INVITE } from '../team/admin-invite.schema';
 import { User } from '../users/user.schema';
+import { OwnerService } from '../users/owner.service';
 import { PasswordService } from '../users/password.service';
 import { SessionsService } from '../users/sessions.service';
 import { toUserProfile } from '../users/user.mapper';
@@ -52,6 +53,7 @@ export class AuthService {
     private readonly sessions: SessionsService,
     private readonly tokens: TokensService,
     private readonly limits: RateLimitService,
+    private readonly owner: OwnerService,
     @InjectModel(User.name) private readonly userModel: Model<User>,
     @InjectModel(AdminInvite.name) private readonly invites: Model<AdminInvite>,
   ) {}
@@ -139,8 +141,9 @@ export class AuthService {
 
   /** Starts a new session (refresh cookie + access token) for a user already checked. */
   async signIn(user: LeanUser, userAgent: string | null): Promise<AuthResult> {
-    const { sessionId, jti, expiresAt } = await this.sessions.create(user._id, userAgent);
-    return this.issue(user, sessionId.toHexString(), jti, expiresAt);
+    const current = await this.owner.ensureIfOwner(user);
+    const { sessionId, jti, expiresAt } = await this.sessions.create(current._id, userAgent);
+    return this.issue(current, sessionId.toHexString(), jti, expiresAt);
   }
 
   private async issue(

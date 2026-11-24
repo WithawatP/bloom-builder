@@ -39,11 +39,17 @@ export interface Env {
   EMAIL_FROM_NAME: string;
   /** Abuse limits (RATE_LIMITS in shared). `false` only outside production (tests, Playwright). */
   RATE_LIMITS_ENABLED: boolean;
+  /**
+   * The owner's email, lowercase: that account is always an active, confirmed admin (OwnerService).
+   * Required outside tests; '' only with NODE_ENV=test.
+   */
+  OWNER_EMAIL: string;
 }
 
 export type EmailProviderName = 'log' | 'brevo';
 
 const MIN_SECRET_LENGTH = 32;
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
  * WEB_ORIGIN may list several origins, comma-separated — `pnpm dev:lan` allows both
@@ -164,7 +170,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const emailFrom = str(raw, 'EMAIL_FROM');
   if (emailProvider === 'brevo') {
     if (brevoKey === '') errors.push('EMAIL_PROVIDER=brevo needs BREVO_API_KEY');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailFrom)) {
+    if (!EMAIL_PATTERN.test(emailFrom)) {
       errors.push('EMAIL_PROVIDER=brevo needs EMAIL_FROM (the sender verified in Brevo)');
     }
   }
@@ -177,6 +183,13 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   }
   if (isProduction && rateLimits === 'off') {
     errors.push('RATE_LIMITS=off is for tests only');
+  }
+
+  const ownerEmail = str(raw, 'OWNER_EMAIL').toLowerCase();
+  if (ownerEmail === '') {
+    if (nodeEnv !== 'test') errors.push('OWNER_EMAIL is required (the owner admin account)');
+  } else if (!EMAIL_PATTERN.test(ownerEmail)) {
+    errors.push(`OWNER_EMAIL must be an email address, got "${ownerEmail}"`);
   }
 
   if (errors.length > 0) {
@@ -202,5 +215,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     EMAIL_FROM: emailFrom || 'no-reply@bloom-builder.local',
     EMAIL_FROM_NAME: str(raw, 'EMAIL_FROM_NAME') || 'Bloom Builder',
     RATE_LIMITS_ENABLED: rateLimits !== 'off',
+    OWNER_EMAIL: ownerEmail,
   };
 }

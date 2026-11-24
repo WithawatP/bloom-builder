@@ -110,6 +110,7 @@ export function CustomersList() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{c.name}</span>
                     {c.role === 'admin' && <Chip dot="sky">{t('roles.admin')}</Chip>}
+                    {c.isOwner && <Chip dot="salmon">{t('owner')}</Chip>}
                     {c.isDisabled && <Chip dot="danger">{t('disabled')}</Chip>}
                   </div>
                   <span className="truncate text-sm text-muted">
@@ -152,6 +153,7 @@ export function CustomersList() {
                         {c.name}
                       </Link>
                       {c.role === 'admin' && <Chip dot="sky">{t('roles.admin')}</Chip>}
+                      {c.isOwner && <Chip dot="salmon">{t('owner')}</Chip>}
                       {c.isDisabled && <Chip dot="danger">{t('disabled')}</Chip>}
                     </div>
                   </Td>

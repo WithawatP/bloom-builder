@@ -476,7 +476,8 @@
     "INVITE_EMAIL_MISMATCH": "This invitation is for another email address",
     "INVITE_ALREADY_ADMIN": "That email already belongs to an admin",
     "ADMIN_SELF_REMOVE": "You can't remove your own admin role",
-    "ADMIN_LAST": "The shop needs at least one admin"
+    "ADMIN_LAST": "The shop needs at least one admin",
+    "OWNER_PROTECTED": "The owner's account can't be removed, disabled or invited again"
   },
   "Checkout": {
     "title": "Checkout",
@@ -1004,6 +1005,7 @@
         "customer": "Customer",
         "admin": "Admin"
       },
+      "owner": "Owner",
       "state": "Account",
       "allStates": "All",
       "active": "Active",
@@ -1043,6 +1045,8 @@
       "disable": "Disable account",
       "enable": "Enable account",
       "selfDisable": "You cannot disable your own account",
+      "owner": "Owner",
+      "ownerDisable": "The owner's account cannot be disabled",
       "disableTitle": "Disable {name}?",
       "disableBody": "They are signed out on every device at once and cannot sign in until enabled again. Their orders stay.",
       "enableTitle": "Enable {name}?",
@@ -1122,6 +1126,7 @@
       "invite": "Invite admin",
       "members": "Admins ({count})",
       "you": "You",
+      "owner": "Owner",
       "since": "Admin since {date}",
       "invitedBy": "Invited by {name}",
       "founding": "Founding admin",
@@ -1131,6 +1136,7 @@
       "removeBody": "{email} becomes a regular customer and loses the back office on their next request. Their account and orders stay.",
       "removed": "{name} is no longer an admin",
       "selfHint": "You can't remove yourself",
+      "ownerHint": "The owner can't be removed",
       "invites": "Pending invitations ({count})",
       "noInvites": "No pending invitations",
       "expiresOn": "Expires {date}",

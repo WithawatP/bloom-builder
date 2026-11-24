@@ -22,6 +22,7 @@ import { Preset } from '../presets/preset.schema';
 import { PresetsService } from '../presets/presets.service';
 import { toAddressList } from '../users/user.mapper';
 import { User } from '../users/user.schema';
+import { OwnerService } from '../users/owner.service';
 import { SessionsService } from '../users/sessions.service';
 import { toAdminOrderSummary } from './admin-order.mapper';
 
@@ -83,7 +84,7 @@ const SALES_STAGES: PipelineStage[] = [
   { $project: { _sales: 0, passwordHash: 0, addresses: 0, authProviders: 0 } },
 ];
 
-function toSummary(u: UserRow): AdminCustomerSummary {
+function toSummary(u: UserRow, isOwner: (email: string) => boolean): AdminCustomerSummary {
   return {
     id: u._id.toHexString(),
     email: u.email,
@@ -91,6 +92,7 @@ function toSummary(u: UserRow): AdminCustomerSummary {
     phone: u.phone ?? null,
     role: u.role,
     isDisabled: u.isDisabled,
+    isOwner: isOwner(u.email),
     orderCount: u.orderCount,
     totalSpentSatang: u.totalSpentSatang,
     lastOrderAt: u.lastOrderAt ? u.lastOrderAt.toISOString() : null,
@@ -101,7 +103,7 @@ function toSummary(u: UserRow): AdminCustomerSummary {
 /**
  * Back office customers (docs/SPEC.md §8 /admin/customers): search, one customer with addresses,
  * orders and presets, edit name/phone, disable/enable. Accounts are never deleted (soft: isDisabled).
- * Disabling revokes every session at once; the access-token strategy re-reads the user per request,
+ * The owner (OWNER_EMAIL) cannot be disabled. Disabling revokes every session at once; the access-token strategy re-reads the user per request,
  * so the account is signed out immediately and login answers AUTH_ACCOUNT_DISABLED.
  */
 @Injectable()
@@ -112,7 +114,10 @@ export class AdminCustomersService {
     @InjectModel(Preset.name) private readonly presets: Model<Preset>,
     private readonly presetService: PresetsService,
     private readonly sessions: SessionsService,
+    private readonly owner: OwnerService,
   ) {}
+
+  private readonly isOwner = (email: string): boolean => this.owner.isOwnerEmail(email);
 
   async list(query: ListQuery): Promise<AdminCustomerPage> {
     const match: QueryFilter<User> = {};
@@ -140,7 +145,7 @@ export class AdminCustomersService {
       },
     ]);
     return {
-      items: (result?.items ?? []).map(toSummary),
+      items: (result?.items ?? []).map((u) => toSummary(u, this.isOwner)),
       total: result?.total[0]?.n ?? 0,
       page: query.page,
       pageSize: ADMIN_PAGE_SIZE,
@@ -161,7 +166,7 @@ export class AdminCustomersService {
     ]);
     const person = { id, name: user.name, email: user.email };
     return {
-      ...toSummary(row),
+      ...toSummary(row, this.isOwner),
       locale: user.locale,
       addresses: toAddressList(user.addresses ?? []),
       orders: orders.map((o) => toAdminOrderSummary(o, person, snapshotUrl)),
@@ -183,6 +188,11 @@ export class AdminCustomersService {
       );
     }
     const _id = new Types.ObjectId(id);
+    if (body.isDisabled === true) {
+      const target = await this.users.findById(_id, { email: 1 }).lean<Pick<User, 'email'>>();
+      if (!target) throw notFound('Customer');
+      this.owner.assertNotOwner(target);
+    }
     const $set: Partial<User> = {};
     if (body.name !== undefined) $set.name = body.name;
     if (body.phone !== undefined) $set.phone = body.phone;

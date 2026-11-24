@@ -13,11 +13,12 @@ describe('webOrigins', () => {
 describe('validateEnv', () => {
   const uri =
     'mongodb+srv://user:pass@cluster0.example.mongodb.net/bloom-builder-dev?retryWrites=true';
+  const owner = { OWNER_EMAIL: 'owner@example.com' };
   const accessSecret = 'a'.repeat(32);
   const refreshSecret = 'r'.repeat(32);
 
   it('applies defaults outside production', () => {
-    expect(validateEnv({ MONGODB_URI: uri })).toEqual({
+    expect(validateEnv({ ...owner, MONGODB_URI: uri })).toEqual({
       NODE_ENV: 'development',
       MONGODB_URI: uri,
       PORT: 4000,
@@ -36,7 +37,17 @@ describe('validateEnv', () => {
       EMAIL_FROM: 'no-reply@bloom-builder.local',
       EMAIL_FROM_NAME: 'Bloom Builder',
       RATE_LIMITS_ENABLED: true,
+      OWNER_EMAIL: 'owner@example.com',
     });
+  });
+
+  it('needs OWNER_EMAIL outside tests, lowercased', () => {
+    expect(() => validateEnv({ MONGODB_URI: uri })).toThrow(/OWNER_EMAIL is required/);
+    expect(() => validateEnv({ MONGODB_URI: uri, OWNER_EMAIL: 'owner' })).toThrow(/OWNER_EMAIL/);
+    expect(validateEnv({ MONGODB_URI: uri, OWNER_EMAIL: ' Owner@Example.com ' }).OWNER_EMAIL).toBe(
+      'owner@example.com',
+    );
+    expect(validateEnv({ MONGODB_URI: uri, NODE_ENV: 'test' }).OWNER_EMAIL).toBe('');
   });
 
   describe('email and rate limits (M5.2)', () => {
@@ -46,6 +57,7 @@ describe('validateEnv', () => {
       EMAIL_FROM: 'bloom.builder.shop@gmail.com',
     };
     const prod = {
+      ...owner,
       MONGODB_URI: uri,
       NODE_ENV: 'production',
       JWT_ACCESS_SECRET: accessSecret,
@@ -57,14 +69,14 @@ describe('validateEnv', () => {
     };
 
     it('needs the key and a sender for brevo', () => {
-      expect(validateEnv({ MONGODB_URI: uri, ...brevo })).toMatchObject(brevo);
-      expect(() => validateEnv({ MONGODB_URI: uri, ...brevo, BREVO_API_KEY: '' })).toThrow(
+      expect(validateEnv({ ...owner, MONGODB_URI: uri, ...brevo })).toMatchObject(brevo);
+      expect(() => validateEnv({ ...owner, MONGODB_URI: uri, ...brevo, BREVO_API_KEY: '' })).toThrow(
         /BREVO_API_KEY/,
       );
-      expect(() => validateEnv({ MONGODB_URI: uri, ...brevo, EMAIL_FROM: 'gmail' })).toThrow(
+      expect(() => validateEnv({ ...owner, MONGODB_URI: uri, ...brevo, EMAIL_FROM: 'gmail' })).toThrow(
         /EMAIL_FROM/,
       );
-      expect(() => validateEnv({ MONGODB_URI: uri, EMAIL_PROVIDER: 'smtp' })).toThrow(
+      expect(() => validateEnv({ ...owner, MONGODB_URI: uri, EMAIL_PROVIDER: 'smtp' })).toThrow(
         /EMAIL_PROVIDER/,
       );
     });
@@ -73,12 +85,13 @@ describe('validateEnv', () => {
       expect(() => validateEnv(prod)).toThrow(/EMAIL_PROVIDER=log/);
       expect(() => validateEnv({ ...prod, ...brevo, RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
       expect(validateEnv({ ...prod, ...brevo }).EMAIL_PROVIDER).toBe('brevo');
-      expect(validateEnv({ MONGODB_URI: uri, RATE_LIMITS: 'off' }).RATE_LIMITS_ENABLED).toBe(false);
+      expect(validateEnv({ ...owner, MONGODB_URI: uri, RATE_LIMITS: 'off' }).RATE_LIMITS_ENABLED).toBe(false);
     });
   });
 
   describe('payments and snapshots', () => {
     const prod = {
+      ...owner,
       MONGODB_URI: uri,
       NODE_ENV: 'production',
       JWT_ACCESS_SECRET: accessSecret,
@@ -93,6 +106,7 @@ describe('validateEnv', () => {
     it('treats the .env.example placeholders as unset', () => {
       expect(
         validateEnv({
+          ...owner,
           MONGODB_URI: uri,
           STRIPE_SECRET_KEY: 'sk_test_',
           STRIPE_WEBHOOK_SECRET: 'whsec_',
@@ -105,14 +119,14 @@ describe('validateEnv', () => {
     });
 
     it('needs both Stripe keys for PAYMENT_PROVIDER=stripe', () => {
-      expect(validateEnv({ MONGODB_URI: uri, ...stripe })).toMatchObject(stripe);
+      expect(validateEnv({ ...owner, MONGODB_URI: uri, ...stripe })).toMatchObject(stripe);
       expect(() =>
-        validateEnv({ MONGODB_URI: uri, ...stripe, STRIPE_WEBHOOK_SECRET: 'whsec_' }),
+        validateEnv({ ...owner, MONGODB_URI: uri, ...stripe, STRIPE_WEBHOOK_SECRET: 'whsec_' }),
       ).toThrow(/STRIPE_WEBHOOK_SECRET/);
-      expect(() => validateEnv({ MONGODB_URI: uri, ...stripe, STRIPE_SECRET_KEY: '' })).toThrow(
+      expect(() => validateEnv({ ...owner, MONGODB_URI: uri, ...stripe, STRIPE_SECRET_KEY: '' })).toThrow(
         /STRIPE_SECRET_KEY/,
       );
-      expect(() => validateEnv({ MONGODB_URI: uri, PAYMENT_PROVIDER: 'paypal' })).toThrow(
+      expect(() => validateEnv({ ...owner, MONGODB_URI: uri, PAYMENT_PROVIDER: 'paypal' })).toThrow(
         /PAYMENT_PROVIDER/,
       );
     });
@@ -128,7 +142,7 @@ describe('validateEnv', () => {
     });
 
     it('checks the BLOB_READ_WRITE_TOKEN format', () => {
-      expect(() => validateEnv({ MONGODB_URI: uri, BLOB_READ_WRITE_TOKEN: 'abc' })).toThrow(
+      expect(() => validateEnv({ ...owner, MONGODB_URI: uri, BLOB_READ_WRITE_TOKEN: 'abc' })).toThrow(
         /BLOB_READ_WRITE_TOKEN/,
       );
     });
@@ -137,6 +151,7 @@ describe('validateEnv', () => {
   it('accepts Atlas SRV URIs and explicit values', () => {
     expect(
       validateEnv({
+        ...owner,
         MONGODB_URI: 'mongodb+srv://user:pw@cluster0.example.net/bloom',
         PORT: '8080',
         WEB_ORIGIN: 'https://bloom.example.com',
@@ -154,15 +169,16 @@ describe('validateEnv', () => {
   });
 
   it('rejects an invalid PORT', () => {
-    expect(() => validateEnv({ MONGODB_URI: uri, PORT: 'abc' })).toThrow(/PORT/);
+    expect(() => validateEnv({ ...owner, MONGODB_URI: uri, PORT: 'abc' })).toThrow(/PORT/);
   });
 
   it('requires JWT secrets in production', () => {
-    expect(() => validateEnv({ MONGODB_URI: uri, NODE_ENV: 'production' })).toThrow(
+    expect(() => validateEnv({ ...owner, MONGODB_URI: uri, NODE_ENV: 'production' })).toThrow(
       /JWT_ACCESS_SECRET is required/,
     );
     expect(
       validateEnv({
+        ...owner,
         MONGODB_URI: uri,
         NODE_ENV: 'production',
         JWT_ACCESS_SECRET: accessSecret,
@@ -179,11 +195,12 @@ describe('validateEnv', () => {
   });
 
   it('rejects short or identical secrets', () => {
-    expect(() => validateEnv({ MONGODB_URI: uri, JWT_ACCESS_SECRET: 'short' })).toThrow(
+    expect(() => validateEnv({ ...owner, MONGODB_URI: uri, JWT_ACCESS_SECRET: 'short' })).toThrow(
       /at least 32/,
     );
     expect(() =>
       validateEnv({
+        ...owner,
         MONGODB_URI: uri,
         JWT_ACCESS_SECRET: accessSecret,
         JWT_REFRESH_SECRET: accessSecret,
