@@ -26,9 +26,13 @@ pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 
 pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of orders (back office); other DBs need --confirm-dev-database
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
+pnpm --filter api migrate:email-verified  # M5.2: accounts from before email confirmation count as confirmed (idempotent)
+SCREENS=1 pnpm --filter web e2e screens-m52   # M5.2 review pack (auth pages, invite, /admin/team, emails th/en) → docs/review/<branch>/
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
+
+**Email (M5.2):** `EMAIL_PROVIDER=log` (default) prints each email's subject + link in the api terminal and keeps it for `GET /dev/outbox?to=` (Playwright reads links there; api tests use `outbox(ctx)` / `registerUser` in `test/utils/test-app.ts`, which confirms the email). Production requires `brevo` (`BREVO_API_KEY`, `EMAIL_FROM`). Accounts must confirm their email before signing in. Rate limits live in MongoDB (`RATE_LIMITS` in shared; `RATE_LIMITS=off` only in tests).
 
 **Database:** MongoDB Atlas for dev and production — no Docker. One cluster, one database per environment: `bloom-builder-dev` (`pnpm dev`, seed), `bloom-builder-test` (Playwright), `bloom-builder-prod` (production). Set `MONGODB_URI` in `apps/api/.env`; Atlas is a replica set, so transactions work as-is. Playwright derives the test database from the dev URI (`-dev` → `-test`, see `apps/web/e2e/e2e-env.ts`) and refuses to run on the dev database. Jest api tests use `mongodb-memory-server`.
 
