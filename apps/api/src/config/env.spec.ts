@@ -31,6 +31,49 @@ describe('validateEnv', () => {
       STRIPE_WEBHOOK_SECRET: '',
       BLOB_READ_WRITE_TOKEN: '',
       SNAPSHOT_DIR: expect.stringMatching(/storage[\\/]snapshots$/),
+      EMAIL_PROVIDER: 'log',
+      BREVO_API_KEY: '',
+      EMAIL_FROM: 'no-reply@bloom-builder.local',
+      EMAIL_FROM_NAME: 'Bloom Builder',
+      RATE_LIMITS_ENABLED: true,
+    });
+  });
+
+  describe('email and rate limits (M5.2)', () => {
+    const brevo = {
+      EMAIL_PROVIDER: 'brevo',
+      BREVO_API_KEY: 'xkeysib-abc',
+      EMAIL_FROM: 'bloom.builder.shop@gmail.com',
+    };
+    const prod = {
+      MONGODB_URI: uri,
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: accessSecret,
+      JWT_REFRESH_SECRET: refreshSecret,
+      PAYMENT_PROVIDER: 'stripe',
+      STRIPE_SECRET_KEY: 'sk_test_abc123',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+      BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
+    };
+
+    it('needs the key and a sender for brevo', () => {
+      expect(validateEnv({ MONGODB_URI: uri, ...brevo })).toMatchObject(brevo);
+      expect(() => validateEnv({ MONGODB_URI: uri, ...brevo, BREVO_API_KEY: '' })).toThrow(
+        /BREVO_API_KEY/,
+      );
+      expect(() => validateEnv({ MONGODB_URI: uri, ...brevo, EMAIL_FROM: 'gmail' })).toThrow(
+        /EMAIL_FROM/,
+      );
+      expect(() => validateEnv({ MONGODB_URI: uri, EMAIL_PROVIDER: 'smtp' })).toThrow(
+        /EMAIL_PROVIDER/,
+      );
+    });
+
+    it('forces brevo and rate limits in production', () => {
+      expect(() => validateEnv(prod)).toThrow(/EMAIL_PROVIDER=log/);
+      expect(() => validateEnv({ ...prod, ...brevo, RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
+      expect(validateEnv({ ...prod, ...brevo }).EMAIL_PROVIDER).toBe('brevo');
+      expect(validateEnv({ MONGODB_URI: uri, RATE_LIMITS: 'off' }).RATE_LIMITS_ENABLED).toBe(false);
     });
   });
 
@@ -80,7 +123,8 @@ describe('validateEnv', () => {
       expect(() => validateEnv({ ...prod, ...stripe })).toThrow(
         /BLOB_READ_WRITE_TOKEN is required/,
       );
-      expect(validateEnv({ ...prod, ...stripe, ...blob })).toMatchObject(blob);
+      const brevo = { EMAIL_PROVIDER: 'brevo', BREVO_API_KEY: 'k', EMAIL_FROM: 'a@b.co' };
+      expect(validateEnv({ ...prod, ...stripe, ...blob, ...brevo })).toMatchObject(blob);
     });
 
     it('checks the BLOB_READ_WRITE_TOKEN format', () => {
@@ -127,6 +171,9 @@ describe('validateEnv', () => {
         STRIPE_SECRET_KEY: 'sk_test_abc123',
         STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
         BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
+        EMAIL_PROVIDER: 'brevo',
+        BREVO_API_KEY: 'xkeysib-abc',
+        EMAIL_FROM: 'shop@gmail.com',
       }).JWT_ACCESS_SECRET,
     ).toBe(accessSecret);
   });

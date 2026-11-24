@@ -26,7 +26,22 @@ export interface Env {
   BLOB_READ_WRITE_TOKEN: string;
   /** Where local snapshots are written (gitignored). */
   SNAPSHOT_DIR: string;
+  /**
+   * M5.2: `log` (default; prints the email and keeps it in memory for tests, never in production)
+   * or `brevo` (Brevo transactional API; required in production).
+   */
+  EMAIL_PROVIDER: EmailProviderName;
+  /** Brevo API key (`xkeysib-…`); '' with the log provider. */
+  BREVO_API_KEY: string;
+  /** Sender address — verified in Brevo (a Gmail address works without an own domain). */
+  EMAIL_FROM: string;
+  /** Sender name shown in the inbox. */
+  EMAIL_FROM_NAME: string;
+  /** Abuse limits (RATE_LIMITS in shared). `false` only outside production (tests, Playwright). */
+  RATE_LIMITS_ENABLED: boolean;
 }
+
+export type EmailProviderName = 'log' | 'brevo';
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -140,6 +155,30 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     str(raw, 'SNAPSHOT_DIR') || resolve(__dirname, '../../storage/snapshots'),
   );
 
+  // Email (M5.2).
+  const emailProvider = str(raw, 'EMAIL_PROVIDER') || 'log';
+  if (emailProvider !== 'log' && emailProvider !== 'brevo') {
+    errors.push(`EMAIL_PROVIDER must be brevo or log, got "${emailProvider}"`);
+  }
+  const brevoKey = str(raw, 'BREVO_API_KEY');
+  const emailFrom = str(raw, 'EMAIL_FROM');
+  if (emailProvider === 'brevo') {
+    if (brevoKey === '') errors.push('EMAIL_PROVIDER=brevo needs BREVO_API_KEY');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailFrom)) {
+      errors.push('EMAIL_PROVIDER=brevo needs EMAIL_FROM (the sender verified in Brevo)');
+    }
+  }
+  if (isProduction && emailProvider !== 'brevo') {
+    errors.push('EMAIL_PROVIDER=log is for development only; use brevo in production');
+  }
+  const rateLimits = str(raw, 'RATE_LIMITS') || 'on';
+  if (rateLimits !== 'on' && rateLimits !== 'off') {
+    errors.push(`RATE_LIMITS must be on or off, got "${rateLimits}"`);
+  }
+  if (isProduction && rateLimits === 'off') {
+    errors.push('RATE_LIMITS=off is for tests only');
+  }
+
   if (errors.length > 0) {
     throw new Error(`Invalid environment:\n  - ${errors.join('\n  - ')}`);
   }
@@ -158,5 +197,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret,
     BLOB_READ_WRITE_TOKEN: blobToken,
     SNAPSHOT_DIR: snapshotDir,
+    EMAIL_PROVIDER: emailProvider as EmailProviderName,
+    BREVO_API_KEY: brevoKey,
+    EMAIL_FROM: emailFrom || 'no-reply@bloom-builder.local',
+    EMAIL_FROM_NAME: str(raw, 'EMAIL_FROM_NAME') || 'Bloom Builder',
+    RATE_LIMITS_ENABLED: rateLimits !== 'off',
   };
 }
