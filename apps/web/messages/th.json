@@ -670,7 +670,7 @@
       "sales7": "7 วันล่าสุด",
       "sales30": "{days} วันล่าสุด",
       "ordersCount": "{count} คำสั่งซื้อ",
-      "chartTitle": "ยอดขายรายวัน 30 วัน",
+      "chartTitle": "ยอดขายรายวัน",
       "chartNote": "นับตามวันที่ชำระเงิน · แตะหรือชี้ที่กราฟเพื่อดูแต่ละวัน",
       "date": "วันที่",
       "salesCol": "ยอดขาย",
@@ -698,7 +698,14 @@
       "wasteNote": "ดอกที่ค้างในล็อตที่หมดอายุแล้ว · ตัดเป็นของเสียด้วยมืออีก {written} ดอก",
       "expiredOn": "หมดอายุ {date}",
       "newCustomers": "ลูกค้าใหม่",
-      "newCustomersSummary": "7 วัน: {week} คน · 30 วัน: {month} คน"
+      "newCustomersSummary": "7 วัน: {week} คน · 30 วัน: {month} คน",
+      "ordersChartTitle": "จำนวนคำสั่งซื้อรายวัน",
+      "dailyTitle": "รายวัน",
+      "range": "ช่วงเวลาของกราฟ",
+      "rangeDays": "{days} วัน",
+      "newCustomers7": "ลูกค้าใหม่ 7 วัน",
+      "newCustomers30": "{days} วัน: {count} คน",
+      "people": "{count} คน"
     },
     "orders": {
       "title": "คำสั่งซื้อ",

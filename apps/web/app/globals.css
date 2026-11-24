@@ -98,6 +98,10 @@
   --animate-soft-pulse: soft-pulse 1.6s ease-in-out infinite;
   /* Stem counter when the bouquet is full: shakes twice, 200ms each (DESIGN.md §6). */
   --animate-shake: shake 200ms cubic-bezier(0.2, 0.8, 0.2, 1) 2;
+  /* Admin dashboard charts (M5.4 `chart`): a line draws left to right, bars grow from the base. */
+  --animate-chart-draw: chart-draw var(--motion-chart) var(--ease-soft) both;
+  --animate-chart-fade: chart-fade var(--motion-chart) var(--ease-soft) both;
+  --animate-bar-grow: bar-grow var(--motion-chart) var(--ease-soft) both;
   /* A count badge (flower card, total bar) pops in when its number changes (M5.4). */
   --animate-badge-pop: badge-pop 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* A dragged flower card (desktop): its copy under the pointer shrinks in (DESIGN.md §8). */
@@ -128,6 +132,24 @@
     }
     75% {
       transform: translateX(4px);
+    }
+  }
+  @keyframes chart-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes chart-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes bar-grow {
+    from {
+      scale: 1 0;
     }
   }
   @keyframes badge-pop {

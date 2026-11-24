@@ -670,7 +670,7 @@
       "sales7": "Last 7 days",
       "sales30": "Last {days} days",
       "ordersCount": "{count, plural, one {# order} other {# orders}}",
-      "chartTitle": "Daily sales, 30 days",
+      "chartTitle": "Daily sales",
       "chartNote": "By the day paid · point at or tap the chart for each day",
       "date": "Date",
       "salesCol": "Sales",
@@ -698,7 +698,14 @@
       "wasteNote": "Stems left in expired lots · plus {written} written off by hand",
       "expiredOn": "expired {date}",
       "newCustomers": "New customers",
-      "newCustomersSummary": "7 days: {week} · 30 days: {month}"
+      "newCustomersSummary": "7 days: {week} · 30 days: {month}",
+      "ordersChartTitle": "Orders per day",
+      "dailyTitle": "Day by day",
+      "range": "Chart range",
+      "rangeDays": "{days} days",
+      "newCustomers7": "New customers, 7 days",
+      "newCustomers30": "{days} days: {count}",
+      "people": "{count}"
     },
     "orders": {
       "title": "Orders",

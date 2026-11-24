@@ -2,25 +2,19 @@
 
 import type { Dashboard, Locale } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { formatShortDate } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
+import { niceScale, ticksOf, useChartWidth, xLabelIndexes } from './chart-utils';
 
-// Sales per day, last 30 days: one olive line (DESIGN.md §9 chart order: olive, salmon, sky, ink),
-// 2px with round joins, ~10% area wash, hairline solid grid, a crosshair + tooltip on hover/focus
-// and a table view for screen readers. Hand-drawn SVG: no chart library (nothing to download).
-const W = 720;
-const H = 220;
+// Sales per day (7 or 30 days, M5.4): one olive line (DESIGN.md §9 — the first chart colour; the
+// only one that passes the chart contrast check on cloud), 2px with round joins, ~10% area wash,
+// hairline solid grid, an end dot as the one direct label, a crosshair + tooltip on hover / tap
+// and a table view for screen readers. The line draws left to right and the wash fades in
+// (`chart` token, globals.css `animate-chart-*`); reduced motion shows it at once. Hand-drawn SVG
+// in real pixels, so axis text stays 11px at any width — no chart library.
+const H = 200;
 const PAD = { top: 16, right: 16, bottom: 28, left: 56 };
-
-/** Clean axis steps: 1, 2 or 5 × 10^n. */
-function niceMax(max: number): { top: number; step: number } {
-  if (max <= 0) return { top: 100_00, step: 25_00 };
-  const raw = max / 4;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= raw)!;
-  return { top: step * Math.ceil(max / step), step };
-}
 
 /** ฿1,200 under 10,000 baht; ฿12K above (one style per axis). */
 function axisBaht(satang: number, compact: boolean): string {
@@ -28,54 +22,53 @@ function axisBaht(satang: number, compact: boolean): string {
   return `฿${Math.round(satang / 100_000)}K`;
 }
 
-export function SalesChart({ days }: { days: Dashboard['salesByDay'] }) {
+export type DailyFigures = Dashboard['salesByDay'];
+
+export function SalesChart({ days }: { days: DailyFigures }) {
   const t = useTranslations('Admin.dashboard');
   const locale = useLocale() as Locale;
   const titleId = useId();
-  const svgRef = useRef<SVGSVGElement>(null);
+  const { ref, width: W } = useChartWidth();
   const [hover, setHover] = useState<number | null>(null);
 
-  const { top, step } = niceMax(Math.max(...days.map((d) => d.totalSatang)));
-  const compact = top >= 1_000_000; // ≥ ฿10,000
+  const scale = niceScale(Math.max(...days.map((d) => d.totalSatang)), 100_00);
+  const compact = scale.top >= 1_000_000; // ≥ ฿10,000
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
-  const x = (i: number) => PAD.left + (days.length <= 1 ? 0 : (i / (days.length - 1)) * innerW);
-  const y = (v: number) => PAD.top + innerH - (v / top) * innerH;
-  const points = days.map((d, i) => `${x(i)},${y(d.totalSatang)}`).join(' ');
-  const area = `M${x(0)},${y(0)} L${points.replaceAll(' ', ' L')} L${x(days.length - 1)},${y(0)} Z`;
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const last = days.length - 1;
+  const x = (i: number) => PAD.left + (last <= 0 ? innerW / 2 : (i / last) * innerW);
+  const y = (v: number) => PAD.top + innerH - (v / scale.top) * innerH;
+  const line = days.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(d.totalSatang)}`).join(' ');
+  const area = `${line} L${x(last)},${y(0)} L${x(0)},${y(0)} Z`;
+  const label = (date: string) => formatShortDate(date, locale).day;
 
-  function pick(clientX: number) {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const box = svg.getBoundingClientRect();
-    const px = ((clientX - box.left) / box.width) * W;
-    const i = Math.round(((px - PAD.left) / innerW) * last);
+  function pick(clientX: number, box: DOMRect) {
+    const i = Math.round(((clientX - box.left - PAD.left) / innerW) * last);
     setHover(Math.max(0, Math.min(last, i)));
   }
 
-  const active = hover ?? null;
-  const shown = active === null ? null : days[active]!;
-  const label = (date: string) => formatShortDate(date, locale).day;
+  const shown = hover === null ? null : days[hover]!;
+  // A new range draws again (the key restarts the CSS animations).
+  const drawKey = `${days.length}-${days[0]?.date}`;
 
   return (
-    <figure className="flex flex-col gap-2">
+    <figure className="flex flex-col gap-2" data-testid="sales-chart">
       <figcaption id={titleId} className="sr-only">
         {t('chartTitle')}
       </figcaption>
-      <div className="relative">
+      <div ref={ref} className="relative">
         <svg
-          ref={svgRef}
+          width={W}
+          height={H}
           viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full touch-pan-y"
+          className="block h-auto max-w-full touch-pan-y"
           role="img"
           aria-labelledby={titleId}
-          onPointerMove={(e) => pick(e.clientX)}
-          onPointerDown={(e) => pick(e.clientX)}
+          onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
           onPointerLeave={() => setHover(null)}
         >
-          {ticks.map((v) => (
+          {ticksOf(scale).map((v) => (
             <g key={v}>
               <line
                 x1={PAD.left}
@@ -96,46 +89,52 @@ export function SalesChart({ days }: { days: Dashboard['salesByDay'] }) {
               </text>
             </g>
           ))}
-          {[0, Math.floor(last / 2), last].map((i) => (
+          {xLabelIndexes(days.length, innerW).map((i) => (
             <text
               key={i}
               x={x(i)}
               y={H - 8}
-              textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'}
+              textAnchor={
+                days.length > 7 ? (i === 0 ? 'start' : i === last ? 'end' : 'middle') : 'middle'
+              }
               className="fill-muted text-[11px]"
             >
               {label(days[i]!.date)}
             </text>
           ))}
-          <path d={area} className="fill-olive" fillOpacity={0.1} />
-          <polyline
-            points={points}
-            fill="none"
-            className="stroke-olive"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-          {/* End value: the one direct label. */}
-          <circle
-            cx={x(last)}
-            cy={y(days[last]!.totalSatang)}
-            r={4}
-            className="fill-olive stroke-cloud"
-            strokeWidth={2}
-          />
-          {shown && active !== null && (
+          <g key={drawKey}>
+            <path d={area} className="animate-chart-fade fill-olive" fillOpacity={0.1} />
+            <path
+              d={line}
+              pathLength={1}
+              fill="none"
+              className="animate-chart-draw stroke-olive"
+              strokeDasharray={1}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {/* End value: the one direct label. */}
+            <circle
+              cx={x(last)}
+              cy={y(days[last]!.totalSatang)}
+              r={4}
+              className="animate-chart-fade fill-olive stroke-cloud"
+              strokeWidth={2}
+            />
+          </g>
+          {shown && hover !== null && (
             <g aria-hidden>
               <line
-                x1={x(active)}
-                x2={x(active)}
+                x1={x(hover)}
+                x2={x(hover)}
                 y1={PAD.top}
                 y2={PAD.top + innerH}
                 className="stroke-muted"
                 strokeWidth={1}
               />
               <circle
-                cx={x(active)}
+                cx={x(hover)}
                 cy={y(shown.totalSatang)}
                 r={5}
                 className="fill-olive stroke-cloud"
@@ -144,19 +143,14 @@ export function SalesChart({ days }: { days: Dashboard['salesByDay'] }) {
             </g>
           )}
         </svg>
-        {shown && active !== null && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute top-0 rounded-field bg-cloud px-3 py-2 text-xs shadow-sm"
-            style={{
-              left: `${(x(active) / W) * 100}%`,
-              transform: `translateX(${active > last / 2 ? 'calc(-100% - 12px)' : '12px'})`,
-            }}
-          >
-            <p className="text-muted">{label(shown.date)}</p>
-            <p className="font-medium text-ink tabular-nums">{formatBaht(shown.totalSatang)}</p>
-            <p className="text-muted tabular-nums">{t('ordersCount', { count: shown.orders })}</p>
-          </div>
+        {shown && hover !== null && (
+          <ChartTooltip
+            left={x(hover)}
+            flip={hover > last / 2}
+            title={label(shown.date)}
+            value={formatBaht(shown.totalSatang)}
+            detail={t('ordersCount', { count: shown.orders })}
+          />
         )}
       </div>
       <table className="sr-only">
@@ -179,5 +173,35 @@ export function SalesChart({ days }: { days: Dashboard['salesByDay'] }) {
         </tbody>
       </table>
     </figure>
+  );
+}
+
+/** Hover card beside the crosshair / bar: flips to the left on the right half. */
+export function ChartTooltip({
+  left,
+  flip,
+  title,
+  value,
+  detail,
+}: {
+  left: number;
+  flip: boolean;
+  title: string;
+  value: string;
+  detail?: string;
+}) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute top-0 rounded-field bg-cloud px-3 py-2 text-xs whitespace-nowrap shadow-sm"
+      style={{
+        left,
+        transform: `translateX(${flip ? 'calc(-100% - 12px)' : '12px'})`,
+      }}
+    >
+      <p className="text-muted">{title}</p>
+      <p className="font-medium text-ink tabular-nums">{value}</p>
+      {detail && <p className="text-muted tabular-nums">{detail}</p>}
+    </div>
   );
 }
