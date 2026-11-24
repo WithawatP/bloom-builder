@@ -205,7 +205,10 @@ function RevertControl({ order }: { order: AdminOrder }) {
                   value={reason}
                   maxLength={ORDER_CANCEL_REASON_MAX}
                   enterKeyHint="done"
-                  onChange={(e) => setReason(e.target.value)}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setError(null);
+                  }}
                   placeholder={t('revertPlaceholder')}
                 />
               )}
@@ -272,7 +275,10 @@ function CancelControl({ order }: { order: AdminOrder }) {
               {...field}
               value={reason}
               maxLength={ORDER_CANCEL_REASON_MAX}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError(null);
+              }}
               placeholder={t('reasonPlaceholder')}
             />
           )}
