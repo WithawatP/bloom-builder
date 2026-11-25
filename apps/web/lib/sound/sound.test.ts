@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activeVariant,
   DEFAULT_VARIANT,
+  INPUT_VOLUME,
   MAX_VOICES,
   MASTER_VOLUME,
+  OUTPUT_GAIN,
   MIN_GAP_MS,
   playSound,
   previewSound,
@@ -21,7 +23,8 @@ import { setSoundEnabled, SOUND_STORAGE_KEY, soundEnabled } from './settings';
 class FakeAudioContext {
   static created = 0;
   static oscillators = 0;
-  static masterGain: number | null = null;
+  /** Every gain node's value, in the order they were made. */
+  static gains: number[] = [];
   state = 'running';
   currentTime = 0;
   destination = {};
@@ -41,8 +44,8 @@ class FakeAudioContext {
   createGain() {
     const gain = this.param(1);
     const node = this.node({ gain });
-    // The first gain made is the master volume.
-    queueMicrotask(() => (FakeAudioContext.masterGain ??= gain.value));
+    // Read once the caller has set it.
+    queueMicrotask(() => FakeAudioContext.gains.push(gain.value));
     return node;
   }
   createDynamicsCompressor() {
@@ -66,7 +69,7 @@ beforeEach(() => {
   setSoundEnabled(true);
   FakeAudioContext.created = 0;
   FakeAudioContext.oscillators = 0;
-  FakeAudioContext.masterGain = null;
+  FakeAudioContext.gains = [];
   vi.stubGlobal('AudioContext', FakeAudioContext);
   window.history.replaceState(null, '', '/th/builder');
 });
@@ -116,11 +119,15 @@ describe('playSound', () => {
     expect(FakeAudioContext.created).toBe(0);
   });
 
-  it('first sound creates one context at about 30% volume; later sounds reuse it', async () => {
+  it('first sound creates one context at about 42% volume; later sounds reuse it', async () => {
     playSound('pop');
     expect(FakeAudioContext.created).toBe(1);
     await Promise.resolve();
-    expect(FakeAudioContext.masterGain).toBe(MASTER_VOLUME);
+    // 30% into the limiter, then +3 dB after it (M5.4 polish): every sound up by the same amount.
+    expect(FakeAudioContext.gains.slice(0, 2)).toEqual([INPUT_VOLUME, OUTPUT_GAIN]);
+    expect(INPUT_VOLUME).toBe(0.3);
+    expect(20 * Math.log10(OUTPUT_GAIN)).toBeCloseTo(3, 5);
+    expect(MASTER_VOLUME).toBeCloseTo(0.42, 2);
     vi.spyOn(performance, 'now').mockReturnValue(10_000);
     playSound('chime');
     expect(FakeAudioContext.created).toBe(1);
@@ -141,6 +148,11 @@ describe('playSound', () => {
       { name: 'chime', variant: DEFAULT_VARIANT.chime },
       { name: 'celebrate', variant: DEFAULT_VARIANT.celebrate },
     ]);
+  });
+
+  it('the click is the bubble and celebrations are the music box (M5.4 polish)', () => {
+    expect(DEFAULT_VARIANT.pop).toBe('bubble');
+    expect(DEFAULT_VARIANT.celebrate).toBe('music-box');
   });
 
   it('every default is a real variant, and every variant makes sound', () => {

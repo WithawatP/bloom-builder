@@ -8,14 +8,22 @@
 //   paying — kept for those moments so it stays special.
 // The AudioContext is created on the first sound, which only ever plays from a user action (click,
 // drop), so browsers allow it and nothing is created for visitors who never press anything.
-// Quiet (master 30% + limiter), never on hover, rate-limited so fast clicking does not pile up,
-// never in /admin, and nothing at all while sound is off.
+// Quiet (30% into a limiter, +3 dB after it = about 42% overall), never on hover, rate-limited so
+// fast clicking does not pile up, never in /admin, and nothing at all while sound is off.
 import { soundEnabled } from './settings';
 
 export type SoundName = 'pop' | 'chime' | 'celebrate';
 
-/** Overall volume (M5.4: about 30%). */
-export const MASTER_VOLUME = 0.3;
+/** Level into the limiter (M5.4: 30%). Unchanged, so the limiter shapes every sound as before. */
+export const INPUT_VOLUME = 0.3;
+/**
+ * Gain after the limiter (M5.4 polish): +3 dB for every sound alike, so their balance stays the
+ * same. Raising INPUT_VOLUME instead would make the limiter squeeze the louder sounds harder.
+ */
+export const OUTPUT_GAIN_DB = 3;
+export const OUTPUT_GAIN = 10 ** (OUTPUT_GAIN_DB / 20);
+/** Overall volume: about 42% (0.3 × +3 dB). */
+export const MASTER_VOLUME = INPUT_VOLUME * OUTPUT_GAIN;
 /** A sound does not play again within this many ms of itself. */
 export const MIN_GAP_MS: Record<SoundName, number> = { pop: 70, chime: 140, celebrate: 600 };
 /** At most this many sounds ring at once. */
@@ -238,12 +246,12 @@ export type SoundVariant<N extends SoundName = SoundName> = keyof (typeof SOUND_
 
 /**
  * The variant each sound plays. Choosing another one = changing its single value here.
- * (For now the first new variant of each, until the owner picks after listening at /dev/sounds.)
+ * (M5.4 polish: the owner picked bubble for the click and the music box for celebrations.)
  */
 export const DEFAULT_VARIANT: { [N in SoundName]: SoundVariant<N> } = {
   pop: 'bubble',
   chime: 'c6-g6',
-  celebrate: 'sparkle-arpeggio',
+  celebrate: 'music-box',
 };
 
 /** Development only: /dev/sounds can make this browser play another variant everywhere. */
@@ -290,14 +298,19 @@ function synthOf(name: SoundName, variant: string): Synth {
   return variants[variant] ?? variants[DEFAULT_VARIANT[name]]!;
 }
 
-/** Master volume + a gentle limiter, so overlapping sounds never get loud. Returns the input. */
+/**
+ * Input volume → a gentle limiter (so overlapping sounds never get loud) → +3 dB output gain.
+ * Returns the input.
+ */
 export function connectOutput(ctx: BaseAudioContext): GainNode {
   const gain = ctx.createGain();
-  gain.gain.value = MASTER_VOLUME;
+  gain.gain.value = INPUT_VOLUME;
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -18;
   limiter.ratio.value = 6;
-  gain.connect(limiter).connect(ctx.destination);
+  const output = ctx.createGain();
+  output.gain.value = OUTPUT_GAIN;
+  gain.connect(limiter).connect(output).connect(ctx.destination);
   return gain;
 }
 
@@ -389,6 +402,21 @@ export async function renderSound(
 ): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
   synthOf(name, variant)(ctx, connectOutput(ctx), 0);
+  return ctx.startRendering();
+}
+
+/**
+ * /dev/sounds: renders several sounds overlapping (each `at` seconds in) through one output, for
+ * the loudest case the shop can make (MAX_VOICES at once).
+ */
+export async function renderMix(
+  parts: readonly { name: SoundName; variant: string; at: number }[],
+  seconds = 2,
+  sampleRate = 44_100,
+): Promise<AudioBuffer> {
+  const ctx = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
+  const out = connectOutput(ctx);
+  for (const part of parts) synthOf(part.name, part.variant)(ctx, out, part.at);
   return ctx.startRendering();
 }
 

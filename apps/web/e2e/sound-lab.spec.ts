@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 
 // /dev/sounds (development only; `pnpm --filter web check:dev-pages` proves a production build
 // answers 404). Every variant is listed with its level, measured by rendering it offline through
-// the real engine output (master 30% + limiter): the variants of one sound sit within 1.5 dB of
+// the real engine output (30% → limiter → +3 dB): the variants of one sound sit within 1.5 dB of
 // each other, so choosing one never changes how loud the shop is. The click stays a few dB under
 // the melodic sounds (chime, celebrate), which match each other: it is heard far more often.
 const NAMES = Object.keys(SOUND_VARIANTS) as SoundName[];
@@ -46,6 +46,13 @@ test.describe('sound lab (/dev/sounds, development)', () => {
     }
     console.table(levels);
 
+    // The loudest case (MAX_VOICES celebrations at once) still does not clip.
+    const worst = page.getByTestId('sound-worst-case');
+    await expect(worst).toHaveAttribute('data-peak', /.+/);
+    const worstPeak = Number(await worst.getAttribute('data-peak'));
+    console.log(`worst case peak ${worstPeak} dBFS`);
+    expect(worstPeak).toBeLessThan(-1);
+
     const of = (name: SoundName) =>
       median(levels.filter((l) => l.name === name).map((l) => l.loudness));
     expect(Math.abs(of('celebrate') - of('chime'))).toBeLessThanOrEqual(SPREAD_DB);
@@ -53,7 +60,8 @@ test.describe('sound lab (/dev/sounds, development)', () => {
     expect(of('chime') - of('pop')).toBeLessThanOrEqual(8);
     for (const level of levels) {
       expect(Math.abs(level.loudness - of(level.name)), level.id).toBeLessThanOrEqual(SPREAD_DB);
-      expect(level.peak, `${level.id} stays under the limiter`).toBeLessThan(-6);
+      // +3 dB after the limiter (M5.4 polish): the peaks rose 3 dB with everything else.
+      expect(level.peak, `${level.id} keeps headroom`).toBeLessThan(-3);
       if (level.id.startsWith('pop/')) expect(level.lengthMs, level.id).toBeLessThanOrEqual(130);
       if (level.id.startsWith('celebrate/')) {
         expect(level.lengthMs, level.id).toBeGreaterThanOrEqual(600);

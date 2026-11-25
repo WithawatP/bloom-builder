@@ -3,7 +3,7 @@
 // /dev/sounds (development only — page.dev.tsx is not a page in production builds, see
 // next.config.ts): listen to every sound effect variant, compare their levels, and try one in the
 // whole shop on this browser. Plays through the real engine (lib/sound/engine.ts) and its output
-// (master 30% + limiter). Not translated and not linked from any menu, on purpose.
+// (30% → limiter → +3 dB, about 42% overall). Not translated and not linked from any menu, on purpose.
 import { Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,11 @@ import { burstPetals } from '@/lib/motion/petals';
 import {
   activeVariant,
   DEFAULT_VARIANT,
+  MASTER_VOLUME,
+  MAX_VOICES,
+  OUTPUT_GAIN_DB,
   previewSound,
+  renderMix,
   renderSound,
   setVariantOverride,
   SOUND_VARIANTS,
@@ -51,11 +55,14 @@ const DESCRIPTIONS: Record<string, string> = {
 
 const variantsOf = (name: SoundName) => Object.keys(SOUND_VARIANTS[name]);
 const fmt = (n: number) => n.toFixed(1);
+const percent = Math.round(MASTER_VOLUME * 100);
 
 export function SoundLab() {
   // What this browser plays (the default unless picked here); read after mount (localStorage).
   const [active, setActive] = useState<Record<SoundName, string>>(DEFAULT_VARIANT);
   const [levels, setLevels] = useState<Record<string, Loudness>>({});
+  // The loudest the shop can get: MAX_VOICES of the loudest default sounds at once.
+  const [worst, setWorst] = useState<Loudness | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is client-only
@@ -73,7 +80,18 @@ export function SoundLab() {
           measured[`${name}/${variant}`] = measureLoudness(buffer.getChannelData(0));
         }
       }
-      if (!cancelled) setLevels(measured);
+      const mix = await renderMix(
+        Array.from({ length: MAX_VOICES }, (_, i) => ({
+          name: 'celebrate' as const,
+          variant: DEFAULT_VARIANT.celebrate,
+          at: i * 0.05,
+        })),
+        2,
+        MEASURE_SAMPLE_RATE,
+      );
+      if (cancelled) return;
+      setLevels(measured);
+      setWorst(measureLoudness(mix.getChannelData(0)));
     })();
     return () => {
       cancelled = true;
@@ -94,12 +112,22 @@ export function SoundLab() {
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-medium text-ink">ห้องทดลองเสียง</h1>
         <p className="text-sm text-muted">
-          เฉพาะ development · เล่นผ่าน engine จริง (master 30% + limiter) · ปุ่มฟังเล่นแม้ปิดเสียงไว้ ·
-          &ldquo;ใช้ตัวนี้&rdquo; เปลี่ยนเสียงทั้งร้านเฉพาะเบราว์เซอร์นี้ (localStorage) · ค่าเริ่มต้นของทุกคนอยู่ที่{' '}
-          <code>DEFAULT_VARIANT</code> ใน <code>lib/sound/engine.ts</code> (แก้ค่าเดียวต่อเสียง)
+          เฉพาะ development · เล่นผ่าน engine จริง (30% → limiter → +{OUTPUT_GAIN_DB} dB รวมราว{' '}
+          {percent}%) · ปุ่มฟังเล่นแม้ปิดเสียงไว้ · &ldquo;ใช้ตัวนี้&rdquo; เปลี่ยนเสียงทั้งร้านเฉพาะเบราว์เซอร์นี้
+          (localStorage) · ค่าเริ่มต้นของทุกคนอยู่ที่ <code>DEFAULT_VARIANT</code> ใน{' '}
+          <code>lib/sound/engine.ts</code> (แก้ค่าเดียวต่อเสียง)
         </p>
         <p className="text-xs text-muted">
-          ความดัง = K-weighted RMS ช่วงที่เสียงยังดัง (แบบ LUFS) · peak = dBFS หลัง limiter
+          ความดัง = K-weighted RMS ช่วงที่เสียงยังดัง (แบบ LUFS) · peak = dBFS ที่ลำโพง (หลัง limiter และ +
+          {OUTPUT_GAIN_DB} dB)
+        </p>
+        <p
+          className="text-xs text-muted"
+          data-testid="sound-worst-case"
+          data-peak={worst ? fmt(worst.peakDb) : undefined}
+        >
+          กรณีดังสุด ({MAX_VOICES} เสียงฉลองซ้อนกัน):{' '}
+          {worst ? `peak ${fmt(worst.peakDb)} dBFS (ต้องต่ำกว่า 0 = ไม่แตก)` : 'กำลังวัด…'}
         </p>
       </header>
 
