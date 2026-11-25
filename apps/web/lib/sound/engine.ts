@@ -164,14 +164,16 @@ const CELEBRATE = {
       );
     });
     const shine = filter(ctx, out, 'lowpass', 6000);
-    [
-      [0.3, 2637],
-      [0.38, 3136],
-      [0.47, 2093],
-      [0.55, 2794],
-      [0.66, 3520],
-      [0.76, 2349],
-    ].forEach(([at, frequency]) => {
+    (
+      [
+        [0.3, 2637],
+        [0.38, 3136],
+        [0.47, 2093],
+        [0.55, 2794],
+        [0.66, 3520],
+        [0.76, 2349],
+      ] as const
+    ).forEach(([at, frequency]) => {
       end = Math.max(end, sparkle(ctx, shine, t + at, frequency));
     });
     return end;
@@ -217,10 +219,12 @@ const CELEBRATE = {
         }),
       );
     });
-    [
-      [0.5, 2793.83],
-      [0.7, 3520],
-    ].forEach(([at, frequency]) => {
+    (
+      [
+        [0.5, 2793.83],
+        [0.7, 3520],
+      ] as const
+    ).forEach(([at, frequency]) => {
       end = Math.max(end, sparkle(ctx, out, t + at, frequency));
     });
     return end;
@@ -282,7 +286,8 @@ export function setVariantOverride(name: SoundName, variant: string | null): voi
 }
 
 function synthOf(name: SoundName, variant: string): Synth {
-  return (SOUND_VARIANTS[name] as Record<string, Synth>)[variant];
+  const variants: Record<string, Synth> = SOUND_VARIANTS[name];
+  return variants[variant] ?? variants[DEFAULT_VARIANT[name]]!;
 }
 
 /** Master volume + a gentle limiter, so overlapping sounds never get loud. Returns the input. */

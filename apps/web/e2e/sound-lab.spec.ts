@@ -9,7 +9,7 @@ import { expect, test } from './fixtures';
 const NAMES = Object.keys(SOUND_VARIANTS) as SoundName[];
 const SPREAD_DB = 1.5;
 const median = (values: number[]) =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? NaN;
 
 test.describe('sound lab (/dev/sounds, development)', () => {
   test.skip(({ isMobile }) => isMobile, 'a desktop page for the owner; one run is enough');
