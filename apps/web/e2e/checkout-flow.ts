@@ -2,6 +2,7 @@ import type { CatalogResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { expect, type Page } from './fixtures';
 import { signUp } from './accounts';
+import { chooseOption } from './select';
 
 // The checkout flow shared by checkout.spec.ts and stripe-js.spec.ts (a helper module, not a spec,
 // so importing it does not register tests twice): a fresh customer with a default address arranges
@@ -108,7 +109,7 @@ export async function orderAndPay(
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('button', { name: /12:00–15:00/ })).toBeVisible();
   } else {
-    await page.getByRole('combobox', { name: 'Time' }).selectOption('12-15');
+    await chooseOption(page.getByRole('combobox', { name: 'Time' }), { value: '12-15' });
   }
   await expect(missing).toBeHidden();
   await pay.click();

@@ -29,6 +29,7 @@ pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + i
 pnpm --filter api migrate:email-verified  # M5.2: accounts from before email confirmation count as confirmed (idempotent)
 SCREENS=1 pnpm --filter web e2e screens-m52   # M5.2 review pack (auth pages, invite, /admin/team, emails th/en) → docs/review/<branch>/
 SCREENS=1 pnpm --filter web e2e screens-m54   # M5.4 review pack (header brand, drop ring, dashboard charts 4 sizes, emails th/en, petals mid-fall, sound lab) → docs/review/<branch>/m54/
+SCREENS=1 pnpm --filter web e2e screens-polish   # M5.4 polish review pack (dropdowns mid-open customer/admin desktop/phone, buttons hover/press/release, modal/sheet open-close, sliding tabs) → docs/review/<branch>/m54-polish/
 pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds (page.dev.tsx, next dev only) answers 404 and is not bundled
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
 stripe listen --forward-to localhost:4000/webhooks/stripe

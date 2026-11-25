@@ -7,6 +7,7 @@ import { deliveryDates } from '@bloom-builder/shared';
 import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 import { signUp } from './accounts';
+import { chooseOption } from './select';
 
 // The review pack: one set of screenshots for every round (replaces the per-round mNN-screens
 // specs and scripts). Thai, desktop (1440×900) and mobile (Pixel 7), saved to
@@ -66,7 +67,7 @@ async function pickSlot(page: Page, label: string, mobile: boolean) {
     await sheet.getByRole('radio', { name: label }).click();
     await sheet.getByRole('button', { name: 'ยืนยัน' }).click();
   } else {
-    await page.getByRole('combobox', { name: 'ช่วงเวลา' }).selectOption({ label });
+    await chooseOption(page.getByRole('combobox', { name: 'ช่วงเวลา' }), { label });
   }
 }
 

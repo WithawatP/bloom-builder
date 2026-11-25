@@ -2,6 +2,7 @@ import { type AuthResponse, BRAND_NAME, type CatalogResponse } from '@bloom-buil
 import { lastEmail, linkPath, signUp } from './accounts';
 import { seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
+import { chooseOption } from './select';
 
 // M5.2 (SPEC §6/§8): email confirmation before the first sign-in, forgot/reset password and
 // back-office invitations, reading every link from the e2e api's in-memory outbox (GET /dev/outbox).
@@ -127,7 +128,7 @@ test('invite admins: a new person signs up through the link; a customer signs in
   await page.getByRole('button', { name: 'เชิญผู้ดูแล' }).click();
   const dialog = page.getByRole('dialog', { name: 'เชิญผู้ดูแลใหม่' });
   await dialog.getByLabel('อีเมล', { exact: true }).fill(newcomer);
-  await dialog.getByLabel('ภาษาของอีเมล').selectOption('en');
+  await chooseOption(dialog.getByRole('combobox', { name: 'ภาษาของอีเมล' }), { value: 'en' });
   await dialog.getByRole('button', { name: 'ส่งคำเชิญ' }).click();
   await expect(page.getByText(`ส่งคำเชิญถึง ${newcomer} แล้ว`)).toBeVisible();
   await expect(page.getByRole('list', { name: /คำเชิญที่รออยู่/ })).toContainText(newcomer);

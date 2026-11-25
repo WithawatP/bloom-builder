@@ -1,6 +1,7 @@
 import { orderAndPay, signUpAndArrange } from './checkout-flow';
 import { DEV_API_URL } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
+import { chooseOption } from './select';
 
 // Celebrations (M5.4): the celebration sound + a petal burst when a "start arranging" button is
 // pressed, when the api creates an order and when it is paid. Each moment plays once: a reload or
@@ -142,7 +143,7 @@ test.describe('celebrations', () => {
       await sheet.getByRole('radio', { name: '12:00–15:00' }).click();
       await sheet.getByRole('button', { name: 'Confirm' }).click();
     } else {
-      await page.getByRole('combobox', { name: 'Time' }).selectOption('12-15');
+      await chooseOption(page.getByRole('combobox', { name: 'Time' }), { value: '12-15' });
     }
     const order = page.waitForResponse(
       (res) => res.url().endsWith('/checkout') && res.request().method() === 'POST',
