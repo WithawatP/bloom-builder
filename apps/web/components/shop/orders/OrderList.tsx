@@ -10,6 +10,7 @@ import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useId } from 'react';
+import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
@@ -81,9 +82,12 @@ export function OrderList() {
         <EmptyState
           message={t('empty')}
           action={
-            <Link href={routes.builder} className={buttonClasses({ variant: 'secondary' })}>
+            <StartArrangingLink
+              href={routes.builder}
+              className={buttonClasses({ variant: 'secondary' })}
+            >
               {t('startArranging')}
-            </Link>
+            </StartArrangingLink>
           }
         />
       </Panel>

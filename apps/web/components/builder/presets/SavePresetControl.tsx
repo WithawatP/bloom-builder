@@ -8,6 +8,7 @@ import { ApiRequestError } from '@/lib/api';
 import { useSession } from '@/lib/auth/use-session';
 import { nextPresetName } from '@/lib/builder/presets';
 import { burstPetals } from '@/lib/motion/petals';
+import { playSound } from '@/lib/sound/engine';
 import { useErrorText } from '@/lib/errors';
 import { useCreatePreset, usePresets } from '@/lib/queries/presets';
 import { cn } from '@/lib/cn';
@@ -92,7 +93,9 @@ export function SavePresetControl({ className }: { className?: string }) {
       });
       close();
       toast(t('saved', { name }), { tone: 'success' });
-      // A little celebration over the scene (M5.4); none under reduced motion.
+      // A little celebration over the scene (M5.4): petals (none under reduced motion) with the
+      // flower chime — the celebration sound is kept for starting, ordering and paying.
+      playSound('chime');
       burstPetals();
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === 'PRESET_LIMIT') {

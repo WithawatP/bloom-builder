@@ -25,6 +25,7 @@ import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AddressFormModal } from '@/components/shop/account/AddressFormModal';
 import { type BouquetLine, BouquetLines } from '@/components/shop/orders/BouquetLines';
 import { PriceLines } from '@/components/shop/orders/order-ui';
+import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
@@ -39,6 +40,7 @@ import { cn } from '@/lib/cn';
 import { closedZoneProvince, useErrorText } from '@/lib/errors';
 import { formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
+import { celebrate } from '@/lib/motion/celebrate';
 import { useAddresses } from '@/lib/queries/account';
 import { catalogKeys, useCatalog } from '@/lib/queries/catalog';
 import { useCheckout } from '@/lib/queries/orders';
@@ -103,9 +105,12 @@ export function CheckoutView() {
         <EmptyState
           message={t('empty')}
           action={
-            <Link href={routes.builder} className={buttonClasses({ variant: 'secondary' })}>
+            <StartArrangingLink
+              href={routes.builder}
+              className={buttonClasses({ variant: 'secondary' })}
+            >
               {t('toBuilder')}
-            </Link>
+            </StartArrangingLink>
           }
         />
       </Panel>
@@ -316,6 +321,9 @@ function CheckoutForm({
         clientSecret: res.clientSecret,
         mockPaymentId: res.mockPaymentId,
       });
+      // The api created the order (M5.4): celebrate once for it; the petals keep falling over
+      // the payment page. An error never gets here.
+      celebrate('ordered', { once: `ordered:${res.orderId}` });
       router.push(orderPath(res.orderId));
     } catch (error) {
       if (isApiRequestError(error, ErrorCode.CHECKOUT_OUT_OF_STOCK)) {

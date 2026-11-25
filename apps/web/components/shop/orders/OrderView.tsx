@@ -5,6 +5,7 @@ import { ChevronDown, CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PageShell } from '@/components/shop/PageShell';
+import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
@@ -16,8 +17,8 @@ import { checkoutSession, type PendingPayment } from '@/lib/checkout/session';
 import { cn } from '@/lib/cn';
 import { formatDateTime, formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
+import { celebrate } from '@/lib/motion/celebrate';
 import { useOrder } from '@/lib/queries/orders';
-import { burstPetals } from '@/lib/motion/petals';
 import { routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
 import { type BouquetLine, BouquetLines } from './BouquetLines';
@@ -61,10 +62,11 @@ export function OrderView({ id }: { id: string }) {
     if (status !== 'expired') {
       checkoutSession.setDraft(null);
       void clearBuilder();
-      // Paid straight from checkout: petals over the "order placed" screen (M5.4).
-      burstPetals();
+      // Paid straight from checkout: sound + petals over the "order placed" screen (M5.4), once
+      // per order on this browser (a reload or Back shows the page without it).
+      celebrate('paid', { once: `paid:${id}` });
     }
-  }, [fromCheckout, status]);
+  }, [fromCheckout, status, id]);
 
   if (order.isPending) {
     return (
@@ -156,12 +158,12 @@ export function OrderView({ id }: { id: string }) {
               >
                 {t('toOrders')}
               </Link>
-              <Link
+              <StartArrangingLink
                 href={routes.builder}
                 className={buttonClasses({ variant: 'ghost', size: 'sm' })}
               >
                 {t('arrangeAnother')}
-              </Link>
+              </StartArrangingLink>
             </>
           }
         />

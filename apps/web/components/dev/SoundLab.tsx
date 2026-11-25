@@ -8,6 +8,7 @@ import { Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
+import { burstPetals } from '@/lib/motion/petals';
 import {
   activeVariant,
   DEFAULT_VARIANT,
@@ -104,7 +105,8 @@ export function SoundLab() {
 
       {SOUNDS.map(({ name, title, use }) => {
         const variants = variantsOf(name);
-        const next = variants[(variants.indexOf(active[name]) + 1) % variants.length];
+        const next =
+          variants[(variants.indexOf(active[name]) + 1) % variants.length] ?? active[name];
         return (
           <section
             key={name}
@@ -116,7 +118,7 @@ export function SoundLab() {
                 <h2 className="text-lg font-medium text-ink">{title}</h2>
                 <p className="text-sm text-muted">{use}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -124,6 +126,18 @@ export function SoundLab() {
                 >
                   ฟังตัวที่ใช้อยู่
                 </Button>
+                {name === 'celebrate' && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      previewSound(name, active[name]);
+                      burstPetals();
+                    }}
+                  >
+                    ลองพร้อมกลีบ
+                  </Button>
+                )}
                 {variants.length > 1 && (
                   <Button size="sm" variant="secondary" onClick={() => choose(name, next)}>
                     สลับเป็น {next}

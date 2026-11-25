@@ -4,8 +4,9 @@ import { MAX_PRESETS_PER_USER } from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import { PresetList } from '@/components/builder/presets/PresetList';
+import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { buttonClasses } from '@/components/ui/Button';
-import { Link, useRouter } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { routes } from '@/lib/routes';
@@ -39,9 +40,12 @@ export function AccountPresets() {
             </p>
           )}
         </div>
-        <Link href={routes.builder} className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+        <StartArrangingLink
+          href={routes.builder}
+          className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+        >
           {t('startArranging')}
-        </Link>
+        </StartArrangingLink>
       </div>
       <PresetList
         catalog={catalog.data}

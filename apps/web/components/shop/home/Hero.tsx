@@ -6,8 +6,8 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { isWebGLAvailable } from '@/components/builder/scene/webgl';
+import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
-import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
 import { type HeroKey, heroStillUrl, nextHeroKey } from '@/lib/hero/bouquets';
 import { heroChoiceScript, shuffleHero, useHeroChoice } from '@/lib/hero/choice';
@@ -215,15 +215,15 @@ export function Hero({ initial }: { initial: HeroKey }) {
       </div>
 
       <div className="mt-3 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
-        <Link href={routes.builder} className={buttonClasses({ size: 'lg' })}>
+        <StartArrangingLink href={routes.builder} className={buttonClasses({ size: 'lg' })}>
           {t('cta')}
-        </Link>
-        <Link
+        </StartArrangingLink>
+        <StartArrangingLink
           href={`${routes.builder}?hero=${key}`}
           className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'px-8' })}
         >
           {t('continue')}
-        </Link>
+        </StartArrangingLink>
       </div>
 
       <ul aria-label={t('rulesLabel')} className="mt-5 flex flex-wrap justify-center gap-2">

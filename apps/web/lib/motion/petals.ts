@@ -12,6 +12,9 @@ const PETAL_COLORS = [
   themeColors.salmon,
 ];
 
+/** The layer the locale layout mounts for bursts (CelebrationLayer), kept across pages. */
+export const CELEBRATION_LAYER_ID = 'celebration-layer';
+
 export interface PetalOrigin {
   x: number;
   y: number;
@@ -46,7 +49,8 @@ export function burstPetals(origin: PetalOrigin = originOf()): void {
     overflow: 'hidden',
     zIndex: '60',
   });
-  document.body.appendChild(layer);
+  // Into the layout's layer, so a burst keeps falling while the page changes under it.
+  (document.getElementById(CELEBRATION_LAYER_ID) ?? document.body).appendChild(layer);
 
   const duration = themeMotion.durationMs.petals;
   const easing = `cubic-bezier(${themeMotion.petalsEase.join(', ')})`;

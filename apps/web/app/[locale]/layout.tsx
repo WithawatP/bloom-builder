@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { CelebrationLayer } from '@/components/ui/CelebrationLayer';
 import { ToastProvider } from '@/components/ui/Toast';
 import { TouchPress } from '@/components/ui/TouchPress';
 import { routing } from '@/i18n/routing';
@@ -53,6 +54,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
             </AuthProvider>
           </QueryProvider>
         </NextIntlClientProvider>
+        <CelebrationLayer />
       </body>
     </html>
   );
