@@ -39,14 +39,25 @@ test('save a bouquet, clear it, load it back, delete it', async ({
   await page.getByRole('button', { name: new RegExp(`^Add ${second!.name.en},`) }).click();
   await expect.poll(() => stemCount(page)).toBe('2 of 6 stems');
 
-  // Save with the suggested name.
+  // Save with the suggested name. Sounds played from here on (window bb:sound events).
+  await page.evaluate(() => {
+    const w = window as Window & { __sounds?: string[] };
+    w.__sounds = [];
+    window.addEventListener('bb:sound', (e) =>
+      w.__sounds!.push((e as CustomEvent<{ name: string }>).detail.name),
+    );
+  });
   await page.getByRole('button', { name: 'Save this bouquet as a preset' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save this bouquet' });
   await expect(dialog.getByLabel('Bouquet name')).toHaveValue('My bouquet 1');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved “My bouquet 1”')).toBeVisible();
-  // A short petal burst celebrates it (M5.4), then clears itself away.
+  // A short petal burst celebrates it (M5.4) with the flower chime — not the celebration sound,
+  // which is kept for starting, ordering and paying — then clears itself away.
   await expect(page.locator('[data-testid="petal-burst"]')).toHaveCount(1);
+  const sounds = await page.evaluate(() => (window as Window & { __sounds?: string[] }).__sounds);
+  expect(sounds).toContain('chime');
+  expect(sounds).not.toContain('celebrate');
   await expect(page.locator('[data-testid="petal-burst"]')).toHaveCount(0, { timeout: 5_000 });
 
   // Clear the bouquet (undo both stems).

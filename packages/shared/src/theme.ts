@@ -54,7 +54,7 @@ export const themeMotion = {
     'ring-breathe': 1600,
     bounce: 420,
     count: 450,
-    petals: 1400,
+    petals: 2200,
     'count-up': 900,
     chart: 700,
   },
@@ -65,8 +65,9 @@ export const themeMotion = {
   ringWidth: 0.08,
   /** Bouquet landing squash: x/z grow, y shrinks, then a small stretch. */
   bounceSquash: { xz: 1.03, y: 0.96, stretchY: 1.02 },
-  /** Petals in one burst; delay between bars of a chart. */
-  petalCount: 14,
+  /** Petals in one burst, by screen width: `phone` at `phoneWidth` up to `desktop` from `desktopWidth`. */
+  petalCount: { phone: 20, desktop: 36, phoneWidth: 375, desktopWidth: 1280 },
+  /** Delay between bars of a chart. */
   chartStaggerMs: 12,
 } as const;
 export type MotionToken = keyof typeof themeMotion.durationMs;
