@@ -89,7 +89,8 @@ test.describe('celebrations', () => {
     api,
   }, info) => {
     const mobile = info.project.name === 'mobile';
-    await signUpAndArrange(page, request, api, `party-${info.project.name}`, mobile ? 7 : 6);
+    // Lane 6 (checkout-flow.ts): this test checks no stock figures, so both projects share it.
+    await signUpAndArrange(page, request, api, `party-${info.project.name}`, 6);
     await orderAndPay(page, null, mobile);
     // The api created the order: celebrated as the payment page opens.
     await expect.poll(async () => (await seen(page)).celebrations).toEqual(['ordered']);
@@ -103,14 +104,16 @@ test.describe('celebrations', () => {
 
     // Reload the paid order: no celebration.
     await page.reload();
-    await expect(page.getByText(/^BB-\d{8}-\d{4}$/).first()).toBeVisible();
+    // Now the plain order page (the success screen was for the visit from checkout).
+    const heading = page.getByRole('heading', { name: /^Order BB-\d{8}-\d{4}$/ });
+    await expect(heading).toBeVisible();
     await page.waitForTimeout(1_500);
     expect(await seen(page)).toEqual({ sounds: [], celebrations: [], bursts: 0 });
 
     // Back to checkout and forward to the order again: still none.
     await page.goBack();
     await page.goForward();
-    await expect(page.getByText(/^BB-\d{8}-\d{4}$/).first()).toBeVisible();
+    await expect(heading).toBeVisible();
     await page.waitForTimeout(1_500);
     const later = await seen(page);
     expect(later.celebrations).toEqual([]);
@@ -119,7 +122,8 @@ test.describe('celebrations', () => {
 
   test('an order the api refuses does not celebrate', async ({ page, request, api }, info) => {
     const mobile = info.project.name === 'mobile';
-    await signUpAndArrange(page, request, api, `refused-${info.project.name}`, mobile ? 7 : 6);
+    // The refused order never reaches the api, so no stock moves: any lane will do.
+    await signUpAndArrange(page, request, api, `refused-${info.project.name}`, 0);
     // The api answers the order with an error.
     await page.route(`${DEV_API_URL}/checkout`, (route) =>
       route.request().method() === 'POST'
