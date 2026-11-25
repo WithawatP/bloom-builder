@@ -4,7 +4,7 @@ import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 export const ignores = {
-  ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', '**/node_modules/**', '**/.turbo/**'],
+  ignores: ['**/dist/**', '**/.next/**', '**/.next-prodcheck/**', '**/coverage/**', '**/node_modules/**', '**/.turbo/**'],
 };
 
 export default tseslint.config(
