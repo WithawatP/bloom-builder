@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { OrderStatusChip } from '@/components/shop/orders/order-ui';
 import { ChipButton } from '@/components/ui/Chip';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
@@ -167,6 +168,10 @@ function CustomersTile({
 function DailyCharts({ data }: { data: Dashboard }) {
   const t = useTranslations('Admin.dashboard');
   const [range, setRange] = useState<Range>(7);
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLDivElement>(
+    String(range),
+    'rounded-full bg-cloud float-md',
+  );
   // Asia/Bangkok calendar days from the shared helpers: the range ends today.
   const from = addDays(data.today, -(range - 1));
   const days = data.salesByDay.filter((d) => d.date >= from && d.date <= data.today);
@@ -179,10 +184,18 @@ function DailyCharts({ data }: { data: Dashboard }) {
           </h2>
           <p className="text-xs text-muted">{t('chartNote')}</p>
         </div>
-        <div role="group" aria-label={t('range')} className="flex gap-1">
+        <div
+          ref={tabsRef}
+          data-tabs={tabsState}
+          role="group"
+          aria-label={t('range')}
+          className="relative flex gap-1"
+        >
+          {tabsIndicator}
           {RANGES.map((n) => (
             <ChipButton
               key={n}
+              data-tab={String(n)}
               selected={range === n}
               onClick={() => setRange(n)}
               data-testid={`range-${n}`}

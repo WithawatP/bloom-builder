@@ -29,7 +29,8 @@ import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Select, Textarea } from '@/components/ui/Input';
+import { Select, type SelectOption } from '@/components/ui/Dropdown';
+import { Textarea } from '@/components/ui/Input';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -547,29 +548,17 @@ function CheckoutForm({
                   setDate(value);
                   clearServerError('deliveryDate');
                 }}
-              >
-                {dates.map((d) => (
-                  <option key={d} value={d}>
-                    {formatMediumDate(d, locale)}
-                  </option>
-                ))}
-              </LabelledSelect>
+                options={dates.map((d) => ({ value: d, label: formatMediumDate(d, locale) }))}
+              />
               <LabelledSelect
                 label={t('delivery.slot')}
                 field="deliverySlot"
                 value={slot ?? ''}
                 error={slotError}
                 onChange={(value) => setSlot(value as DeliverySlot)}
-              >
-                <option value="" disabled>
-                  {t('delivery.slotPlaceholder')}
-                </option>
-                {DELIVERY_SLOTS.map((s) => (
-                  <option key={s} value={s}>
-                    {formatSlot(s)}
-                  </option>
-                ))}
-              </LabelledSelect>
+                placeholder={t('delivery.slotPlaceholder')}
+                options={DELIVERY_SLOTS.map((s) => ({ value: s, label: formatSlot(s) }))}
+              />
             </div>
 
             {/* Phones: one button opening the date + slot sheet. */}
@@ -796,14 +785,16 @@ function LabelledSelect({
   value,
   error,
   onChange,
-  children,
+  options,
+  placeholder,
 }: {
   label: string;
   field: FieldName;
   value: string;
   error?: string;
   onChange: (value: string) => void;
-  children: ReactNode;
+  options: SelectOption[];
+  placeholder?: string;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -818,11 +809,11 @@ function LabelledSelect({
         data-field={field}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        options={options}
+        placeholder={placeholder}
         className={cn('tabular-nums', error && 'ring-2 ring-danger/40')}
-      >
-        {children}
-      </Select>
+      />
       {error && <FieldError id={errorId} message={error} />}
     </div>
   );

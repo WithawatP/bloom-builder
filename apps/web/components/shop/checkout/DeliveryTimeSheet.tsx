@@ -176,11 +176,14 @@ function SheetRadio({
       aria-checked={checked}
       tabIndex={tabbable ? 0 : -1}
       onClick={onSelect}
+      data-raised={checked || undefined}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-field px-3 text-sm pressable',
+        'relative inline-flex min-h-11 items-center justify-center rounded-field bg-cloud-2 px-3 text-sm pressable',
+        // The chosen one: a cloud card with the olive ring fades in over the cloud-2 chip.
+        'depth [--depth-inset:none] [--depth-rest:none] [--depth-raised-bg:var(--color-cloud)]',
         checked
-          ? 'bg-cloud font-medium text-ink float-picked'
-          : 'bg-cloud-2 text-muted hover:text-ink active:translate-y-px',
+          ? 'font-medium text-ink [--depth-raised:var(--shadow-md),var(--shadow-lift),inset_0_0_0_2px_var(--color-olive)]'
+          : 'text-muted [--depth-raised:none] [--depth-raised-bg:transparent] hover:text-ink active:translate-y-px',
         className,
       )}
     >

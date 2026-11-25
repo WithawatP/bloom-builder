@@ -20,13 +20,14 @@ export function iconButtonClasses({
   className,
 }: Pick<IconButtonProps, 'size' | 'variant' | 'className'> = {}): string {
   return cn(
-    'inline-flex shrink-0 items-center justify-center rounded-full text-ink',
-    'pressable',
-    'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none',
+    'relative inline-flex shrink-0 items-center justify-center rounded-full text-ink',
+    'pressable depth',
+    'disabled:cursor-not-allowed disabled:opacity-50',
     size === 'lg' ? 'size-[50px]' : 'size-11',
+    // Shadows fade on `depth` layers (M5.4 polish): cloud = sm → md on hover; ghost = a cloud-2 fill.
     variant === 'cloud'
-      ? 'bg-cloud float-sm not-disabled:hover:-translate-y-px not-disabled:hover:float-md not-disabled:active:translate-y-px not-disabled:active:shadow-lift'
-      : 'text-muted not-disabled:hover:bg-cloud-2 not-disabled:hover:text-ink not-disabled:active:translate-y-px',
+      ? 'bg-cloud not-disabled:hover:-translate-y-px not-disabled:active:translate-y-px'
+      : 'depth-ghost text-muted not-disabled:hover:text-ink not-disabled:active:translate-y-px',
     className,
   );
 }

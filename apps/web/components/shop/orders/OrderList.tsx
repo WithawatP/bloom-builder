@@ -14,7 +14,7 @@ import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Select } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Dropdown';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -105,7 +105,7 @@ export function OrderList() {
             <li key={order.id}>
               <Link
                 href={orderPath(order.id)}
-                className="flex h-full items-center gap-3 rounded-card bg-cloud p-4 float-sm sm:gap-4 pressable hover:-translate-y-px hover:float-md active:translate-y-px md:p-5"
+                className="flex h-full items-center gap-3 relative rounded-card bg-cloud p-4 depth sm:gap-4 pressable hover:-translate-y-px active:translate-y-px md:p-5"
               >
                 <BouquetSnapshot
                   src={order.snapshotImageUrl}
@@ -172,16 +172,12 @@ export function OrderList() {
             </label>
             <Select
               id={sortId}
+              size="sm"
               value={sort}
-              onChange={(event) => changeSort(event.target.value as OrderSort)}
-              className="h-11 min-w-44"
-            >
-              {ORDER_SORTS.map((value) => (
-                <option key={value} value={value}>
-                  {t(`sort.${value}`)}
-                </option>
-              ))}
-            </Select>
+              onChange={(value) => changeSort(value as OrderSort)}
+              options={ORDER_SORTS.map((value) => ({ value, label: t(`sort.${value}`) }))}
+              className="min-w-44"
+            />
           </div>
         )}
       </div>

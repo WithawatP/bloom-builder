@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import th from '@/messages/th.json';
@@ -71,5 +71,60 @@ describe('Modal backdrop', () => {
     const { onClose, backdrop } = renderModal({ dismissible: false });
     press(backdrop, backdrop, backdrop);
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Modal closing (M5.4 polish)', () => {
+  it('plays its exit before closing: data-closing first, then closed', () => {
+    vi.useFakeTimers();
+    const ui = (open: boolean) => (
+      <NextIntlClientProvider locale="th" messages={th} timeZone="Asia/Bangkok">
+        <Modal open={open} onClose={vi.fn()} title="ที่อยู่">
+          <p>ข้อความในหน้าต่าง</p>
+        </Modal>
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    const dialog = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).not.toHaveAttribute('data-closing');
+
+    rerender(ui(false));
+    // Still open while it animates out, with what it showed.
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).toHaveAttribute('data-closing');
+    expect(screen.getByText('ข้อความในหน้าต่าง')).toBeInTheDocument();
+
+    // Reopened before the exit ends: it stays open.
+    rerender(ui(true));
+    expect(dialog).not.toHaveAttribute('data-closing');
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(dialog).toHaveAttribute('open');
+
+    rerender(ui(false));
+    // The end of its own exit animation closes it at once.
+    fireEvent.animationEnd(dialog);
+    expect(dialog).not.toHaveAttribute('open');
+    expect(dialog).not.toHaveAttribute('data-closing');
+    vi.useRealTimers();
+  });
+
+  it('without CSS animations (or a missed animationend) it closes after the exit time', () => {
+    vi.useFakeTimers();
+    const ui = (open: boolean) => (
+      <NextIntlClientProvider locale="th" messages={th} timeZone="Asia/Bangkok">
+        <Modal open={open} onClose={vi.fn()} title="ที่อยู่" />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    rerender(ui(false));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(dialog).not.toHaveAttribute('open');
+    vi.useRealTimers();
   });
 });

@@ -73,9 +73,14 @@ export function AddressPickerModal({
           return (
             <label
               key={a.id}
+              data-raised={checked || undefined}
               className={cn(
-                'flex cursor-pointer items-start gap-3 rounded-card p-4 pressable has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-olive/55',
-                checked ? 'bg-cloud float-picked' : 'bg-cloud-2 hover:float-sm',
+                'relative flex cursor-pointer items-start gap-3 rounded-card bg-cloud-2 p-4 pressable has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-olive/55',
+                // Picked: a cloud card with the olive ring fades in; hover: a soft shadow.
+                'depth [--depth-inset:none] [--depth-rest:none]',
+                checked
+                  ? '[--depth-raised-bg:var(--color-cloud)] [--depth-raised:var(--shadow-md),var(--shadow-lift),inset_0_0_0_2px_var(--color-olive)]'
+                  : '[--depth-raised:var(--shadow-sm)]',
               )}
             >
               <input

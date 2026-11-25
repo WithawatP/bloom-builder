@@ -13,8 +13,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
-import { Input, Select } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Dropdown';
 import { Menu } from '@/components/ui/Menu';
+import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useSession } from '@/lib/auth/use-session';
@@ -28,8 +29,9 @@ import {
   useTeam,
 } from '@/lib/queries/admin';
 import { AdminPageHeader, AdminPanel, ConfirmModal, LoadError, TableSkeleton } from '../ui';
+import { useLingering } from '@/lib/motion/use-lingering';
 
-function InviteModal({ onClose }: { onClose: () => void }) {
+function InviteModal({ onClose, open = true }: { onClose: () => void; open?: boolean }) {
   const t = useTranslations('Admin.team');
   const tLanguage = useTranslations('Language');
   const tCommon = useTranslations('Common');
@@ -61,7 +63,7 @@ function InviteModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       title={t('inviteTitle')}
       description={t('inviteBody', { days: ADMIN_INVITE_TTL_DAYS })}
@@ -93,13 +95,15 @@ function InviteModal({ onClose }: { onClose: () => void }) {
         </Field>
         <Field label={t('inviteLanguage')}>
           {(f) => (
-            <Select {...f} value={language} onChange={(e) => setLanguage(e.target.value as Locale)}>
-              {LOCALES.map((option) => (
-                <option key={option} value={option}>
-                  {tLanguage(`name.${option}`)}
-                </option>
-              ))}
-            </Select>
+            <Select
+              {...f}
+              value={language}
+              onChange={(value) => setLanguage(value as Locale)}
+              options={LOCALES.map((option) => ({
+                value: option,
+                label: tLanguage(`name.${option}`),
+              }))}
+            />
           )}
         </Field>
         {error && (
@@ -141,6 +145,7 @@ export function TeamView() {
   const resend = useResendInvite();
   const revoke = useRevokeInvite();
   const [inviting, setInviting] = useState(false);
+  const inviteShown = useLingering(inviting);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [cancelling, setCancelling] = useState<TeamInvite | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -345,7 +350,7 @@ export function TeamView() {
         </AdminPanel>
       </div>
 
-      {inviting && <InviteModal onClose={() => setInviting(false)} />}
+      {inviteShown && <InviteModal open={inviting} onClose={() => setInviting(false)} />}
       <ConfirmModal
         open={removing !== null}
         onClose={() => setRemoving(null)}

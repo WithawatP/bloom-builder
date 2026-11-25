@@ -115,7 +115,7 @@ export function SavePresetControl({ className }: { className?: string }) {
         aria-label={full ? t('manageLabel', { max: MAX_PRESETS_PER_USER }) : t('saveLabel')}
         aria-describedby={status === 'authenticated' ? countId : undefined}
         data-testid="preset-save"
-        className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-cloud px-3 text-sm font-medium text-ink float-sm pressable hover:-translate-y-px hover:float-md active:translate-y-px md:px-4"
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-2 relative rounded-full bg-cloud px-3 text-sm font-medium text-ink depth pressable hover:-translate-y-px active:translate-y-px md:px-4"
       >
         <BookmarkIcon className="size-[18px]" />
         {/* Phones (M5.4): icon only, so the page title still fits beside the speaker button; the

@@ -16,7 +16,8 @@ import {
 } from '@/components/builder/scene/models/registry';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
-import { Checkbox, Input, Select } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Dropdown';
+import { Checkbox, Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { isApiRequestError } from '@/lib/api';
@@ -220,16 +221,18 @@ export function FlowerFormModal({
           required
         >
           {(f) => (
-            <Select {...f} value={modelKey} onChange={(e) => setModelKey(e.target.value)}>
-              {modelKeyChoices(modelKeysInUse, flower?.modelKey).map((key) => (
-                <option key={key} value={key}>
-                  {key}
-                  {resolveFlowerModel({ modelKey: key }).kind === 'gltf'
-                    ? ` — ${t('modelRealShort')}`
-                    : ''}
-                </option>
-              ))}
-            </Select>
+            <Select
+              {...f}
+              value={modelKey}
+              onChange={setModelKey}
+              options={modelKeyChoices(modelKeysInUse, flower?.modelKey).map((key) => ({
+                value: key,
+                label:
+                  resolveFlowerModel({ modelKey: key }).kind === 'gltf'
+                    ? `${key} — ${t('modelRealShort')}`
+                    : key,
+              }))}
+            />
           )}
         </Field>
         <Checkbox

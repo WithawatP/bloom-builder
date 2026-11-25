@@ -32,7 +32,7 @@ export function BuilderHeader() {
         <Link
           href={routes.home}
           aria-label={t('home')}
-          className="hidden size-[38px] shrink-0 place-items-center rounded-[14px] bg-cloud text-ink float-sm pressable hover:-translate-y-px hover:float-md desk:grid desk:size-11 desk:rounded-field"
+          className="hidden size-[38px] shrink-0 place-items-center relative rounded-[14px] bg-cloud text-ink depth pressable hover:-translate-y-px active:translate-y-px desk:grid desk:size-11 desk:rounded-field"
         >
           <FlowerIcon className="size-[19px] desk:size-[22px]" />
         </Link>

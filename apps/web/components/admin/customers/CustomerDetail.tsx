@@ -38,8 +38,17 @@ import {
   Th,
 } from '../ui';
 import { PresetStatus } from '../presets/PresetStatus';
+import { useLingering } from '@/lib/motion/use-lingering';
 
-function EditModal({ customer, onClose }: { customer: AdminCustomer; onClose: () => void }) {
+function EditModal({
+  customer,
+  onClose,
+  open = true,
+}: {
+  customer: AdminCustomer;
+  onClose: () => void;
+  open?: boolean;
+}) {
   const t = useTranslations('Admin.customerDetail');
   const toast = useToast();
   const errorText = useErrorText();
@@ -69,7 +78,7 @@ function EditModal({ customer, onClose }: { customer: AdminCustomer; onClose: ()
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       title={t('editTitle')}
       size="sm"
@@ -113,7 +122,15 @@ function EditModal({ customer, onClose }: { customer: AdminCustomer; onClose: ()
  * Owner only (M5.2). Says exactly what goes and what stays, and asks for the account's email
  * typed out before the button works.
  */
-function DeleteModal({ customer, onClose }: { customer: AdminCustomer; onClose: () => void }) {
+function DeleteModal({
+  customer,
+  onClose,
+  open = true,
+}: {
+  customer: AdminCustomer;
+  onClose: () => void;
+  open?: boolean;
+}) {
   const t = useTranslations('Admin.customerDetail');
   const toast = useToast();
   const errorText = useErrorText();
@@ -146,7 +163,7 @@ function DeleteModal({ customer, onClose }: { customer: AdminCustomer; onClose: 
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       title={t('deleteTitle', { name: customer.name })}
       size="sm"
@@ -226,6 +243,8 @@ export function CustomerDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const editShown = useLingering(editing);
+  const deleteShown = useLingering(deleting);
 
   if (error && !c) return <LoadError message={errorText(error)} onRetry={() => void refetch()} />;
   if (!c) return <Skeleton className="h-96 w-full rounded-card" />;
@@ -415,8 +434,10 @@ export function CustomerDetail({ id }: { id: string }) {
         </ul>
       )}
 
-      {editing && <EditModal customer={c} onClose={() => setEditing(false)} />}
-      {deleting && <DeleteModal customer={c} onClose={() => setDeleting(false)} />}
+      {editShown && <EditModal open={editing} customer={c} onClose={() => setEditing(false)} />}
+      {deleteShown && (
+        <DeleteModal open={deleting} customer={c} onClose={() => setDeleting(false)} />
+      )}
       <ConfirmModal
         open={confirm}
         onClose={() => setConfirm(false)}

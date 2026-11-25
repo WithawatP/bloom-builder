@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { chipClasses } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { Link, usePathname } from '@/i18n/navigation';
 import { isActivePath, routes } from '@/lib/routes';
 import { AccountControls } from './AccountControls';
@@ -20,6 +21,10 @@ export function SiteHeader() {
   const tBrand = useTranslations('Brand');
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLElement>(
+    NAV_ITEMS.find((item) => isActivePath(pathname, item.href))?.key ?? null,
+    'rounded-full bg-cloud float-md',
+  );
 
   // The builder has its own compact header (components/builder/BuilderHeader.tsx).
   if (isActivePath(pathname, routes.builder)) return null;
@@ -43,13 +48,20 @@ export function SiteHeader() {
           <span>{tBrand('name')}</span>
         </Link>
 
-        <nav aria-label={t('label')} className="ml-auto hidden items-center gap-1 md:flex">
+        <nav
+          ref={tabsRef}
+          data-tabs={tabsState}
+          aria-label={t('label')}
+          className="relative ml-auto hidden items-center gap-1 md:flex"
+        >
+          {tabsIndicator}
           {NAV_ITEMS.map((item) => {
             const active = isActivePath(pathname, item.href);
             return (
               <Link
                 key={item.key}
                 href={item.href}
+                data-tab={item.key}
                 aria-current={active ? 'page' : undefined}
                 className={chipClasses({ selected: active })}
               >

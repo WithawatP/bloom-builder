@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { FlowerThumb } from '@/components/builder/FlowerThumb';
 import { Button } from '@/components/ui/Button';
 import { Chip, ChipButton } from '@/components/ui/Chip';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
@@ -24,6 +25,7 @@ import { AdminPageHeader, DataTable, LoadError, Swatch, TableSkeleton, Td, Th } 
 import { useUrlState } from '../use-url-state';
 import { FlowerFormModal } from './FlowerFormModal';
 import { StockExplainer } from './StockExplainer';
+import { useLingering } from '@/lib/motion/use-lingering';
 
 const VIEWS = ['all', 'low', 'expiring', 'waste', 'off'] as const;
 type View = (typeof VIEWS)[number];
@@ -138,6 +140,11 @@ export function FlowersList() {
     : 'all';
   const { data, error, refetch, isPending } = useAdminFlowers();
   const [creating, setCreating] = useState(false);
+  const createShown = useLingering(creating);
+  const [viewTabsRef, viewTabsState, viewTabsIndicator] = useTabIndicator<HTMLDivElement>(
+    view,
+    'rounded-full bg-cloud float-md',
+  );
   const rows = (data ?? []).filter(FILTERS[view]);
   const modelKeys = (data ?? []).map((f) => f.modelKey);
 
@@ -157,22 +164,32 @@ export function FlowersList() {
       />
       <StockExplainer />
 
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('views')}>
-        {VIEWS.map((v) => (
-          <ChipButton
-            key={v}
-            selected={view === v}
-            onClick={() => set({ view: v === 'all' ? '' : v })}
-            className="shrink-0"
-          >
-            {t(`view.${v}`, { n: LOW_STOCK_STEMS, days: LOT_EXPIRING_SOON_DAYS })}
-            {data && (
-              <span className="text-xs text-muted tabular-nums">
-                {data.filter(FILTERS[v]).length}
-              </span>
-            )}
-          </ChipButton>
-        ))}
+      <div className="mb-4 overflow-x-auto pb-1">
+        <div
+          ref={viewTabsRef}
+          data-tabs={viewTabsState}
+          role="group"
+          aria-label={t('views')}
+          className="relative flex w-max gap-2"
+        >
+          {viewTabsIndicator}
+          {VIEWS.map((v) => (
+            <ChipButton
+              key={v}
+              data-tab={v}
+              selected={view === v}
+              onClick={() => set({ view: v === 'all' ? '' : v })}
+              className="shrink-0"
+            >
+              {t(`view.${v}`, { n: LOW_STOCK_STEMS, days: LOT_EXPIRING_SOON_DAYS })}
+              {data && (
+                <span className="text-xs text-muted tabular-nums">
+                  {data.filter(FILTERS[v]).length}
+                </span>
+              )}
+            </ChipButton>
+          ))}
+        </div>
       </div>
 
       {error && !data ? (
@@ -259,8 +276,12 @@ export function FlowersList() {
           </DataTable>
         </>
       )}
-      {creating && (
-        <FlowerFormModal open onClose={() => setCreating(false)} modelKeysInUse={modelKeys} />
+      {createShown && (
+        <FlowerFormModal
+          open={creating}
+          onClose={() => setCreating(false)}
+          modelKeysInUse={modelKeys}
+        />
       )}
     </>
   );

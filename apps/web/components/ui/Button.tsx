@@ -4,28 +4,23 @@ import { cn } from '@/lib/cn';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 
-// DESIGN.md §6. Hover lifts 1px and raises the shadow one level; press sinks 1px, lowers it and
-// squashes to --press-scale (`pressable`, M5.4).
-// `not-disabled:` keeps a disabled control still; it also works on <a> styled as a button.
+// DESIGN.md §6/§8 (M5.4 polish). Hover lifts 1px and fades the next shadow level in; a press sinks
+// at once (1px + --press-scale, `pressable`) with the shadow fading out, then springs back. The
+// shadows are `depth` layers (opacity only). `not-disabled:` keeps a disabled control still; it also
+// works on <a> styled as a button.
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-full font-medium select-none ' +
+  'relative inline-flex items-center justify-center gap-2 rounded-full font-medium select-none ' +
   'pressable ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ' +
-  'aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:shadow-none';
+  'disabled:cursor-not-allowed disabled:opacity-50 ' +
+  'aria-disabled:pointer-events-none aria-disabled:opacity-50';
+
+const lift = 'not-disabled:hover:-translate-y-px not-disabled:active:translate-y-px';
 
 const variants: Record<ButtonVariant, string> = {
-  primary:
-    'bg-ink text-cloud shadow-ink ' +
-    'not-disabled:hover:-translate-y-px not-disabled:active:translate-y-px not-disabled:active:shadow-sm',
-  secondary:
-    'bg-cloud text-ink float-sm ' +
-    'not-disabled:hover:-translate-y-px not-disabled:hover:float-md ' +
-    'not-disabled:active:translate-y-px not-disabled:active:shadow-lift',
+  primary: `bg-ink text-cloud depth depth-ink ${lift}`,
+  secondary: `bg-cloud text-ink depth ${lift}`,
   ghost: 'text-muted not-disabled:hover:text-ink not-disabled:active:translate-y-px',
-  danger:
-    'bg-cloud text-danger float-sm ' +
-    'not-disabled:hover:-translate-y-px not-disabled:hover:float-md ' +
-    'not-disabled:active:translate-y-px not-disabled:active:shadow-lift',
+  danger: `bg-cloud text-danger depth ${lift}`,
 };
 
 const sizes: Record<ButtonSize, string> = {

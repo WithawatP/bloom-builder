@@ -5,6 +5,7 @@ import type { ComponentType, SVGProps } from 'react';
 import { useSession } from '@/lib/auth/use-session';
 import type { BuilderCategory } from '@/lib/builder/types';
 import { cn } from '@/lib/cn';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BookmarkIcon, FlowerIcon, PaperIcon, RibbonIcon } from './icons';
 
@@ -27,16 +28,29 @@ export function CategoryRail({ className }: { className?: string }) {
   const setCategory = useBuilderUiStore((s) => s.setCategory);
   const openGuestGate = useBuilderUiStore((s) => s.openGuestGate);
   const { status } = useSession();
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLUListElement>(
+    category,
+    'rounded-full bg-cloud float-md',
+  );
 
   return (
     <nav aria-label={t('label')} className={className}>
-      <ul className="flex justify-between gap-2 md:mx-auto md:max-w-lg desk:mx-0 desk:max-w-none desk:flex-col desk:justify-start desk:gap-6">
+      <ul
+        ref={tabsRef}
+        data-tabs={tabsState}
+        className="relative flex justify-between gap-2 md:mx-auto md:max-w-lg desk:mx-0 desk:max-w-none desk:flex-col desk:justify-start desk:gap-6"
+      >
+        {/* Decorative: the bubble that slides to the chosen category (M5.4 polish). */}
+        <li aria-hidden className="contents">
+          {tabsIndicator}
+        </li>
         {CATEGORIES.map(({ key, Icon }) => {
           const selected = key === category;
           return (
             <li key={key}>
               <button
                 type="button"
+                data-tab={key}
                 aria-pressed={selected}
                 onClick={() =>
                   // Presets belong to an account: a guest gets the sign-in sheet (M5.1).
@@ -45,16 +59,20 @@ export function CategoryRail({ className }: { className?: string }) {
                     : setCategory(key)
                 }
                 className={cn(
-                  'group flex min-w-14 flex-col items-center gap-0.5 rounded-card text-[11px] transition-colors md:gap-2 md:text-[13px]',
+                  'group relative flex min-w-14 flex-col items-center gap-0.5 rounded-card text-[11px] md:gap-2 md:text-[13px]',
                   selected ? 'font-medium text-ink' : 'text-muted hover:text-ink',
                 )}
               >
+                {/* The bubble: a depth layer that fades (hover: cloud-2; chosen: cloud + md). */}
                 <span
+                  data-tab-surface
+                  data-raised={selected || undefined}
                   className={cn(
-                    'grid size-10 place-items-center rounded-full transition-[box-shadow,background-color,translate,scale] group-active:scale-(--press-scale) md:size-[60px]',
+                    'relative grid size-10 place-items-center rounded-full md:size-[60px]',
+                    'pressable depth [--depth-inset:none] [--depth-rest:none] group-active:scale-(--press-scale)',
                     selected
-                      ? 'bg-cloud float-md'
-                      : 'group-hover:bg-cloud-2 group-active:translate-y-px',
+                      ? '[--depth-raised:var(--shadow-md),var(--shadow-lift)] [--depth-raised-bg:var(--color-cloud)]'
+                      : '[--depth-raised:none] [--depth-raised-bg:var(--color-cloud-2)] group-hover:after:opacity-100 group-active:translate-y-px',
                   )}
                 >
                   <Icon className="size-[22px] md:size-[26px]" />
