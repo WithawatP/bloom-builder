@@ -15,7 +15,12 @@ const env = { ...process.env, NEXT_DIST_DIR: distDir, NODE_ENV: 'production' };
 const MARKERS = ['sound-lab', 'ห้องทดลองเสียง', '[locale]/dev/sounds'];
 
 function run(command, args) {
-  return spawn(command, args, { cwd: web, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  return spawn([command, ...args].join(' '), {
+    cwd: web,
+    env,
+    shell: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 function files(dir) {
