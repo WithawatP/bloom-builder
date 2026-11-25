@@ -184,3 +184,43 @@ test('emails', async ({ page, request, api }, info) => {
     }
   }
 });
+
+/**
+ * Petals mid-fall (M5.4 round 2): "start arranging" pressed on the home page, shot as the burst
+ * starts, mid-fall and late — it keeps falling over the builder (the layout's layer). Phones also
+ * at 375px.
+ */
+test('petals', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const dir = join(root, 'petals');
+  mkdirSync(dir, { recursive: true });
+  const widths = info.project.name === 'mobile' ? [412, 375] : [1440];
+  // Compile the builder first so the hop is quick.
+  await page.goto('/th/builder');
+  for (const width of widths) {
+    if (width !== page.viewportSize()?.width) {
+      await page.setViewportSize({ width, height: page.viewportSize()?.height ?? 900 });
+    }
+    await page.goto('/th');
+    await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
+    await page.waitForTimeout(1200);
+    await page.getByRole('link', { name: 'เริ่มจัดช่อ' }).first().click();
+    for (const [name, wait] of [
+      ['1-start', 250],
+      ['2-mid', 650],
+      ['3-late', 700],
+    ] as const) {
+      await page.waitForTimeout(wait);
+      await page.screenshot({ path: join(dir, `${info.project.name}-${width}-${name}.png`) });
+    }
+  }
+});
+
+/** The development sound lab (/dev/sounds) with its measured levels. */
+test('sound-lab', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'a desktop page');
+  const shot = shooter(page, 'sound-lab');
+  await page.goto('/th/dev/sounds');
+  await expect(page.locator('[data-loudness]').first()).toBeVisible();
+  await shot('desktop', true);
+});
