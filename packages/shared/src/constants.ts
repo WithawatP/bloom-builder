@@ -6,7 +6,7 @@
  * both languages. Internal names (package `@bloom-builder/*`, databases, cookie `bb_refresh`,
  * env vars, storage keys) keep "bloom-builder" / "bb".
  */
-export const BRAND_NAME = 'laidokk';
+export const BRAND_NAME = 'manydokk';
 
 export const MAX_STEMS_PER_BOUQUET = 6;
 export const MAX_PRESETS_PER_USER = 5;

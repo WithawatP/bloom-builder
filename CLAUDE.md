@@ -28,7 +28,7 @@ pnpm --filter api cleanup:demo            # remove demo orders/customers, held s
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
 pnpm --filter api migrate:email-verified  # M5.2: accounts from before email confirmation count as confirmed (idempotent)
 SCREENS=1 pnpm --filter web e2e screens-m52   # M5.2 review pack (auth pages, invite, /admin/team, emails th/en) → docs/review/<branch>/
-SCREENS=1 pnpm --filter web e2e screens-m54   # M5.4 review pack (header laidokk, drop ring, dashboard charts 4 sizes, emails th/en) → docs/review/<branch>/m54/
+SCREENS=1 pnpm --filter web e2e screens-m54   # M5.4 review pack (header brand, drop ring, dashboard charts 4 sizes, emails th/en) → docs/review/<branch>/m54/
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
@@ -47,7 +47,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 7. Every user-facing string goes through next-intl (`apps/web/messages/th.json` + `en.json`). API errors return `{ code, message, details? }`; the web translates by `code`.
 8. Mobile first: design for a 375px width first, then scale up.
 9. Delivery is only to `bangkok` and `pathum_thani`.
-10. The shop name customers see is `BRAND_NAME` ("laidokk") from `@bloom-builder/shared`; translation files write `{brand}` (filled once in `apps/web/i18n/request.ts`), emails use the constant. Internal names (`@bloom-builder/*`, databases, `bb_refresh`, `bb_*` keys, `BB-` order numbers) stay.
+10. The shop name customers see is `BRAND_NAME` ("manydokk") from `@bloom-builder/shared`; translation files write `{brand}` (filled once in `apps/web/i18n/request.ts`), emails use the constant. Internal names (`@bloom-builder/*`, databases, `bb_refresh`, `bb_*` keys, `BB-` order numbers) stay.
 
 ## Conventions
 - TypeScript strict. No `any` without a comment explaining why.

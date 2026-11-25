@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AuthResponse, CatalogResponse } from '@bloom-builder/shared';
+import { type AuthResponse, BRAND_NAME, type CatalogResponse } from '@bloom-builder/shared';
 import { type EmailKind, lastEmail } from './accounts';
 import { seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
@@ -29,11 +29,11 @@ test('header', async ({ page }, info) => {
   const shot = shooter(page, 'header', `${info.project.name}-`);
   for (const locale of ['th', 'en'] as const) {
     await page.goto(`/${locale}`);
-    await expect(page.getByRole('link', { name: 'laidokk' }).first()).toBeVisible();
-    await expect(page).toHaveTitle(/laidokk/);
+    await expect(page.getByRole('link', { name: BRAND_NAME }).first()).toBeVisible();
+    await expect(page).toHaveTitle(new RegExp(BRAND_NAME));
     await shot(`${locale}-home`);
     await page.goto(`/${locale}/login`);
-    await expect(page).toHaveTitle(/laidokk/);
+    await expect(page).toHaveTitle(new RegExp(BRAND_NAME));
     await shot(`${locale}-login`);
     await page.goto(`/${locale}/builder`);
     await expect(page.getByTestId('sound-toggle')).toBeVisible();
@@ -171,7 +171,7 @@ test('emails', async ({ page, request, api }, info) => {
     ];
     for (const [kind, to] of kinds) {
       const mail = await lastEmail(request, api, to, kind);
-      expect(mail.subject).toContain('laidokk');
+      expect(mail.subject).toContain(BRAND_NAME);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.setContent(
         `<p style="font:13px sans-serif;margin:8px">Subject: ${mail.subject}</p>${mail.html}`,
