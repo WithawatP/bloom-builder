@@ -1,12 +1,8 @@
 'use client';
-
 import {
-  type CatalogFlower,
   type CatalogResponse,
   MAX_PRESETS_PER_USER,
   type Preset,
-  type SlotIndex,
-  sceneColors,
   seedPalette,
 } from '@bloom-builder/shared';
 import { Pencil, Save, Trash2 } from 'lucide-react';
@@ -15,7 +11,6 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { FlowerHead } from '@/components/ui/LowPolyFlower';
 import { Menu } from '@/components/ui/Menu';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -30,49 +25,7 @@ import { MoreHint, useMoreToTheRight } from '../MoreHint';
 import { PresetBadges } from './PresetBadges';
 import { PresetNameModal } from './PresetNameModal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
-
-/** Where each slot's head sits in the card's small 2-3-1 picture (viewBox 0 0 64 56). */
-const PREVIEW_AT: Record<SlotIndex, [number, number]> = {
-  0: [22, 14],
-  1: [42, 14],
-  2: [13, 29],
-  3: [32, 28],
-  4: [51, 29],
-  5: [32, 43],
-};
-
-function PresetPreview({
-  preset,
-  flowers,
-  compact,
-}: {
-  preset: Preset;
-  flowers: ReadonlyMap<string, CatalogFlower>;
-  compact: boolean;
-}) {
-  const soldOut = new Set(preset.availability.soldOutFlowers.map((f) => f.flowerId));
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 64 56"
-      className={cn(
-        'shrink-0 rounded-field bg-cloud-2',
-        // As tall as the three lines beside it (24 + 28 + 16 px + gaps).
-        compact ? 'size-[76px]' : 'size-[76px] md:size-20',
-      )}
-    >
-      {[...preset.stems]
-        .sort((a, b) => a.slot - b.slot)
-        .map((stem) => {
-          const [cx, cy] = PREVIEW_AT[stem.slot];
-          const color = soldOut.has(stem.flowerId)
-            ? sceneColors.soldOut
-            : (flowers.get(stem.flowerId)?.colorHex ?? sceneColors.soldOut);
-          return <FlowerHead key={stem.slot} cx={cx} cy={cy} r={9} color={color} />;
-        })}
-    </svg>
-  );
-}
+import { PresetPreview } from './PresetPreview';
 
 export interface PresetListProps {
   /** For flower colours and loading; the list still shows without it. */

@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { PendingBouquetMongo, PendingBouquetMongoSchema } from './pending-bouquet.schema';
 
 export const EMAIL_TOKEN_PURPOSES = ['verify_email', 'reset_password'] as const;
@@ -41,6 +41,5 @@ export class EmailToken {
   createdAt: Date;
 }
 
-export type EmailTokenDocument = HydratedDocument<EmailToken>;
 export const EmailTokenSchema = SchemaFactory.createForClass(EmailToken);
 EmailTokenSchema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });

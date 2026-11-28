@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { OPTION_TYPES, type OptionType } from '@bloom-builder/shared';
-import type { HydratedDocument, Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import { LocalizedTextProp, LocalizedTextPropSchema } from '../common/localized-text.schema';
 
 /** Wrapping paper or ribbon. Never out of stock (assumption A2) — toggled with isActive. */
@@ -29,7 +29,6 @@ export class Option {
   updatedAt: Date;
 }
 
-export type OptionDocument = HydratedDocument<Option>;
 export type LeanOption = Option & { _id: Types.ObjectId };
 export const OptionSchema = SchemaFactory.createForClass(Option);
 OptionSchema.index({ type: 1, isActive: 1, sortOrder: 1 });

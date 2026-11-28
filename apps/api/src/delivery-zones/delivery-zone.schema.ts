@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { DELIVERY_PROVINCES, type DeliveryProvince } from '@bloom-builder/shared';
-import type { HydratedDocument, Types } from 'mongoose';
+import type { Types } from 'mongoose';
 
 @Schema({ collection: 'deliveryZones', timestamps: true })
 export class DeliveryZone {
@@ -18,6 +18,5 @@ export class DeliveryZone {
   updatedAt: Date;
 }
 
-export type DeliveryZoneDocument = HydratedDocument<DeliveryZone>;
 export type LeanDeliveryZone = DeliveryZone & { _id: Types.ObjectId };
 export const DeliveryZoneSchema = SchemaFactory.createForClass(DeliveryZone);

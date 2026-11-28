@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { HydratedDocument, Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import {
   LocalizedTextProp,
   LocalizedTextPropSchema,
@@ -44,7 +44,6 @@ export class Flower {
   updatedAt: Date;
 }
 
-export type FlowerDocument = HydratedDocument<Flower>;
 export type LeanFlower = Flower & { _id: Types.ObjectId };
 export const FlowerSchema = SchemaFactory.createForClass(Flower);
 FlowerSchema.index({ isActive: 1, deletedAt: 1 });

@@ -10,7 +10,7 @@ import {
   USER_ROLES,
   type UserRole,
 } from '@bloom-builder/shared';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 @Schema({ _id: false })
 export class AuthProvider {
@@ -129,7 +129,6 @@ export class User {
   updatedAt: Date;
 }
 
-export type UserDocument = HydratedDocument<User>;
 export const UserSchema = SchemaFactory.createForClass(User);
 UserSchema.index({ unverifiedExpiresAt: 1 }, { expireAfterSeconds: 0 });
 UserSchema.index({ role: 1 });

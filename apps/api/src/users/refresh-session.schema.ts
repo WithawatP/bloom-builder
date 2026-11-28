@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 /**
  * One signed-in device. The refresh token cookie carries the session id plus a one-time `jti`;
@@ -32,7 +32,6 @@ export class RefreshSession {
   updatedAt: Date;
 }
 
-export type RefreshSessionDocument = HydratedDocument<RefreshSession>;
 export const RefreshSessionSchema = SchemaFactory.createForClass(RefreshSession);
 // MongoDB removes sessions once they expire.
 RefreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

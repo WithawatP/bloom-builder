@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 /** Stems written off a lot by an admin (wilted, broken…), M5. */
 @Schema({ _id: false })
@@ -57,7 +57,6 @@ export class StockLot {
   updatedAt: Date;
 }
 
-export type StockLotDocument = HydratedDocument<StockLot>;
 export type LeanStockLot = StockLot & { _id: Types.ObjectId };
 export const StockLotSchema = SchemaFactory.createForClass(StockLot);
 StockLotSchema.index({ flowerId: 1, receivedAt: 1 });

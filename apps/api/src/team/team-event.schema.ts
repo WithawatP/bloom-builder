@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { TEAM_EVENT_TYPES, type TeamEventType } from '@bloom-builder/shared';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 /** The team's log (M5.2): who invited, cancelled, joined, removed whom. Never edited. */
 @Schema({ collection: 'teamEvents' })
@@ -23,6 +23,5 @@ export class TeamEventEntry {
   at: Date;
 }
 
-export type TeamEventDocument = HydratedDocument<TeamEventEntry>;
 export const TeamEventSchema = SchemaFactory.createForClass(TeamEventEntry);
 TeamEventSchema.index({ at: -1 });
