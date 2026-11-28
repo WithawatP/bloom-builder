@@ -19,7 +19,7 @@ pnpm dev                      # web :3000, api :4000
 pnpm dev:lan                  # the same, reachable from a phone on the Wi-Fi (prints the URL)
 pnpm preview:lan              # production build of web + api for a phone on the Wi-Fi (real speed)
 pnpm test                     # all unit tests (api: in-memory MongoDB, no network)
-pnpm --filter web e2e         # Playwright (own api on :4200 + the Atlas test database)
+pnpm --filter web e2e         # Playwright, parallel workers (own api on :4200 + the Atlas test database; see e2e/lanes.ts)
 pnpm lint && pnpm typecheck
 pnpm format                   # prettier (format:check in CI)
 pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 (--until=, --qty=)
@@ -35,7 +35,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 
 **Email (M5.2):** Brevo sends every email in development and production; the api refuses to start without `BREVO_API_KEY` and `EMAIL_FROM` (the seed does not need them: it boots only `SeedModule`). Only `NODE_ENV=test` (jest, Playwright) swaps in the in-memory `TestOutbox` and registers `GET /dev/outbox?to=` (Playwright reads links there; api tests use `outbox(ctx)` / `registerUser` in `test/utils/test-app.ts`, which confirms the email). Accounts must confirm their email before signing in. **Owner:** `OWNER_EMAIL` (required outside tests) is always an active, confirmed admin; removing, disabling or inviting it answers `403 OWNER_PROTECTED`. Rate limits live in MongoDB (`RATE_LIMITS` in shared; `RATE_LIMITS=off` only in tests).
 
-**Database:** MongoDB Atlas for dev and production — no Docker. One cluster, one database per environment: `bloom-builder-dev` (`pnpm dev`, seed), `bloom-builder-test` (Playwright), `bloom-builder-prod` (production). Set `MONGODB_URI` in `apps/api/.env`; Atlas is a replica set, so transactions work as-is. Playwright derives the test database from the dev URI (`-dev` → `-test`, see `apps/web/e2e/e2e-env.ts`) and refuses to run on the dev database. Jest api tests use `mongodb-memory-server`.
+**Database:** MongoDB Atlas for dev and production — no Docker. One cluster, one database per environment: `bloom-builder-dev` (`pnpm dev`, seed), `bloom-builder-test` (Playwright), `bloom-builder-prod` (production). Set `MONGODB_URI` in `apps/api/.env`; Atlas is a replica set, so transactions work as-is. Playwright derives the test database from the dev URI (`-dev` → `-test`, see `apps/web/e2e/e2e-env.ts`) and refuses to run on the dev database. Its api seeds and runs `restock` first; a test that buys stems and checks a stock figure owns its seed flower (`e2e/lanes.ts`), never a position in a filtered list. Artifacts go to `test-results/web` at the repo root, outside the folder `next dev` watches. Jest api tests use `mongodb-memory-server`.
 
 ## Non-negotiable rules
 1. **Money is integer satang everywhere** (100 THB = 10000). Never use floats for money.

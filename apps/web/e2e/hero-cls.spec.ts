@@ -28,6 +28,13 @@ async function shiftsWhileLoading(page: Page, url: string): Promise<Shift[]> {
   if (!observed.has(page)) {
     observed.add(page);
     await page.addInitScript(() => {
+      // The dev server's build indicator (a shadow-DOM portal) animates while it compiles: not
+      // part of the page.
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = 'nextjs-portal{display:none!important}';
+        document.head.append(style);
+      });
       const w = window as Window & { __shifts?: Shift[] };
       w.__shifts = [];
       new PerformanceObserver((list) => {
@@ -65,6 +72,10 @@ async function heroBoxes(page: Page, url: string) {
   await page.goto(url, { waitUntil: 'commit' });
   const still = page.locator('#hero-still');
   await still.waitFor({ state: 'attached' });
+  // Styled (the stylesheet is in), fonts possibly not yet: the first layout a visitor sees.
+  await page.waitForFunction(
+    () => getComputedStyle(document.getElementById('hero-still')!).position === 'absolute',
+  );
   const early = await still.boundingBox();
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
@@ -81,6 +92,10 @@ for (const vp of VIEWPORTS) {
     test.skip(info.project.name !== 'desktop', 'sets its own viewports');
     await page.setViewportSize(vp);
     for (const locale of ['th', 'en']) {
+      // Fonts and code from the cache, as for a returning visitor: what is measured is the page's
+      // layout, not how fast a busy dev server sends the fonts (Lighthouse covers a cold load).
+      await page.goto(`/${locale}`);
+      await page.evaluate(() => document.fonts.ready);
       const shifts = await shiftsWhileLoading(page, `/${locale}`);
       expect(shifts, `${locale}: ${JSON.stringify(shifts)}`).toEqual([]);
       // Even when the fonts arrive late, the still keeps the box it got from the first layout.
@@ -107,6 +122,8 @@ test('a visitor who signed in before: the header does not shift while the sessio
   for (const vp of [VIEWPORTS[1]!, VIEWPORTS[7]!]) {
     await page.setViewportSize(vp);
     for (const url of ['/th', '/th/builder']) {
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
       const shifts = await shiftsWhileLoading(page, url);
       expect(shifts, `${vp.width} ${url}: ${JSON.stringify(shifts)}`).toEqual([]);
       await expect(page.getByRole('button', { name: 'บัญชี' })).toBeVisible();
@@ -120,6 +137,8 @@ test('a guest on the builder: the sign-in button takes the reserved slot', async
   test.skip(info.project.name !== 'desktop', 'one run is enough');
   for (const vp of [VIEWPORTS[1]!, VIEWPORTS[7]!]) {
     await page.setViewportSize(vp);
+    await page.goto('/th/builder');
+    await page.evaluate(() => document.fonts.ready);
     const shifts = await shiftsWhileLoading(page, '/th/builder');
     expect(shifts, `${vp.width}: ${JSON.stringify(shifts)}`).toEqual([]);
   }

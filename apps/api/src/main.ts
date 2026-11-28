@@ -1,3 +1,4 @@
+import type { Server } from 'node:http';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -12,6 +13,11 @@ async function bootstrap(): Promise<void> {
 
   const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });
   await app.listen(port);
+  // Node closes an idle keep-alive connection after 5 s; a client (a proxy, Playwright) reusing it
+  // at that moment gets ECONNRESET. Keep connections longer than common clients and proxies do.
+  const server = app.getHttpServer() as Server;
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   Logger.log(`API listening on http://localhost:${port}`, 'Bootstrap');
 }
 

@@ -1,6 +1,7 @@
 import { type AuthResponse, BRAND_NAME, type CatalogResponse } from '@bloom-builder/shared';
 import { lastEmail, linkPath, signUp } from './accounts';
 import { seedAdmin } from './e2e-env';
+import { laneFlower } from './lanes';
 import { expect, type Page, test } from './fixtures';
 import { chooseOption } from './select';
 
@@ -20,10 +21,8 @@ test('guest → Order → sign up → confirm in another tab → checkout with t
   request,
   api,
 }, info) => {
-  const mobile = info.project.name === 'mobile';
   const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
-  const inStock = catalog.flowers.filter((f) => f.sellableStock >= 4);
-  const flower = inStock[mobile ? 5 : 4] ?? inStock[0]!;
+  const flower = laneFlower(catalog, 'shared', info.project.name);
   const email = `email-order-${info.project.name}-${Date.now()}@example.com`;
   const password = 'email-e2e-password';
 

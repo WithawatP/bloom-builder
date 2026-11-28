@@ -3,6 +3,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 import { signUp } from './accounts';
+import { laneFlower } from './lanes';
 
 // Back office end to end (SPEC §8, M5) on the e2e api + test database: an admin receives a lot and
 // the shop's stock goes up; an admin moves an order and the customer sees it in their timeline; an
@@ -11,9 +12,6 @@ import { signUp } from './accounts';
 // are covered by the review screens), serial: the tests share one flower's stock figure.
 test.describe.configure({ mode: 'serial' });
 test.skip(({ isMobile }) => isMobile, 'desktop only');
-
-/** Lanes 0–5 belong to checkout.spec / stripe-js.spec (checkout-flow.ts). */
-const LANE = 6;
 
 /** Header-only PNG: enough for the api's snapshot check. */
 const PNG =
@@ -26,9 +24,7 @@ const PNG =
 
 async function catalogFlower(request: APIRequestContext, api: string) {
   const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
-  const flower = catalog.flowers.filter((f) => f.sellableStock >= 4)[LANE];
-  expect(flower, 'a seventh flower in stock in the test database').toBeDefined();
-  return { catalog, flower: flower! };
+  return { catalog, flower: laneFlower(catalog, 'admin', 'desktop') };
 }
 
 const stockOf = async (request: APIRequestContext, api: string, flowerId: string) =>
@@ -244,8 +240,10 @@ test('the owner deletes a customer with a delivered order → the order shows a 
   await dialog.getByLabel(`Type ${order.email} to confirm`).fill(order.email);
   await confirm.click();
 
-  await expect(page).toHaveURL(/\/en\/admin\/customers$/);
+  // The toast shows as the page heads back to the list, for 3 s: look for it first, so a slow
+  // route compile under `next dev` cannot outlast it (#10).
   await expect(page.getByText('Account deleted · 1 order kept')).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/admin\/customers$/);
   await page.goto(`/en/admin/orders/${order.orderId}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(order.orderNo);
   await expect(page.getByText('Deleted customer')).toBeVisible();

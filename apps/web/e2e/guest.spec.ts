@@ -2,19 +2,15 @@ import type { CatalogResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { expect, type Page, test } from './fixtures';
 import { lastEmail, linkPath, signUp } from './accounts';
+import { laneFlower } from './lanes';
 
 // The guest builder (M5.1, SPEC §6/§8): /builder without signing in works for everything but
 // saving, ordering and the Preset tab, which open a "sign in or sign up" sheet. Signing in (or up)
 // from there comes back to the same bouquet (sessionStorage) and carries on what was pressed.
 
-/** An in-stock flower; each project uses a different one (lanes 6–7, after checkout-flow.ts). */
-async function laneFlower(request: APIRequestContext, api: string, mobile: boolean) {
+async function guestFlower(request: APIRequestContext, api: string, project: string) {
   const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
-  const flower =
-    catalog.flowers.filter((f) => f.sellableStock >= 4)[mobile ? 7 : 6] ??
-    catalog.flowers.find((f) => f.sellableStock >= 4);
-  expect(flower, 'a flower in stock in the test database').toBeDefined();
-  return flower!;
+  return laneFlower(catalog, 'sharedC', project);
 }
 
 async function arrangeTwo(page: Page, flowerName: string) {
@@ -29,8 +25,7 @@ test('guest arranges → Order → sign in → checkout with the same bouquet', 
   request,
   api,
 }, info) => {
-  const mobile = info.project.name === 'mobile';
-  const flower = await laneFlower(request, api, mobile);
+  const flower = await guestFlower(request, api, info.project.name);
   const email = `guest-order-${info.project.name}-${Date.now()}@example.com`;
   const password = 'guest-e2e-password';
   await signUp(request, api, { email, password, name: 'Guest E2E', locale: 'en' });
@@ -91,7 +86,7 @@ test('guest → Save → sign up → confirm the email in a new tab → the save
   api,
 }, info) => {
   test.skip(info.project.name === 'mobile', 'one project is enough for the register path');
-  const flower = await laneFlower(request, api, false);
+  const flower = await guestFlower(request, api, 'desktop');
   const email = `guest-save-${Date.now()}@example.com`;
   await page.goto('/en/builder');
   await arrangeTwo(page, flower.name.en);

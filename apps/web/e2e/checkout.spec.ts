@@ -8,9 +8,6 @@ import { expect, test } from './fixtures';
 // payment provider: sign in → arrange → Order → checkout → mock success → in /account/orders; and
 // mock failure → not in /account/orders, stock back. The old /orders links redirect there.
 
-/** Each test × project arranges a different flower (lanes 0–3, see checkout-flow.ts). */
-const lane = (project: string, base: number) => base + (project === 'mobile' ? 1 : 0);
-
 const stockOf = async (request: APIRequestContext, api: string, flowerId: string) =>
   ((await (await request.get(`${api}/catalog`)).json()) as CatalogResponse).flowers.find(
     (f) => f.id === flowerId,
@@ -26,7 +23,8 @@ test('arrange → checkout → mock payment succeeds → listed in /account/orde
     request,
     api,
     `ok-${info.project.name}`,
-    lane(info.project.name, 0),
+    'checkoutPaid',
+    info.project.name,
   );
   const before = await stockOf(request, api, flowerId);
   await orderAndPay(page, 'success', info.project.name === 'mobile');
@@ -44,7 +42,17 @@ test('arrange → checkout → mock payment succeeds → listed in /account/orde
   await expect(page.getByRole('link', { name: new RegExp(orderNo) })).toBeVisible();
   await expect(page.getByText('Paid').first()).toBeVisible();
 
-  // The builder was emptied for the next bouquet.
+  // The builder was emptied for the next bouquet. The success screen empties it right after it
+  // shows; wait for that before leaving (#10).
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (JSON.parse(sessionStorage.getItem('bb_bouquet') ?? '{}') as { state?: { stems?: [] } })
+            .state?.stems?.length ?? 0,
+      ),
+    )
+    .toBe(0);
   await page.goto('/en/builder');
   await expect(page.getByLabel(/0 of 6 stems/).first()).toBeVisible();
 });
@@ -59,7 +67,8 @@ test('mock payment fails → expired, not in /account/orders, stock returned', a
     request,
     api,
     `fail-${info.project.name}`,
-    lane(info.project.name, 2),
+    'checkoutFailed',
+    info.project.name,
   );
   const before = await stockOf(request, api, flowerId);
   await orderAndPay(page, 'failure', info.project.name === 'mobile');
@@ -100,7 +109,8 @@ test('a paused delivery zone: not preselected, explained on the card and by Pay,
     request,
     api,
     `zone-${info.project.name}`,
-    lane(info.project.name, 0),
+    'checkoutPaid',
+    info.project.name,
     {
       defaultProvince: 'pathum_thani',
     },

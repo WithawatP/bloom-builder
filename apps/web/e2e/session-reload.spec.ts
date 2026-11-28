@@ -24,19 +24,22 @@ test('a reload that loses the refresh answer keeps the user signed in', async ({
   // The next refresh reaches the api (which rotates the token), but its answer never reaches the
   // page, as when the page reloads mid-request.
   const outside = await playwrightRequest.newContext();
-  let cut = 0;
+  let cut: Promise<number> | null = null;
   await page.route(`${DEV_API_URL}/auth/refresh`, async (route) => {
-    if (cut > 0) return route.fallback();
-    cut += 1;
-    const headers = await route.request().allHeaders();
-    const res = await outside.post(`${api}/auth/refresh`, {
-      headers: { cookie: headers.cookie ?? '' },
-    });
-    expect(res.status()).toBe(200);
-    await route.abort('connectionreset');
+    if (cut) return route.fallback();
+    cut = (async () => {
+      const headers = await route.request().allHeaders();
+      const res = await outside.post(`${api}/auth/refresh`, {
+        headers: { cookie: headers.cookie ?? '' },
+      });
+      await route.abort('connectionreset');
+      return res.status();
+    })();
+    await cut;
   });
   await page.reload();
-  await expect.poll(() => cut).toBe(1);
+  await expect.poll(() => cut !== null).toBe(true);
+  expect(await cut).toBe(200);
   await page.unroute(`${DEV_API_URL}/auth/refresh`);
 
   // The next page load sends the old cookie once more, within the window: the session survives,

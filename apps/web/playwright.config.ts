@@ -8,6 +8,10 @@ import { E2E_API_PORT, E2E_API_URL, E2E_WEB_URL, e2eMongoUri, seedAdmin } from '
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts', // e2e/*.test.ts are vitest unit tests
+  globalSetup: './e2e/global-setup.ts',
+  // Outside apps/web: `next dev` watches its folder, and every test writes a trace here — inside
+  // it, each write set off a rebuild that could remount the page under test (#5).
+  outputDir: '../../test-results/web',
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
@@ -18,10 +22,11 @@ export default defineConfig({
   },
   webServer: [
     {
-      // Seed (idempotent; demo orders for the back office once per database) then serve. ts-node rather than `nest start`, which would overwrite the
-      // dist/ of a running `pnpm dev`.
+      // Seed (idempotent; demo orders for the back office once per database), top every seed
+      // flower up to 30 stems (e2e/lanes.ts), then serve. ts-node rather than `nest start`, which
+      // would overwrite the dist/ of a running `pnpm dev`.
       command:
-        'pnpm exec ts-node --transpile-only src/seed/main.ts --demo-orders && pnpm exec ts-node --transpile-only src/main.ts',
+        'pnpm exec ts-node --transpile-only src/seed/main.ts --demo-orders && pnpm exec ts-node --transpile-only src/scripts/restock.main.ts && pnpm exec ts-node --transpile-only src/main.ts',
       cwd: '../api',
       url: `${E2E_API_URL}/health`,
       env: {
