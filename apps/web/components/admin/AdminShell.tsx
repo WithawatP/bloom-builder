@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
-import { BrandMark } from '@/components/shop/BrandMark';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { LanguageSwitcher } from '@/components/shop/LanguageSwitcher';
 import { RequireAuth } from '@/components/shop/RequireAuth';
 import { useLogout } from '@/components/shop/use-logout';
@@ -311,6 +311,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
           onClick={() => setMenuOpen(true)}
         />
         <Link href={adminRoutes.dashboard} className="flex min-h-11 items-center gap-2 px-1">
+          <BrandMark className="size-8" />
           <span className="text-base font-medium">{t('shell.title')}</span>
         </Link>
         <Link

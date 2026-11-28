@@ -8,6 +8,12 @@
  */
 export const BRAND_NAME = 'manydokk';
 
+/**
+ * The logo at the top of every email (a PNG: Gmail shows no SVG), served by the web app under
+ * WEB_ORIGIN. Size in CSS px; the file is drawn at 2× by `pnpm --filter web brand:logos`.
+ */
+export const BRAND_EMAIL_LOGO = { path: '/brand/logo-email.png', width: 160, height: 45 } as const;
+
 export const MAX_STEMS_PER_BOUQUET = 6;
 export const MAX_PRESETS_PER_USER = 5;
 export const ARRANGEMENT_FEE_SATANG = 10_000; // 100 บาท

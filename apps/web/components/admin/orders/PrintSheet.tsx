@@ -4,6 +4,7 @@ import type { Locale } from '@bloom-builder/shared';
 import { Printer } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { BouquetSnapshot } from '@/components/shop/orders/BouquetSnapshot';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useErrorText } from '@/lib/errors';
@@ -21,6 +22,7 @@ import { stemGroups } from './OrderDetail';
 export function PrintSheet({ id }: { id: string }) {
   const t = useTranslations('Admin.print');
   const tProvince = useTranslations('Province');
+  const tBrand = useTranslations('Brand');
   const personName = usePersonName();
   const locale = useLocale() as Locale;
   const errorText = useErrorText();
@@ -53,9 +55,14 @@ export function PrintSheet({ id }: { id: string }) {
         aria-label={t('title')}
         className="mx-auto max-w-[800px] rounded-card bg-cloud p-6 shadow-sm md:p-8 print:max-w-none print:rounded-none print:bg-transparent print:p-0 print:shadow-none [print-color-adjust:exact]"
       >
-        <header className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-4">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-line pb-4">
           <div>
-            <p className="text-xs text-muted">{t('sheet')}</p>
+            {/* The ink-only mark: prints the same on any printer, the lines between facets show the paper. */}
+            <p className="mb-2 flex items-center gap-2 text-base font-medium text-ink">
+              <BrandMark mono className="size-8" />
+              <span>{tBrand('name')}</span>
+            </p>
+            <p className="text-xs text-muted">{t('title')}</p>
             <h2 className="text-2xl font-medium tabular-nums">{order.orderNo}</h2>
           </div>
           <div className="text-right">

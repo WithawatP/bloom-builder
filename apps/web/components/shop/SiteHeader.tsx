@@ -3,6 +3,7 @@
 import { Menu } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { chipClasses } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { useTabIndicator } from '@/components/ui/TabIndicator';
@@ -10,7 +11,6 @@ import { Link, usePathname } from '@/i18n/navigation';
 import { isActivePath, routes } from '@/lib/routes';
 import { AccountControls } from './AccountControls';
 import { BackButton } from './BackButton';
-import { BrandMark } from './BrandMark';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { MobileNav } from './MobileNav';
 import { NAV_ITEMS } from './nav-items';
@@ -37,15 +37,15 @@ export function SiteHeader() {
       >
         {t('skipToContent')}
       </a>
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 md:h-[72px] md:px-6 lg:px-11">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-1.5 px-4 md:h-[72px] md:gap-2 md:px-6 lg:px-11">
         {/* Phones: ← on every page but the home page. */}
         {pathname !== routes.home && <BackButton className="md:hidden" />}
         <Link
           href={routes.home}
-          className="flex min-h-11 items-center gap-3 rounded-full pr-2 text-lg font-medium text-ink md:text-xl"
+          className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-full text-lg font-medium text-ink md:gap-2.5 md:pr-2 md:text-xl"
         >
-          <BrandMark />
-          <span>{tBrand('name')}</span>
+          <BrandMark className="size-8 md:size-10" />
+          <span className="truncate">{tBrand('name')}</span>
         </Link>
 
         <nav
@@ -71,7 +71,7 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 md:ml-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-2 md:gap-2">
           {/* Wrapper: the switcher sets its own display, so hide it from outside. */}
           <div className="hidden md:block">
             <LanguageSwitcher />

@@ -23,6 +23,29 @@ export const themeColors = {
 } as const;
 export type ThemeColor = keyof typeof themeColors;
 
+/**
+ * Facet shades of the manydokk logo (DESIGN.md §2 "สีโลโก้"): light → mid → dark per tulip and
+ * leaf, like folded paper. Logo files only (public/brand, favicon, email image), never UI colours.
+ * globals.css has them as `--color-logo-<name>`.
+ */
+export const logoColors = {
+  'salmon-light': '#f3b7a3',
+  salmon: themeColors.salmon,
+  'salmon-dark': '#df876d',
+  'sky-light': '#a9c1e3',
+  sky: themeColors.sky,
+  'sky-dark': '#6f97cd',
+  /** Deeper than the `peach` token, which all but vanishes on the cream background. */
+  'peach-light': '#fadcc7',
+  peach: '#f5c9ad',
+  'peach-dark': '#ecb091',
+  'leaf-light': '#a4a65c',
+  leaf: themeColors.olive,
+  'leaf-dark': '#72762f',
+  stem: '#aba86b',
+} as const;
+export type LogoColor = keyof typeof logoColors;
+
 /** Warm-brown shadows; never black (DESIGN.md §4). `lift` is the white top-edge highlight. */
 export const themeShadows = {
   sm: '0 1px 2px rgba(110,80,50,.07), 0 6px 14px rgba(110,80,50,.10)',

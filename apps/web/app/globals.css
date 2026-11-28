@@ -34,6 +34,20 @@
   --color-peach: #f7e3d4;
   --color-price: #8a4527;
   --color-danger: #9a4a36;
+  /* Logo facet shades (DESIGN.md §2 "สีโลโก้"): logo files only, never UI colours. */
+  --color-logo-salmon-light: #f3b7a3;
+  --color-logo-salmon: #e9a593;
+  --color-logo-salmon-dark: #df876d;
+  --color-logo-sky-light: #a9c1e3;
+  --color-logo-sky: #8eaedb;
+  --color-logo-sky-dark: #6f97cd;
+  --color-logo-peach-light: #fadcc7;
+  --color-logo-peach: #f5c9ad;
+  --color-logo-peach-dark: #ecb091;
+  --color-logo-leaf-light: #a4a65c;
+  --color-logo-leaf: #8b8f3c;
+  --color-logo-leaf-dark: #72762f;
+  --color-logo-stem: #aba86b;
   /* Modal backdrop (DESIGN.md §6): ink at 28%, no blur. */
   --color-scrim: rgba(74, 50, 38, 0.28);
 

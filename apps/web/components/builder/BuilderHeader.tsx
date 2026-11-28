@@ -5,13 +5,13 @@ import { AccountControls } from '@/components/shop/AccountControls';
 import { BackButton } from '@/components/shop/BackButton';
 import { LanguageSwitcher } from '@/components/shop/LanguageSwitcher';
 import { SoundToggle } from '@/components/shop/SoundToggle';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { Link } from '@/i18n/navigation';
 import { routes } from '@/lib/routes';
-import { FlowerIcon } from './icons';
 import { SavePresetControl } from './presets/SavePresetControl';
 
 /**
- * The builder's own compact header (Figma builder frames): logo box + "ห้องจัดช่อ" on the left,
+ * The builder's own compact header (Figma builder frames): logo mark box + "ห้องจัดช่อ" on the left,
  * account on the right. It replaces the site header on /builder to leave room for the scene.
  */
 export function BuilderHeader() {
@@ -34,7 +34,7 @@ export function BuilderHeader() {
           aria-label={t('home')}
           className="hidden size-[38px] shrink-0 place-items-center relative rounded-[14px] bg-cloud text-ink depth pressable hover:-translate-y-px active:translate-y-px desk:grid desk:size-11 desk:rounded-field"
         >
-          <FlowerIcon className="size-[19px] desk:size-[22px]" />
+          <BrandMark className="size-[26px] desk:size-8" />
         </Link>
         <h1 className="truncate text-xl font-medium text-ink desk:text-2xl">{t('title')}</h1>
       </div>
