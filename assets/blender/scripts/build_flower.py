@@ -65,6 +65,7 @@ from flower_kit import TAU, polar, lerp_table, head_frame, mesh_object, solidify
 # apps/web/components/builder/scene/models/available-models.ts.
 VERSIONS = {
     "tulip": 1,
+    "rose": 1,
 }
 
 # Petal is recoloured on the web, so its colour only matters in Blender (seedPalette.flowers.tulip).

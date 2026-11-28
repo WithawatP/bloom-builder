@@ -12,6 +12,7 @@ import type { BouquetSize } from '@/lib/builder/slots';
  */
 export const FLOWER_MODEL_VERSIONS: Readonly<Record<string, number>> = {
   tulip: 1,
+  rose: 1,
 };
 
 /** modelKeys with a Blender model (aliases in registry.ts share them). */
