@@ -186,7 +186,11 @@ test('checkout', async ({ page, request, api }, info) => {
     .getByRole('button', { name: /^ชำระเงิน ฿/ })
     .first()
     .click();
-  await expect(page.getByText('ดอกบางชนิดเหลือไม่พอสำหรับวันส่งนี้')).toBeVisible();
+  // The message is in the problems list, the summary card and the phone bar; which ones show
+  // depends on the layout, so take the first visible one.
+  await expect(
+    page.getByText('ดอกบางชนิดเหลือไม่พอสำหรับวันส่งนี้').filter({ visible: true }).first(),
+  ).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('5-out-of-stock');
   // Give the rival's stems back.
