@@ -62,7 +62,9 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - Soft delete for flowers (`deletedAt`). Customers: admins disable (`isDisabled`); only the owner deletes an account for real (`DELETE /admin/customers/:id`, M5.2) — personal data goes in one transaction, orders stay. Code that resolves an order's user must handle a missing one (`DELETED_PERSON` in `apps/api/src/admin/admin-order.mapper.ts`; the web shows "deleted customer").
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
 - 3D: every shop flower has a Blender model (M6.5): `flower_<kind>.v<n>.glb`, built by `assets/blender/scripts/build_flower.py` + `flower_<kind>.py`; colour variants share a model (`FLOWER_MODEL_ALIASES`) and only `Petal` is recoloured from `flower.colorHex`. A changed model gets a new version (`build_flower.py` `VERSIONS` = `FLOWER_MODEL_VERSIONS`). Unknown modelKeys and models still loading show one generic stand-in. Wrap and cloud fall back to procedural meshes while loading.
-- Commit messages: Conventional Commits (`feat(api): ...`).
+
+## Workflow
+- Start tasks with `/start <brief>` (`.claude/commands/start.md`). Branch per milestone (`feat/<milestone>`), one commit per brief item (Conventional Commits), never merge to `main` until the user says it passed.
 
 ## Theme
 **`DESIGN.md` ("Cloud Cream") is the source of every colour, font, shadow, radius and motion value** — read it before any UI work. Values are not repeated here.
