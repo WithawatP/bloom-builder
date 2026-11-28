@@ -9,8 +9,8 @@ import { isWebGLAvailable } from '@/components/builder/scene/webgl';
 import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { type HeroKey, heroStillUrl, nextHeroKey } from '@/lib/hero/bouquets';
-import { heroChoiceScript, shuffleHero, useHeroChoice } from '@/lib/hero/choice';
+import { HERO_KEYS, type HeroKey, heroStillUrl, nextHeroKey } from '@/lib/hero/bouquets';
+import { heroCaptionScript, heroChoiceScript, shuffleHero, useHeroChoice } from '@/lib/hero/choice';
 import { routes } from '@/lib/routes';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -22,6 +22,7 @@ const HeroScene = dynamic(() => import('@/components/builder/scene/HeroScene'), 
 });
 
 const STILL_ID = 'hero-still';
+const CAPTION_ID = 'hero-caption';
 const subscribeNever = () => () => {};
 /** The first interaction that wakes the scene (M4.3); a press on the bouquet loads it at once. */
 const WAKE_EVENTS = ['pointermove', 'scroll', 'touchstart', 'keydown', 'wheel'] as const;
@@ -199,7 +200,21 @@ export function Hero({ initial }: { initial: HeroKey }) {
 
       {/* Which bouquet this is, and shuffle. */}
       <div className="-mt-2 flex min-h-11 items-center gap-2">
-        <span className="text-sm text-muted">{t('sample', { name })}</span>
+        <span id={CAPTION_ID} suppressHydrationWarning className="text-sm text-muted">
+          {t('sample', { name })}
+        </span>
+        {!hydrated && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: heroCaptionScript(
+                CAPTION_ID,
+                Object.fromEntries(
+                  HERO_KEYS.map((k) => [k, t('sample', { name: t(`bouquets.${k}`) })]),
+                ) as Record<HeroKey, string>,
+              ),
+            }}
+          />
+        )}
         <Button
           variant="ghost"
           size="sm"

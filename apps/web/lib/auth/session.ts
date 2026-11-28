@@ -12,14 +12,10 @@ import {
 } from '@bloom-builder/shared';
 import { type ApiFetchInit, ApiRequestError, apiFetch, isApiRequestError } from '../api';
 import { createRefreshCoordinator, type RefreshCoordinator } from './refresh-coordinator';
+import { SESSION_HINT_KEY } from './session-hint';
 import { sessionStore } from './session-store';
 
 const CHANNEL_NAME = 'bb-auth';
-/**
- * Non-secret hint that this browser has signed in before. Without it, a reload skips the
- * /auth/refresh call, so anonymous visitors don't fire a 401 on every page.
- */
-const HINT_KEY = 'bb_has_session';
 
 type LogoutMessage = { type: 'logout' };
 
@@ -28,9 +24,9 @@ let channel: BroadcastChannel | null = null;
 
 function storageHint(value?: boolean): boolean {
   try {
-    if (value === true) window.localStorage.setItem(HINT_KEY, '1');
-    if (value === false) window.localStorage.removeItem(HINT_KEY);
-    return window.localStorage.getItem(HINT_KEY) === '1';
+    if (value === true) window.localStorage.setItem(SESSION_HINT_KEY, '1');
+    if (value === false) window.localStorage.removeItem(SESSION_HINT_KEY);
+    return window.localStorage.getItem(SESSION_HINT_KEY) === '1';
   } catch {
     return true; // storage blocked: just try the refresh
   }

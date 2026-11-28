@@ -132,6 +132,16 @@ export function SavePresetControl({ className }: { className?: string }) {
             </span>
           </>
         )}
+        {/* While the session loads, a browser that signed in before keeps the count's room, so
+            the header does not shift when it appears (#7, lib/auth/session-hint.ts). */}
+        {status === 'loading' && (
+          <span
+            aria-hidden
+            className="invisible hidden text-xs tabular-nums [html[data-session]_&]:inline"
+          >
+            0/{MAX_PRESETS_PER_USER}
+          </span>
+        )}
       </button>
       <PresetNameModal
         open={open || resumeOpen}

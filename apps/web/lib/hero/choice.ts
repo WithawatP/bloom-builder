@@ -17,6 +17,16 @@ export function heroChoiceScript(imageId: string): string {
   return `(function(){var i=document.getElementById(${JSON.stringify(imageId)});if(!i)return;var p=i.getAttribute('data-hero'),s=${storageKey},v;try{v=sessionStorage.getItem(s)}catch(e){}if(v&&v!==p&&/^[a-z-]+$/.test(v)){i.src='/hero/'+v+'.webp'}else{try{sessionStorage.setItem(s,p)}catch(e){}}})()`;
 }
 
+/**
+ * Inline script right after the caption naming the bouquet: gives it the visit's bouquet before
+ * the first paint, as `heroChoiceScript` does for the still. Otherwise a reload paints the
+ * server's pick and hydration swaps in a name of another width, shifting the row (#7).
+ */
+export function heroCaptionScript(captionId: string, captions: Record<HeroKey, string>): string {
+  const storageKey = JSON.stringify(HERO_STORAGE_KEY);
+  return `(function(){var c=document.getElementById(${JSON.stringify(captionId)}),t=${JSON.stringify(captions)},v;if(!c)return;try{v=sessionStorage.getItem(${storageKey})}catch(e){}if(v&&Object.prototype.hasOwnProperty.call(t,v))c.textContent=t[v]})()`;
+}
+
 let memory: HeroKey | null = null;
 const listeners = new Set<() => void>();
 

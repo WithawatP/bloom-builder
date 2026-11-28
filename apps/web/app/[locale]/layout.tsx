@@ -8,6 +8,7 @@ import { QueryProvider } from '@/components/providers/QueryProvider';
 import { CelebrationLayer } from '@/components/ui/CelebrationLayer';
 import { ToastProvider } from '@/components/ui/Toast';
 import { TouchPress } from '@/components/ui/TouchPress';
+import { SESSION_HINT_SCRIPT } from '@/lib/auth/session-hint';
 import { routing } from '@/i18n/routing';
 import { fontVariables } from '../fonts';
 import '../globals.css';
@@ -44,8 +45,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={fontVariables}>
+    // suppressHydrationWarning: SESSION_HINT_SCRIPT may add data-session before React hydrates.
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col antialiased">
+        <script dangerouslySetInnerHTML={{ __html: SESSION_HINT_SCRIPT }} />
         <TouchPress />
         <NextIntlClientProvider>
           <QueryProvider>
