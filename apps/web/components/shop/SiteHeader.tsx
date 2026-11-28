@@ -34,7 +34,6 @@ export function SiteHeader() {
     <header className="sticky top-0 z-30 bg-background">
       <SkipLink href="#main">{t('skipToContent')}</SkipLink>
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-1.5 px-4 md:h-[72px] md:gap-2 md:px-6 lg:px-11">
-        {/* Phones: ← on every page but the home page. */}
         {pathname !== routes.home && <BackButton className="md:hidden" />}
         <Link
           href={routes.home}

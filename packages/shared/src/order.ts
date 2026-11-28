@@ -24,8 +24,6 @@ import {
 import { addDays, type IsoDate, isIsoDate, todayInBusinessTz } from './dates';
 import { presetStemsSchema, slotIndexSchema } from './preset';
 
-// ---------- statuses ----------
-
 export const ORDER_STATUSES = [
   'pending_payment',
   'paid',
@@ -133,8 +131,6 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const REFUND_STATUSES = ['none', 'manual_required', 'refunded'] as const;
 export type RefundStatus = (typeof REFUND_STATUSES)[number];
 
-// ---------- delivery ----------
-
 export const deliverySlotSchema = z.enum(DELIVERY_SLOTS);
 
 export interface DeliveryDateWindow {
@@ -166,8 +162,6 @@ export function isDeliveryDateAllowed(date: string, now: Date = new Date()): boo
   return date >= min && date <= max; // YYYY-MM-DD compares lexically
 }
 
-// ---------- order number ----------
-
 /** `BB-20261121-0007` for the 7th order created on 21 Nov 2026 (Asia/Bangkok). */
 export function formatOrderNo(date: IsoDate, sequence: number): string {
   if (!Number.isInteger(sequence) || sequence < 1 || sequence > 9999) {
@@ -177,8 +171,6 @@ export function formatOrderNo(date: IsoDate, sequence: number): string {
 }
 
 export const ORDER_NO_PATTERN = /^BB-\d{8}-\d{4}$/;
-
-// ---------- snapshot ----------
 
 const SNAPSHOT_DATA_URL = /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 
@@ -191,8 +183,6 @@ export const snapshotImageSchema = z
   .string()
   .max(SNAPSHOT_MAX_DATA_URL_LENGTH)
   .regex(SNAPSHOT_DATA_URL, 'Expected a WebP or PNG data URL');
-
-// ---------- checkout ----------
 
 /** Card message: trimmed, at most CARD_MESSAGE_MAX characters (UTF-16 code units, as `.length`). */
 export const cardMessageSchema = z.string().trim().max(CARD_MESSAGE_MAX);
@@ -239,8 +229,6 @@ export const stockShortageSchema = z.object({
   available: z.int().nonnegative(),
 });
 export type StockShortage = z.infer<typeof stockShortageSchema>;
-
-// ---------- order responses ----------
 
 export const orderStemSchema = z.object({
   flowerId: objectIdSchema,

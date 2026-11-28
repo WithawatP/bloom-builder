@@ -110,7 +110,6 @@ export function CustomersList() {
         <EmptyState message={t('empty')} />
       ) : (
         <>
-          {/* Phones (M5.1): readable cards. */}
           <ul className="flex flex-col gap-3 md:hidden" aria-label={t('title')}>
             {data.items.map((c) => (
               <li key={c.id}>

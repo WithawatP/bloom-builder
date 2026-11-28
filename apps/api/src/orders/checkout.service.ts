@@ -68,7 +68,6 @@ export class CheckoutService {
     input: CheckoutInput,
     now = new Date(),
   ): Promise<CheckoutResponse> {
-    // ---- validate everything before reserving anything ----
     const user = await this.users
       .findById(userId, { email: 1, addresses: 1 })
       .lean<Pick<User, 'email' | 'addresses'>>();
@@ -121,7 +120,6 @@ export class CheckoutService {
     const stemFlowers = input.stems.map((s) => flowers.get(s.flowerId)!);
     const pricing = priceBouquet({ stems: stemFlowers, paper, ribbon, deliveryZone: zone });
 
-    // ---- reserve ----
     const orderId = new Types.ObjectId();
     const orderNo = await this.orderNumbers.next(now);
     const snapshotKey = await this.snapshots.savePending(
@@ -197,7 +195,6 @@ export class CheckoutService {
       throw err;
     }
 
-    // ---- pay ----
     try {
       const payment = await this.provider.createPayment({
         orderId: orderId.toHexString(),

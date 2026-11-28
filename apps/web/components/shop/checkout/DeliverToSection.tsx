@@ -143,8 +143,6 @@ export function DeliverToSection({ form: f }: { form: CheckoutFormState }) {
           options={DELIVERY_SLOTS.map((s) => ({ value: s, label: formatSlot(s) }))}
         />
       </div>
-
-      {/* Phones: one button opening the date + slot sheet. */}
       <div className="flex flex-col gap-2 lg:hidden">
         <button
           type="button"

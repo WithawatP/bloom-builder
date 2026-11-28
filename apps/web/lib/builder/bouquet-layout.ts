@@ -323,8 +323,6 @@ export function mouthLowY(cone: ConeShape): number {
   return cone.edge.front.y;
 }
 
-// ---- The floor inside the cone (M6.4)
-
 /**
  * The PaperInner floor inside the cone sits this share of the way from the bottom of the paper to
  * the back of the mouth: low enough that the flowers' leaves and the greenery show above it.
@@ -337,8 +335,6 @@ export function floorY(size: BouquetSize): number {
   return cone.bottomY + FLOOR_SHARE * (mouthHeightAt(cone, Math.PI) - cone.bottomY);
 }
 
-// ---- Filler greenery (M6.4)
-//
 // Free decoration the scene adds by itself (not a product: no price, no stock, not saved): sprigs
 // of eucalyptus, fern and dusty miller round the heads of every bouquet, plus 2–3 sprigs standing
 // in for the head of each empty large slot. Like the stems, every sprig is aimed from the neck of
@@ -510,8 +506,6 @@ export function fillerPose(
     scale,
   };
 }
-
-// ---- Reference for the Blender models (assets/blender/bouquet-layout.json)
 
 const round = (n: number) => Math.round(n * 10000) / 10000;
 const roundVec = (v: Vec3): Vec3 => ({ x: round(v.x), y: round(v.y), z: round(v.z) });

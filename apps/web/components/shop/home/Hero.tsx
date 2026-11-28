@@ -197,8 +197,6 @@ export function Hero({ initial }: { initial: HeroKey }) {
           )}
         </div>
       </div>
-
-      {/* Which bouquet this is, and shuffle. */}
       <div className="-mt-2 flex min-h-11 items-center gap-2">
         <span id={CAPTION_ID} suppressHydrationWarning className="text-sm text-muted">
           {t('sample', { name })}

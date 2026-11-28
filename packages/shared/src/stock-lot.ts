@@ -13,8 +13,6 @@ const lotNoteSchema = z.string().trim().max(300);
 /** Why stems were written off a lot (wilted, broken…). */
 export const lotAdjustmentReasonSchema = z.string().trim().min(1).max(200);
 
-// ---------- responses ----------
-
 export const stockLotAdjustmentSchema = z.object({
   /** Stems written off. */
   qty: z.int().positive(),
@@ -49,8 +47,6 @@ export const stockLotSchema = z.object({
   updatedAt: isoDateTimeSchema,
 });
 export type StockLot = z.infer<typeof stockLotSchema>;
-
-// ---------- requests ----------
 
 function expiresOnOrAfterReceived(v: { receivedAt?: string; expiresAt?: string }): boolean {
   if (v.receivedAt === undefined || v.expiresAt === undefined) return true;

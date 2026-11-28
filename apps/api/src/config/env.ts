@@ -1,4 +1,3 @@
-// Environment validation.
 import { resolve } from 'node:path';
 import type { PaymentProviderName } from '@bloom-builder/shared';
 

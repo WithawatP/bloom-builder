@@ -96,7 +96,6 @@ export function OrderLayout({
               <span className="tabular-nums">{order.orderNo}</span> · {placedAt}
             </p>
           </div>
-          {/* Phones: status chip and order number. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:hidden">
             <OrderStatusChip status={order.status} />
             {showOrderNo && (

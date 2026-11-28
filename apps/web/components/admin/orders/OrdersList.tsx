@@ -152,7 +152,6 @@ export function OrdersList() {
         <EmptyState message={t('empty')} />
       ) : (
         <>
-          {/* Phones: cards */}
           <ul className="flex flex-col gap-3 md:hidden" aria-label={t('title')}>
             {data.items.map((o) => (
               <li key={o.id}>

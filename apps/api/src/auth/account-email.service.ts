@@ -102,8 +102,6 @@ export class AccountEmailService {
     private readonly limits: RateLimitService,
   ) {}
 
-  // ---------- sign-up ----------
-
   /**
    * Creates the account unconfirmed (deleted by a TTL index if never confirmed) and emails the
    * link. A second sign-up for an address that was never confirmed replaces the first (name,
@@ -242,8 +240,6 @@ export class AccountEmailService {
     return { ...session, next: token.next, bouquet: fromStoredBouquet(token.bouquet) };
   }
 
-  // ---------- forgot / reset password ----------
-
   /** Same 202 answer for any address; only an existing, enabled account gets a link. */
   async forgotPassword(
     input: z.output<typeof forgotPasswordRequestSchema>,
@@ -299,8 +295,6 @@ export class AccountEmailService {
     await this.sessions.revokeAllForUser(user._id);
     return this.auth.signIn(user, userAgent);
   }
-
-  // ---------- tokens ----------
 
   /** Stores a new token's hash; returns the token for the link. */
   async issue(

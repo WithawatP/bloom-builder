@@ -204,7 +204,6 @@ export async function seedDemoOrders(
   const admin = await users.findOne({ email: adminEmail }, { _id: 1 }).lean();
   const adminActor: StatusActor = admin ? `admin:${admin._id.toHexString()}` : 'system';
 
-  // ---- customers ----
   const passwordHash = await passwords.hash(customerPassword);
   let newCustomers = 0;
   for (const c of DEMO_CUSTOMERS) {
@@ -249,7 +248,6 @@ export async function seedDemoOrders(
     .lean();
   if (buyers.length === 0) throw new Error('No demo customers with an address');
 
-  // ---- catalog ----
   const [flowerRows, paperRows, ribbonRows, zoneRows] = await Promise.all([
     flowers.find({ isActive: true, deletedAt: null }).sort({ createdAt: 1 }).lean<LeanFlower[]>(),
     options.find({ type: 'paper', isActive: true }).sort({ sortOrder: 1 }).lean<LeanOption[]>(),
@@ -261,7 +259,6 @@ export async function seedDemoOrders(
   }
   const fee = new Map(zoneRows.map((z) => [z.province, z.feeSatang]));
 
-  // ---- orders ----
   const random = rng(20261123);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
   const seqOf = new Map<string, number>();

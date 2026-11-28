@@ -25,8 +25,6 @@ export const modelKeySchema = z
   .max(60)
   .regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/, 'Use lowercase letters, digits and underscores');
 
-// ---------- responses ----------
-
 /** Admin view of a flower (includes inactive and soft-deleted ones). */
 export const flowerSchema = z.object({
   id: objectIdSchema,
@@ -44,8 +42,6 @@ export const flowerSchema = z.object({
   updatedAt: isoDateTimeSchema,
 });
 export type Flower = z.infer<typeof flowerSchema>;
-
-// ---------- requests ----------
 
 /** POST /admin/flowers */
 export const createFlowerRequestSchema = z.strictObject({

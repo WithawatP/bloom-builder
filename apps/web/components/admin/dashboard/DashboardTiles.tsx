@@ -62,7 +62,6 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-2 text-sm text-muted">{children}</p>;
 }
 
-/** Row link inside a card list. */
 export function RowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <li>

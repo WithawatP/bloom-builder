@@ -91,7 +91,6 @@ export function Swatch({ color, className }: { color: string | null; className?:
   );
 }
 
-/** On/off switch (role="switch"). */
 export function Switch({
   checked,
   onChange,

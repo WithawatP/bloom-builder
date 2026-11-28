@@ -3,8 +3,6 @@ import { z } from 'zod';
 import { isoDateTimeSchema, objectIdSchema, satangSchema } from './common';
 import { deliveryProvinceSchema } from './address';
 
-// ---------- responses ----------
-
 export const deliveryZoneSchema = z.object({
   id: objectIdSchema,
   province: deliveryProvinceSchema,
@@ -14,8 +12,6 @@ export const deliveryZoneSchema = z.object({
   updatedAt: isoDateTimeSchema,
 });
 export type DeliveryZone = z.infer<typeof deliveryZoneSchema>;
-
-// ---------- requests ----------
 
 /** POST /admin/delivery-zones — one zone per province. */
 export const createDeliveryZoneRequestSchema = z.strictObject({

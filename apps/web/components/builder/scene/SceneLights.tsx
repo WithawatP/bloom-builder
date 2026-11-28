@@ -69,7 +69,6 @@ export function KeyLight({ mode }: { mode: CameraMode }) {
   );
 }
 
-/** Every light of the scene. */
 export function SceneLights({ mode }: { mode: CameraMode }) {
   return (
     <>
