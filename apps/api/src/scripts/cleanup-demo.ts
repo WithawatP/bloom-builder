@@ -24,6 +24,12 @@ export interface DemoCleanupSummary {
   /** Stems put back into the lots they were taken from. */
   stemsReturned: number;
   lots: number;
+  /**
+   * Stems whose lot no longer exists (`seed --reset-catalog` replaced it): nothing to return them
+   * to, the order is removed all the same.
+   */
+  stemsWithoutLot: number;
+  lotsMissing: number;
   users: number;
   presets: number;
   sessions: number;
@@ -50,6 +56,7 @@ export function assertCleanupAllowed(nodeEnv: string | undefined, databaseName: 
  * order of a demo customer, the demo customers with their presets and refresh sessions. Each order
  * is deleted in a transaction together with returning its stems to the lots in `lotAllocations`
  * (only while it still holds them — see HOLDS_STOCK), conditional on the status it was read with.
+ * Lots that no longer exist (a catalog reset since) are counted apart, never recreated.
  * `dryRun` counts without changing anything. Safe to re-run.
  */
 export async function cleanupDemoData(
@@ -75,12 +82,28 @@ export async function cleanupDemoData(
     byStatus: {},
     stemsReturned: 0,
     lots: 0,
+    stemsWithoutLot: 0,
+    lotsMissing: 0,
     users: 0,
     presets: 0,
     sessions: 0,
     skipped: 0,
   };
   const lotsTouched = new Set<string>();
+  const lotsGone = new Set<string>();
+  const allLotIds = [
+    ...new Map(
+      orders.flatMap((o) => o.lotAllocations ?? []).map((a) => [a.lotId.toHexString(), a.lotId]),
+    ).values(),
+  ];
+  const existing = new Set(
+    (
+      await connection
+        .collection('stockLots')
+        .find({ _id: { $in: allLotIds } }, { projection: { _id: 1 } })
+        .toArray()
+    ).map((l) => String(l._id)),
+  );
 
   for (const order of orders) {
     const returns = HOLDS_STOCK.includes(order.status) ? (order.lotAllocations ?? []) : [];
@@ -95,6 +118,7 @@ export async function cleanupDemoData(
           deleted = res.deletedCount === 1;
           if (!deleted) return;
           for (const { lotId, qty } of returns) {
+            if (!existing.has(lotId.toHexString())) continue;
             await connection
               .collection('stockLots')
               .updateOne({ _id: lotId }, { $inc: { quantityRemaining: qty } }, { session });
@@ -111,11 +135,18 @@ export async function cleanupDemoData(
     summary.orders += 1;
     summary.byStatus[order.status] = (summary.byStatus[order.status] ?? 0) + 1;
     for (const { lotId, qty } of returns) {
-      summary.stemsReturned += qty;
-      lotsTouched.add(lotId.toHexString());
+      const id = lotId.toHexString();
+      if (existing.has(id)) {
+        summary.stemsReturned += qty;
+        lotsTouched.add(id);
+      } else {
+        summary.stemsWithoutLot += qty;
+        lotsGone.add(id);
+      }
     }
   }
   summary.lots = lotsTouched.size;
+  summary.lotsMissing = lotsGone.size;
 
   const byUser = { userId: { $in: userIds } };
   if (dryRun) {
