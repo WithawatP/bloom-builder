@@ -66,7 +66,7 @@ from flower_kit import TAU, polar, lerp_table, head_frame, mesh_object, solidify
 VERSIONS = {
     "tulip": 2,
     "rose": 2,
-    "peony": 1,
+    "peony": 2,
     "daisy": 2,
     "hydrangea": 2,
     "lily": 2,

@@ -13,7 +13,7 @@ import type { BouquetSize } from '@/lib/builder/slots';
 export const FLOWER_MODEL_VERSIONS: Readonly<Record<string, number>> = {
   tulip: 2,
   rose: 2,
-  peony: 1,
+  peony: 2,
   daisy: 2,
   hydrangea: 2,
   lily: 2,
