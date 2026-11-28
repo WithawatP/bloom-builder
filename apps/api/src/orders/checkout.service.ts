@@ -31,6 +31,13 @@ type CheckoutInput = z.output<typeof checkoutRequestSchema>;
 const badRequest = (code: ErrorCode, message: string, details?: ValidationIssue[]) =>
   new ApiException(HttpStatus.BAD_REQUEST, code, message, details);
 
+const accountGone = () =>
+  new ApiException(
+    HttpStatus.UNAUTHORIZED,
+    ErrorCode.AUTH_UNAUTHORIZED,
+    'This account was deleted',
+  );
+
 /**
  * POST /checkout (docs/SPEC.md §5). Re-validates the bouquet and delivery, recomputes the price
  * with the shared pricing function (the server's figure is the one charged), takes the stems FIFO
@@ -127,6 +134,13 @@ export class CheckoutService {
 
     try {
       await this.connection.transaction(async (session) => {
+        // Conflicts with an account deletion running at the same time (User.lastCheckoutAt).
+        const customer = await this.users.updateOne(
+          { _id: new Types.ObjectId(userId) },
+          { $set: { lastCheckoutAt: now } },
+          { session, timestamps: false },
+        );
+        if (customer.matchedCount === 0) throw accountGone();
         const lotAllocations = await this.allocator.allocate(needs, input.deliveryDate, session);
         await this.orders.create(
           [

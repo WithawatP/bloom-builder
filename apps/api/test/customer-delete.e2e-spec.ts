@@ -13,8 +13,10 @@ import {
 } from '@bloom-builder/shared';
 import { Types } from 'mongoose';
 import request from 'supertest';
+import { OrderNumberService } from '../src/orders/order-number.service';
 import { RATE_LIMIT_COLLECTION } from '../src/rate-limit/rate-limit.service';
 import { readSeedEnv, runSeed } from '../src/seed/seed';
+import { StockAllocator } from '../src/stock/stock-allocator';
 import {
   bearer,
   closeTestApp,
@@ -262,6 +264,109 @@ describe('deleting a customer account (e2e)', () => {
     // Nothing was touched by the refusals; now it goes.
     await http().get('/me').set(bearer(user.accessToken)).expect(200);
     await remove(user.userId).expect(200);
+  });
+
+  describe('while the customer is checking out (#8)', () => {
+    function gate(): { open: () => void; opened: Promise<void> } {
+      let open!: () => void;
+      const opened = new Promise<void>((resolve) => (open = resolve));
+      return { open, opened };
+    }
+
+    function startCheckout(user: SignedIn & { addressId: string }): Promise<request.Response> {
+      return http()
+        .post('/checkout')
+        .set(bearer(user.accessToken))
+        .send({
+          stems: [{ flowerId: catalog.flowers.find((f) => f.slug === 'tulip')!.id, slot: 3 }],
+          paperId: catalog.papers[0]!.id,
+          ribbonId: catalog.ribbons[0]!.id,
+          addressId: user.addressId,
+          deliveryDate: deliveryDates()[0],
+          deliverySlot: '09-12',
+          snapshotImage: png(),
+        })
+        .then((res) => res);
+    }
+
+    /** Orders whose customer no longer exists — must never happen. */
+    async function ordersWithoutCustomer(userId: string): Promise<number> {
+      const exists = await db('users').countDocuments({ _id: oid(userId) });
+      return exists ? 0 : db('orders').countDocuments({ userId: oid(userId) });
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('a deletion arriving while the checkout reserves the stems waits for it, then refuses', async () => {
+      const user = await customerWithData();
+      const allocator = ctx.app.get(StockAllocator, { strict: false });
+      const allocate = allocator.allocate.bind(allocator);
+      const reserving = gate();
+      const release = gate();
+      jest.spyOn(allocator, 'allocate').mockImplementationOnce(async (...args) => {
+        reserving.open();
+        await release.opened;
+        return allocate(...args);
+      });
+
+      const checkout = startCheckout(user);
+      await reserving.opened;
+      const deletion = remove(user.userId).then((res) => res);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      release.open();
+
+      expect((await checkout).status).toBe(201);
+      expectCode(await deletion, 409, ErrorCode.ACCOUNT_HAS_OPEN_ORDERS);
+      expect(await db('users').countDocuments({ _id: oid(user.userId) })).toBe(1);
+      expect(await ordersWithoutCustomer(user.userId)).toBe(0);
+    });
+
+    it('a deletion that lands before the reservation: the checkout creates no order and holds no stems', async () => {
+      const user = await customerWithData();
+      const tulip = catalog.flowers.find((f) => f.slug === 'tulip')!.id;
+      const stockOf = async () =>
+        (
+          await db('stockLots')
+            .aggregate<{ n: number }>([
+              { $match: { flowerId: oid(tulip) } },
+              { $group: { _id: null, n: { $sum: '$quantityRemaining' } } },
+            ])
+            .toArray()
+        )[0]!.n;
+      const before = await stockOf();
+      const numbers = ctx.app.get(OrderNumberService, { strict: false });
+      const next = numbers.next.bind(numbers);
+      const validated = gate();
+      const release = gate();
+      jest.spyOn(numbers, 'next').mockImplementationOnce(async (...args) => {
+        validated.open();
+        await release.opened;
+        return next(...args);
+      });
+
+      const checkout = startCheckout(user);
+      await validated.opened;
+      const deletion = await remove(user.userId);
+      expect(deletion.status).toBe(200);
+      release.open();
+
+      expectCode(await checkout, 401, ErrorCode.AUTH_UNAUTHORIZED);
+      expect(await db('orders').countDocuments({ userId: oid(user.userId) })).toBe(0);
+      expect(await stockOf()).toBe(before);
+    });
+
+    it('racing many times, every outcome keeps orders with their customer', async () => {
+      for (let i = 0; i < 6; i += 1) {
+        const user = await customerWithData();
+        const [checkout, deletion] = await Promise.all([
+          startCheckout(user),
+          new Promise((resolve) => setTimeout(resolve, i * 15)).then(() => remove(user.userId)),
+        ]);
+        expect(await ordersWithoutCustomer(user.userId)).toBe(0);
+        if (deletion.status === 200) expect(checkout.status).not.toBe(201);
+        else expectCode(deletion, 409, ErrorCode.ACCOUNT_HAS_OPEN_ORDERS);
+      }
+    });
   });
 
   it('only the owner may delete; never the owner or another admin', async () => {

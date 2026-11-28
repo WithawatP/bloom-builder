@@ -117,6 +117,14 @@ export class User {
   @Prop({ type: Types.ObjectId, default: null })
   adminInvitedBy: Types.ObjectId | null;
 
+  /**
+   * (M5.3, #8) Written by every checkout inside its transaction, so a checkout and the owner
+   * deleting this account touch the same document: MongoDB lets only one of them commit and the
+   * other retries — no order is ever left without its customer.
+   */
+  @Prop({ type: Date, default: null })
+  lastCheckoutAt: Date | null;
+
   createdAt: Date;
   updatedAt: Date;
 }
