@@ -5,22 +5,19 @@
 // last 30 days in every status (test databases; a dev one only with --confirm-dev-database; once
 // per database) for the back office. `pnpm --filter api cleanup:demo` removes them.
 import { Logger } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
-import { AppModule } from '../app.module';
 import { assertDemoOrdersAllowed, CONFIRM_DEV_FLAG, seedDemoOrders } from './demo-orders';
 import { readSeedEnv, runSeed } from './seed';
 import { seedEnvSource } from './seed-env';
+import { createSeedContext } from './seed.module';
 
 async function main(): Promise<void> {
   const logger = new Logger('Seed');
   // SEED_* come straight from apps/api/.env (ConfigModule only keeps the keys the app validates).
   // Read them before connecting so a missing value fails fast.
   const env = readSeedEnv(seedEnvSource());
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: ['error', 'warn', 'log'],
-  });
+  const app = await createSeedContext();
   try {
     const connection = app.get<Connection>(getConnectionToken());
     await connection.asPromise();
