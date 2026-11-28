@@ -20,9 +20,14 @@ const KEYS = ['peach-tulips', 'tulips-and-roses', 'white-garden', 'sky-blue', 'r
 
 const out = join(webDir, 'public', 'hero');
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
-try {
-  for (const key of KEYS) {
+// Headless Chromium has no WebGL of its own any more: software rendering, as in scripts/shots.mjs.
+// A fresh browser per bouquet: after one capture the software GL process does not draw a second
+// page's scene.
+const launch = () =>
+  chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+for (const key of KEYS) {
+  const browser = await launch();
+  try {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
       reducedMotion: 'reduce',
@@ -33,14 +38,13 @@ try {
     // The scene loads after the first interaction (M4.3).
     await page.mouse.move(10, 10);
     await page.mouse.move(20, 20);
-    await page.locator('[data-hero-scene="ready"]').waitFor({ timeout: 60_000 });
+    await page.locator('[data-hero-scene="ready"]').waitFor({ timeout: 120_000 });
     await page.waitForTimeout(500);
     const dataUrl = await page.evaluate((px) => window.__bbHeroCapture(px), SIZE);
     const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
     writeFileSync(join(out, `${key}.webp`), bytes);
     console.log(`${key}.webp ${(bytes.length / 1024).toFixed(1)} KB`);
-    await context.close();
+  } finally {
+    await browser.close();
   }
-} finally {
-  await browser.close();
 }

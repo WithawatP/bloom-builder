@@ -33,6 +33,7 @@ import {
   toneMappingOf,
 } from './SceneDebug';
 import { BOUQUET_Y, SceneLights } from './SceneLights';
+import { FlowerModelPrefetch } from './models/FlowerModelPrefetch';
 import { SnapshotCapture } from './SnapshotCapture';
 import { useBob } from './use-bob';
 import { BouquetWrap } from './wrap/BouquetWrap';
@@ -183,6 +184,7 @@ export default function BuilderScene({
       <CameraRig mode={mode} reducedMotion={reducedMotion} />
       <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} hidden={lightTest} />
       <SnapshotCapture />
+      <FlowerModelPrefetch />
       {lightTest && <LightTestSpheres />}
       {DEBUG_ENABLED && <SceneDebug />}
     </Canvas>

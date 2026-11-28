@@ -26,12 +26,10 @@ pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 
 pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of orders (back office); other DBs need --confirm-dev-database
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
-pnpm --filter api migrate:email-verified  # M5.2: accounts from before email confirmation count as confirmed (idempotent)
-SCREENS=1 pnpm --filter web e2e screens-m52   # M5.2 review pack (auth pages, invite, /admin/team, emails th/en) → docs/review/<branch>/
-SCREENS=1 pnpm --filter web e2e screens-m54   # M5.4 review pack (header brand, drop ring, dashboard charts 4 sizes, emails th/en, petals mid-fall, sound lab) → docs/review/<branch>/m54/
-SCREENS=1 pnpm --filter web e2e screens-polish   # M5.4 polish review pack (dropdowns mid-open customer/admin desktop/phone, buttons hover/press/release, modal/sheet open-close, sliding tabs) → docs/review/<branch>/m54-polish/
-pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds (page.dev.tsx, next dev only) answers 404 and is not bundled
-SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
+SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin); screens-m52|screens-m54|screens-polish for those milestones
+pnpm shots -- --m65                       # 3D review pack: every flower kind, mixed, roses, carnation+rose, desktop + 375px → docs/review/<branch>/
+pnpm --filter web hero:stills             # redraw public/hero/*.webp after a model or hero bouquet changes (needs pnpm dev)
+pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds answers 404 and is not bundled
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
 
@@ -59,8 +57,12 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`). After the demo catalog changes, `pnpm --filter api seed -- --reset-catalog` replaces the seed-owned flowers/lots/options (admin-created rows stay). Seed lots are dated from the day it runs; to top up an older dev/test database use `pnpm --filter api restock` (optional `-- --until=YYYY-MM-DD --qty=N`, default today + 7 and 30 stems; refuses production; re-running adds nothing while stock is enough).
 - Soft delete for flowers (`deletedAt`). Customers: admins disable (`isDisabled`); only the owner deletes an account for real (`DELETE /admin/customers/:id`, M5.2) — personal data goes in one transaction, orders stay. Code that resolves an order's user must handle a missing one (`DELETED_PERSON` in `apps/api/src/admin/admin-order.mapper.ts`; the web shows "deleted customer").
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
-- 3D: until real `.glb` models exist, use placeholder primitives colored by `flower.colorHex`. Wrapping paper and ribbon are procedural meshes (color change = material color change).
-- Commit messages: Conventional Commits (`feat(api): ...`).
+- 3D: every shop flower has a Blender model (M6.5): `flower_<kind>.v<n>.glb`, built by `assets/blender/scripts/build_flower.py` + `flower_<kind>.py`; colour variants share a model (`FLOWER_MODEL_ALIASES`) and only `Petal` is recoloured from `flower.colorHex`. A changed model gets a new version (`build_flower.py` `VERSIONS` = `FLOWER_MODEL_VERSIONS`). Unknown modelKeys and models still loading show one generic stand-in. Wrap and cloud fall back to procedural meshes while loading.
+
+## Workflow
+- Start tasks with `/start <brief>` (`.claude/commands/start.md`). Branch per milestone (`feat/<milestone>`), one commit per brief item (Conventional Commits, `Closes #<n>` for a GitHub issue), never merge to `main` until the user says it passed.
+- Report in `docs/reports/<branch>.md` (Thai, gitignored); chat gets only its path. After merging a branch, delete its `docs/reports/<branch>.md` and `docs/review/<branch>/`, and close its issues.
+- Open work and known problems are GitHub issues (`gh`, repo `WithawatP/bloom-builder`, labels `milestone` `bug` `tech-debt` `design`), on the project board "manydokk" (https://github.com/users/WithawatP/projects/1: Todo → In Progress → Done on merge, see `/start`).
 
 ## Theme
 **`DESIGN.md` ("Cloud Cream") is the source of every colour, font, shadow, radius and motion value** — read it before any UI work. Values are not repeated here.

@@ -26,12 +26,9 @@ import { bahtFromSatang, satangFromBaht } from '@/lib/money';
 import { useCreateFlower, useDeleteFlower, useUpdateFlower } from '@/lib/queries/admin';
 import { BahtInput, ConfirmModal } from '../ui';
 
-/** Placeholder shapes the scene can draw without a Blender model (registry.ts variants). */
-const PLACEHOLDER_KEYS = ['rose', 'peony', 'daisy', 'lily', 'hydrangea'];
-
 /**
- * modelKeys to choose from: the Blender exports (AVAILABLE_MODELS + their colour aliases), the
- * keys flowers already use, and the procedural placeholder shapes.
+ * modelKeys to choose from: the Blender exports (AVAILABLE_MODELS + their colour aliases) and the
+ * keys flowers already use (a key with no model draws the generic stand-in).
  */
 export function modelKeyChoices(existing: readonly string[], current?: string): string[] {
   return [
@@ -39,7 +36,6 @@ export function modelKeyChoices(existing: readonly string[], current?: string): 
       ...AVAILABLE_MODELS,
       ...Object.keys(FLOWER_MODEL_ALIASES),
       ...existing,
-      ...PLACEHOLDER_KEYS,
       ...(current ? [current] : []),
     ]),
   ].sort();

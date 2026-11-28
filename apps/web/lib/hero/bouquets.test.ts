@@ -1,5 +1,6 @@
 import { MAX_STEMS_PER_BOUQUET, SLOTS } from '@bloom-builder/shared';
 import { describe, expect, it } from 'vitest';
+import { resolveFlowerModel } from '@/components/builder/scene/models/registry';
 import { presetToBouquet } from '@/lib/builder/presets';
 import {
   HERO_BOUQUETS,
@@ -42,9 +43,11 @@ describe('hero bouquets', () => {
     }
   });
 
-  it('leans on the tulip (the flower with a real model)', () => {
+  it('draws every flower with its Blender model (M6.5)', () => {
     for (const bouquet of HERO_BOUQUETS) {
-      expect(bouquet.stems.some((s) => s.flower.modelKey.startsWith('tulip'))).toBe(true);
+      for (const { flower } of bouquet.stems) {
+        expect(resolveFlowerModel(flower).kind, flower.slug).toBe('gltf');
+      }
     }
   });
 

@@ -14,6 +14,16 @@ export const STEM_RADIUS = 0.006;
 export const HEAD_RADIUS = 0.042;
 /** Tallest a flower head may be, from where it meets the stem to its top (SPEC §7). */
 export const HEAD_HEIGHT = 0.1;
+/**
+ * Flower kinds whose head is drawn bigger than the guide above (× HEAD_RADIUS and × HEAD_HEIGHT),
+ * by model file key (M6.5: the sunflower a little bigger than the rest, round 2; the lily, round 3).
+ * The Blender build reads it from bouquet-layout.json and checks the bigger head still clears the
+ * paper in every spot; nothing else in the scene changes.
+ */
+export const HEAD_SCALE: Readonly<Record<string, number>> = {
+  sunflower: 1.15,
+  lily: 1.1,
+};
 /** A flower's leaves stay within this distance under its head (lower ones would pierce the paper). */
 export const LEAF_ZONE = 0.03;
 /**
@@ -585,6 +595,7 @@ export function layoutReference() {
       leafZone: LEAF_ZONE,
       modelLeafBase: [...MODEL_LEAF_BASE],
       stemRadius: STEM_RADIUS,
+      headScale: { ...HEAD_SCALE },
     },
     filler: {
       length: FILLER_LENGTH,

@@ -20,6 +20,9 @@ async function main(): Promise<void> {
       `cleanup:demo on "${s.database}"${dryRun ? ' (dry run — nothing changed)' : ''} — ` +
         `${s.orders} orders (${statuses || 'none'}), ${s.stemsReturned} stems back into ${s.lots} lots, ` +
         `${s.users} demo customers, ${s.presets} presets, ${s.sessions} sessions` +
+        (s.stemsWithoutLot
+          ? ` · ${s.stemsWithoutLot} stems from ${s.lotsMissing} lots that no longer exist (catalog reset): nothing to return`
+          : '') +
         (s.skipped ? ` · ${s.skipped} orders changed meanwhile, re-run to finish` : ''),
     );
   } finally {

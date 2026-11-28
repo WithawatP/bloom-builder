@@ -10,13 +10,18 @@ import { useGLTF } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { AVAILABLE_MODELS } from './available-models';
 import { cloneWithMaterials } from './clone-model';
 import { ProceduralFlower } from './ProceduralFlower';
-import { modelUrl, proceduralVariant, resolveFlowerModel } from './registry';
+import { resolveFlowerModel } from './registry';
 
-// Fetch every flower model up front, so a flower flying in shows its model, not the placeholder.
-for (const key of AVAILABLE_MODELS) useGLTF.preload(modelUrl(key));
+/**
+ * Start fetching one flower's model (M6.5: models load only for flowers in the bouquet or on a
+ * card in view, never all of them when the page opens). Safe to call often: useGLTF caches by URL.
+ */
+export function preloadFlowerModel(modelKey: string): void {
+  const source = resolveFlowerModel({ modelKey });
+  if (source.kind === 'gltf') useGLTF.preload(source.url);
+}
 
 function GltfFlower({ url, colorHex }: { url: string; colorHex: string }) {
   const { scene } = useGLTF(url);
@@ -67,12 +72,12 @@ function GltfFlower({ url, colorHex }: { url: string; colorHex: string }) {
 }
 
 /**
- * The model for one flower: its Blender .glb when available, otherwise the procedural
- * placeholder (also shown while the .glb loads).
+ * The model for one flower: its Blender .glb when available, otherwise the generic stand-in (also
+ * shown while the .glb loads).
  */
 export function FlowerModel({ modelKey, colorHex }: { modelKey: string; colorHex: string }) {
   const source = resolveFlowerModel({ modelKey });
-  const fallback = <ProceduralFlower variant={proceduralVariant(modelKey)} color={colorHex} />;
+  const fallback = <ProceduralFlower color={colorHex} />;
   if (source.kind === 'procedural') return fallback;
   return (
     <Suspense fallback={fallback}>

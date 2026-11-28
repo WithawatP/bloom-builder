@@ -1,7 +1,7 @@
 // Curated bouquets for the home page hero (M4.2). Pure data + helpers, unit-tested.
 //
-// Each one fills the 2-3-1 slots of a large bouquet (lib/builder/slots.ts) with seed flowers,
-// leaning on the tulip (the one flower with a real Blender model so far). They are drawn from
+// Each one fills the 2-3-1 slots of a large bouquet (lib/builder/slots.ts) with seed flowers, all
+// drawn with their Blender models since M6.5. They are drawn from
 // static data (seed slugs and colours) so the hero needs no api call; "continue from this bouquet"
 // matches them to the live catalog in the builder (heroToPreset).
 import {
@@ -30,6 +30,16 @@ export const HERO_FLOWERS = {
   peony: { slug: 'peony', modelKey: 'peony', colorHex: seedPalette.flowers.peony },
   daisy: { slug: 'daisy', modelKey: 'daisy', colorHex: seedPalette.flowers.daisy },
   hydrangea: { slug: 'hydrangea', modelKey: 'hydrangea', colorHex: seedPalette.flowers.hydrangea },
+  roseWhite: {
+    slug: 'rose-white',
+    modelKey: 'rose_white',
+    colorHex: seedPalette.flowers.roseWhite,
+  },
+  gypsophila: {
+    slug: 'gypsophila',
+    modelKey: 'gypsophila',
+    colorHex: seedPalette.flowers.gypsophila,
+  },
 } as const satisfies Record<string, HeroFlower>;
 
 export interface HeroBouquet {
@@ -72,12 +82,12 @@ export const HERO_BOUQUETS = [
   {
     key: 'white-garden',
     stems: [
-      { flower: F.tulipWhite, slot: 0 },
+      { flower: F.roseWhite, slot: 0 },
       { flower: F.tulipWhite, slot: 1 },
-      { flower: F.daisy, slot: 2 },
+      { flower: F.gypsophila, slot: 2 },
       { flower: F.hydrangea, slot: 3 },
-      { flower: F.daisy, slot: 4 },
-      { flower: F.tulipWhite, slot: 5 },
+      { flower: F.gypsophila, slot: 4 },
+      { flower: F.daisy, slot: 5 },
     ],
     paperHex: seedPalette.papers.black,
     ribbonHex: seedPalette.ribbons.white,

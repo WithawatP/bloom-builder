@@ -14,6 +14,12 @@ export function pageExtensionsFor(phase: string): string[] {
   return phase === PHASE_DEVELOPMENT_SERVER ? ['dev.tsx', ...PAGE_EXTENSIONS] : PAGE_EXTENSIONS;
 }
 
+/**
+ * Versioned models (`/models/flower_rose.v1.glb`, M6.5) never change under the same name — a new
+ * model gets a new version — so browsers may keep them for a year without asking again.
+ */
+export const VERSIONED_MODEL_SOURCE = String.raw`/models/:file([^/]+\.v\d+\.glb)`;
+
 const nextConfig: NextConfig = {
   transpilePackages: ['@bloom-builder/shared'],
   // `pnpm check:dev-pages` builds into its own folder so a running `next dev` keeps `.next`.
@@ -22,6 +28,14 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.DEV_ALLOWED_ORIGINS?.split(',').filter(Boolean),
   // Orders moved into "my account" (M4.3): old links (the success page, e-mails, bookmarks) keep
   // working, with or without the locale prefix; the query string is kept.
+  async headers() {
+    return [
+      {
+        source: VERSIONED_MODEL_SOURCE,
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: '/orders', destination: '/account/orders', permanent: true },

@@ -8,6 +8,9 @@
 //   pnpm shots -- --query=toneMapping=aces   extra query for every shot (debug flags)
 //   pnpm shots -- --ribbons            ribbon colour candidates on white, pink and black paper
 //   pnpm shots -- --fps                frames per second, desktop and mobile (fps.json)
+//   pnpm shots -- --m65                M6.5 flower models: six of each kind, mixed, small, three roses,
+//                                      carnations next to roses
+//                                      (desktop + 375px phone); --m65=rose,daisy for some kinds
 //
 // Uses the running web dev server (SHOTS_URL / --url, default http://localhost:3000) or starts
 // `next dev` on port 3100 for the run. The api is not needed: requests to it are answered here
@@ -60,6 +63,13 @@ const FLOWERS = {
   daisy: flower(4, 'daisy', 'Daisy', 'เดซี่', F.daisy, 'daisy'),
   hydrangea: flower(5, 'hydrangea', 'Hydrangea', 'ไฮเดรนเยีย', F.hydrangea, 'hydrangea'),
   roseRed: flower(6, 'rose-red', 'Red rose', 'กุหลาบแดง', F.roseRed, 'rose_red'),
+  // M6.5: the rest of the shop.
+  peony: flower(7, 'peony', 'Peony', 'พีโอนี', F.peony, 'peony'),
+  lily: flower(8, 'lily', 'Lily', 'ลิลลี่', F.lily, 'lily'),
+  roseWhite: flower(9, 'rose-white', 'White rose', 'กุหลาบขาว', F.roseWhite, 'rose_white'),
+  sunflower: flower(10, 'sunflower', 'Sunflower', 'ทานตะวัน', F.sunflower, 'sunflower'),
+  carnation: flower(11, 'carnation', 'Carnation', 'คาร์เนชั่น', F.carnation, 'carnation'),
+  gypsophila: flower(12, 'gypsophila', "Baby's breath", 'ยิปโซ', F.gypsophila, 'gypsophila'),
 };
 const option = (n, en, colorHex, priceSatang) => ({
   id: oid(n),
@@ -181,6 +191,81 @@ const SHOTS = [
   { name: 'paper-black', viewport: DESKTOP, stems: SIX, paper: PAPERS.black },
   { name: 'light-test', viewport: DESKTOP, stems: [], query: '?lightTest=1', lightTest: true },
 ];
+
+// M6.5: every flower model in the scene (docs/review/<branch>/[<tag>/]m65-*.png).
+const M65_KINDS = {
+  tulip: FLOWERS.tulip,
+  rose: FLOWERS.rosePink,
+  peony: FLOWERS.peony,
+  daisy: FLOWERS.daisy,
+  hydrangea: FLOWERS.hydrangea,
+  lily: FLOWERS.lily,
+  sunflower: FLOWERS.sunflower,
+  carnation: FLOWERS.carnation,
+  gypsophila: FLOWERS.gypsophila,
+};
+const MIXED = stems(
+  [0, FLOWERS.sunflower],
+  [1, FLOWERS.peony],
+  [2, FLOWERS.lily],
+  [3, FLOWERS.rosePink],
+  [4, FLOWERS.hydrangea],
+  [5, FLOWERS.carnation],
+);
+const MIXED_B = stems(
+  [0, FLOWERS.gypsophila],
+  [1, FLOWERS.roseRed],
+  [2, FLOWERS.daisy],
+  [3, FLOWERS.tulip],
+  [4, FLOWERS.gypsophila],
+  [5, FLOWERS.roseWhite],
+);
+function m65Shots(kinds) {
+  const both = (name, extra) => [
+    { name: `${name}-desktop`, viewport: DESKTOP, ...extra },
+    { name: `${name}-mobile`, viewport: MOBILE, ...extra },
+  ];
+  const six = (f) => stems(...[0, 1, 2, 3, 4, 5].map((slot) => [slot, f]));
+  const singles = kinds.flatMap((kind) => both(`m65-${kind}-6`, { stems: six(M65_KINDS[kind]) }));
+  if (kinds.length !== Object.keys(M65_KINDS).length) return singles;
+  return [
+    ...both('m65-mixed-6', { stems: MIXED }),
+    { name: 'm65-mixed-6-34-desktop', viewport: DESKTOP, stems: MIXED, azimuth: THREE_QUARTER },
+    ...both('m65-mixed-6b', { stems: MIXED_B }),
+    ...both('m65-mixed-5-gap', { stems: MIXED.filter((s) => s.slot !== 2) }),
+    ...both('m65-small-2', { stems: stems([3, FLOWERS.sunflower], [0, FLOWERS.rosePink]) }),
+    ...both('m65-roses-3', {
+      stems: stems([0, FLOWERS.rosePink], [1, FLOWERS.roseRed], [3, FLOWERS.roseWhite]),
+    }),
+    ...both('m65-roses-6', {
+      stems: stems(
+        [0, FLOWERS.roseRed],
+        [1, FLOWERS.roseWhite],
+        [2, FLOWERS.rosePink],
+        [3, FLOWERS.roseRed],
+        [4, FLOWERS.roseWhite],
+        [5, FLOWERS.rosePink],
+      ),
+    }),
+    // Round 2: carnations and pink roses side by side must read as two different flowers.
+    ...both('m65-carnation-rose-6', {
+      stems: stems(
+        [0, FLOWERS.carnation],
+        [1, FLOWERS.rosePink],
+        [2, FLOWERS.rosePink],
+        [3, FLOWERS.carnation],
+        [4, FLOWERS.carnation],
+        [5, FLOWERS.rosePink],
+      ),
+    }),
+    ...both('m65-carnation-rose-2', {
+      stems: stems([3, FLOWERS.carnation], [0, FLOWERS.rosePink]),
+    }),
+    { name: 'm65-mixed-6-paper-white', viewport: DESKTOP, stems: MIXED, paper: PAPERS.white },
+    { name: 'm65-mixed-6-paper-black', viewport: DESKTOP, stems: MIXED, paper: PAPERS.black },
+    ...singles,
+  ];
+}
 
 // ---------------------------------------------------------------- server
 
@@ -394,7 +479,13 @@ const RIBBON_SHOTS = Object.keys(GREEN_CANDIDATES).flatMap((green) =>
   })),
 );
 const only = args.only ? new Set(args.only.split(',')) : null;
-const selected = args.ribbons ? RIBBON_SHOTS : SHOTS.filter((s) => !only || only.has(s.name));
+const m65Kinds =
+  args.m65 === 'true' ? Object.keys(M65_KINDS) : (args.m65?.split(',').filter(Boolean) ?? null);
+const selected = args.ribbons
+  ? RIBBON_SHOTS
+  : m65Kinds
+    ? m65Shots(m65Kinds).filter((s) => !only || only.has(s.name))
+    : SHOTS.filter((s) => !only || only.has(s.name));
 
 const server = await startServer();
 

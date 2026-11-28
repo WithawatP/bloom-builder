@@ -1,9 +1,13 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CatalogFlower } from '@bloom-builder/shared';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import th from '@/messages/th.json';
+import { BUNDLED_THUMBNAILS, thumbnailSrc } from './FlowerThumb';
 import { FlowerTile } from './FlowerTile';
+import { FLOWER_MODEL_VERSIONS } from './scene/models/available-models';
 
 const rose: CatalogFlower = {
   id: '64b000000000000000000001',
@@ -66,7 +70,7 @@ describe('FlowerTile', () => {
     expect(screen.queryByText('฿45')).not.toBeInTheDocument();
   });
 
-  it('uses the bundled Figma thumbnail for a known model key', () => {
+  it('uses the thumbnail rendered from the model for a known model key (M6.5)', () => {
     const { container } = render(
       <NextIntlClientProvider locale="th" messages={th} timeZone="Asia/Bangkok">
         <FlowerTile flower={rose} inBouquet={0} onAdd={vi.fn()} />
@@ -74,7 +78,15 @@ describe('FlowerTile', () => {
     );
     expect(container.querySelector('img')).toHaveAttribute(
       'src',
-      '/thumbnails/flower_rose_pink.svg',
+      `/thumbnails/flower_rose_pink.v${FLOWER_MODEL_VERSIONS.rose}.webp`,
     );
+  });
+
+  it('every bundled thumbnail is in public/thumbnails', () => {
+    for (const modelKey of BUNDLED_THUMBNAILS) {
+      const src = thumbnailSrc({ thumbnailUrl: null, modelKey })!;
+      const file = join(process.cwd(), 'public', src);
+      expect(existsSync(file), file).toBe(true);
+    }
   });
 });

@@ -1,14 +1,16 @@
-"""Low-poly flower models for the bouquet builder (docs/SPEC.md §7). M6.3: the tulip bud.
+"""Low-poly flower models for the bouquet builder (docs/SPEC.md §7). M6.3: the tulip bud (here); M6.5:
+every other flower in the shop, one file each (flower_rose.py, flower_peony.py, …) on the shared
+pieces in flower_kit.py and flower_parts.py.
 
 Run inside Blender (the MCP's execute-code tool, or `blender -b --python`):
 
     BB_ROOT = r"D:/Coding/bloom-builder"
-    exec(open(BB_ROOT + "/assets/blender/scripts/build_flower.py").read())
+    BB_FLOWERS = ["rose"]          # optional: only these (default: all)
+    exec(open(BB_ROOT + "/assets/blender/scripts/build_flower.py", encoding="utf-8").read())
 
 Every size comes from assets/blender/bouquet-layout.json (`flower`: stemLength, stemRadius,
-headHeight, headRadius, leafZone, modelLeafBase); OPTS only holds shape choices, as fractions of those. Geometry
-is computed in the layout's space (Y-up, +Z the front) and mapped to Blender by to_bl(); the
-glTF exporter's +Y-up maps it back. The model contract:
+headHeight, headRadius, leafZone, modelLeafBase); OPTS only hold shape choices, as fractions of
+those. The model contract:
 
   - origin = the bottom of the stem; the head starts at y = stemLength, its axis +Y;
   - the petals (and the centre) inside the head guide: a headRadius sphere whose centre is
@@ -17,46 +19,71 @@ glTF exporter's +Y-up maps it back. The model contract:
   - the faceted style (DESIGN.md §7): big uneven triangles folded along a few lines, never a
     grid of rings × spokes;
   - materials Petal (recoloured from flower.colorHex on the web), Leaf, Stem, Center (fixed);
+    per flower they are named `<Role>.<kind>` in this .blend (export.py drops the suffix), Leaf and
+    Stem are shared;
   - COLOR_0 = baked AO remapped to AO_LO..1, flat shading, no normals or UVs in the export.
 
-Re-runnable: each run rebuilds the `flower_<key>` and `_guides_flower_<key>` collections and
-saves assets/blender/flowers.blend (the flowers live in their own file, apart from wrap.blend).
+Each flower lives in the collection `flower_<kind>.v<version>` (VERSIONS), exported as
+`apps/web/public/models/flower_<kind>.v<version>.glb`: bump the version when a model changes so
+browsers never keep the old file after a deploy (apps/web/.../available-models.ts lists the same
+versions). Re-runnable: each run rebuilds the collections and their `_guides_flower_<kind>` and
+saves assets/blender/flowers.blend.
 """
 
-import json
+import importlib
 import math
 import os
 import random
+import sys
 
-import bmesh
 import bpy
-from mathutils import Quaternion, Vector
-from mathutils.bvhtree import BVHTree
-
-TAU = 2 * math.pi
+from mathutils import Vector
 
 
-def hex_srgb(h):
-    return tuple(int(h[i : i + 2], 16) / 255 for i in (1, 3, 5))
+def _root():
+    given = globals().get("BB_ROOT")
+    if given:
+        return given
+    here = os.path.dirname(os.path.abspath(__file__))  # noqa: F821 (set when run as a file)
+    return os.path.normpath(os.path.join(here, "..", "..", ".."))
 
 
-# Base colours (packages/shared theme). Petal is recoloured on the web, so its colour only
-# matters in Blender (seedPalette.flowers.tulip); the others are fixed and exported as is.
-BASE_COLOURS = {
-    "Petal": hex_srgb("#f0b58f"),  # seedPalette.flowers.tulip
-    "Leaf": hex_srgb("#7d8f6e"),  # sceneColors.foliage
-    "Stem": hex_srgb("#8a9b7b"),  # sceneColors.foliageLight
-    "Center": hex_srgb("#4a3226"),  # themeColors.ink: dark stamens deep in the cup
+_scripts = os.path.join(_root(), "assets", "blender", "scripts")
+if _scripts not in sys.path:
+    sys.path.insert(0, _scripts)
+import flower_kit as kit  # noqa: E402
+
+importlib.reload(kit)
+kit.BB_ROOT = _root()
+import flower_parts  # noqa: E402
+
+importlib.reload(flower_parts)
+
+from flower_kit import TAU, polar, lerp_table, head_frame, mesh_object, solidify, finish, prism  # noqa: E402
+
+# Model versions: the file name carries it (cache busting). Keep in step with AVAILABLE_MODELS in
+# apps/web/components/builder/scene/models/available-models.ts.
+VERSIONS = {
+    "tulip": 2,
+    "rose": 2,
+    "peony": 2,
+    "daisy": 2,
+    "hydrangea": 2,
+    "lily": 4,
+    "sunflower": 2,
+    "carnation": 2,
+    "gypsophila": 2,
 }
-MATERIALS = ("Petal", "Leaf", "Stem", "Center")
-RECOLOURED = ("Petal",)
 
-# AO is remapped to lo..1 with a gentle curve, as on the wrap (docs/plans/m6.1-wrap.md).
-AO_LO, AO_CURVE = 0.65, 1.2
+# Petal is recoloured on the web, so its colour only matters in Blender (seedPalette.flowers.tulip).
+TULIP_COLOURS = {
+    "Petal": kit.hex_srgb("#f0b58f"),  # seedPalette.flowers.tulip
+    "Center": kit.hex_srgb("#4a3226"),  # themeColors.ink: dark stamens deep in the cup
+}
 
 OPTS = {
     "tulip": {
-        "tri_budget": 2000,
+        "tri_budget": 3000,
         # --- head: 3 outer + 3 inner petals, each a folded diamond (the faceted style, DESIGN.md
         # §7): a fan of big uneven triangles round one centre vertex pushed out, so the fold lines
         # run base → tip and across the widest (tulip-note-facets.png). Heights are along the
@@ -129,133 +156,7 @@ OPTS = {
 }
 
 
-# ---------------------------------------------------------------- layout + scene helpers
-
-
-def root_dir():
-    given = globals().get("BB_ROOT")
-    if given:
-        return given
-    here = os.path.dirname(os.path.abspath(__file__))  # noqa: F821 (set when run as a file)
-    return os.path.normpath(os.path.join(here, "..", "..", ".."))
-
-
-def load_layout():
-    with open(os.path.join(root_dir(), "assets", "blender", "bouquet-layout.json")) as f:
-        return json.load(f)
-
-
-def to_bl(v):
-    """Layout (x, y-up, z-front) → Blender (x, -z, y)."""
-    return Vector((v[0], -v[2], v[1]))
-
-
-def polar(angle, r, y):
-    return Vector((math.sin(angle) * r, y, math.cos(angle) * r))
-
-
-def lerp_table(table, t):
-    for (t0, v0), (t1, v1) in zip(table, table[1:]):
-        if t0 <= t <= t1:
-            return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
-    return table[-1][1] if t > table[-1][0] else table[0][1]
-
-
-def srgb_to_linear(c):
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def get_mat(name):
-    """Principled, roughness 0.9. The recoloured Petal multiplies in the AO attribute `Col` so it
-    shows in Blender; the fixed materials keep a plain base colour, exported as baseColorFactor
-    (the web multiplies COLOR_0 in for all)."""
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    mat.use_nodes = True
-    mat.use_backface_culling = True  # closed shells → single-sided glTF
-    nt = mat.node_tree
-    nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    base = (*[srgb_to_linear(c) for c in BASE_COLOURS[name]], 1.0)
-    if name in RECOLOURED:
-        attr = nt.nodes.new("ShaderNodeVertexColor")
-        attr.layer_name = "Col"
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        mix.blend_type = "MULTIPLY"
-        mix.inputs[0].default_value = 1.0
-        a, b = [s for s in mix.inputs if s.type == "RGBA"][:2]
-        a.default_value = base
-        nt.links.new(attr.outputs[0], b)
-        nt.links.new([s for s in mix.outputs if s.type == "RGBA"][0], bsdf.inputs["Base Color"])
-    else:
-        bsdf.inputs["Base Color"].default_value = base
-    bsdf.inputs["Roughness"].default_value = 0.9
-    nt.links.new(bsdf.outputs[0], out.inputs[0])
-    mat.diffuse_color = base
-    return mat
-
-
-def fresh_collection(name):
-    old = bpy.data.collections.get(name)
-    if old:
-        for obj in list(old.all_objects):
-            data = obj.data
-            bpy.data.objects.remove(obj, do_unlink=True)
-            if isinstance(data, bpy.types.Mesh) and data.users == 0:
-                bpy.data.meshes.remove(data)
-        for child in list(old.children):
-            bpy.data.collections.remove(child)
-        bpy.data.collections.remove(old)
-    coll = bpy.data.collections.new(name)
-    bpy.context.scene.collection.children.link(coll)
-    return coll
-
-
-def mesh_object(name, coll, verts, faces, mat):
-    """verts in layout space. Normals are recalculated (outward) after any solidify."""
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([to_bl(v) for v in verts], [], faces)
-    me.materials.append(mat)
-    me.validate()
-    obj = bpy.data.objects.new(name, me)
-    coll.objects.link(obj)
-    return obj
-
-
-def solidify(obj, thickness):
-    """Thin closed shell grown inward from the modelled (outer) surface, then applied."""
-    mod = obj.modifiers.new("Solidify", "SOLIDIFY")
-    mod.thickness = thickness
-    mod.offset = -1.0
-    mod.use_even_offset = True
-    mod.use_rim = True
-    dg = bpy.context.evaluated_depsgraph_get()
-    new = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
-    old = obj.data
-    obj.modifiers.clear()
-    obj.data = new
-    name = old.name
-    bpy.data.meshes.remove(old)
-    new.name = name
-
-
-def finish(obj):
-    """Outward normals, flat faces."""
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(obj.data)
-    bm.free()
-    obj.data.polygons.foreach_set("use_smooth", [False] * len(obj.data.polygons))
-
-
 # ---------------------------------------------------------------- tulip
-
-
-def head_frame(F):
-    """(centre of the head guide, its radius): headRadius sphere, headHeight/2 over the base."""
-    return Vector((0.0, F["stemLength"] + F["headHeight"] / 2, 0.0)), F["headRadius"]
 
 
 def cup_radius_at(F, o, t):
@@ -314,65 +215,8 @@ def build_petals(F, o, coll, mat):
     for spin, half, scale_tab, top, bulge, inner, outline in layers:
         for k in range(3):
             pieces.append(petal(F, o, rng, spin + k * TAU / 3, half, scale_tab, top, bulge, inner, outline))
-    trees, objs = [], []
-    for n, (verts, faces) in enumerate(pieces):
-        ob = mesh_object(f"tulip_petal_{n}", coll, verts, faces, mat)
-        solidify(ob, o["petal_thickness"] * F["headRadius"])
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        trees.append(BVHTree.FromBMesh(bm))
-        bm.free()
-        objs.append(ob)
-    # One object: every shell appended into the first petal's mesh.
-    bm = bmesh.new()
-    for ob in objs:
-        bm.from_mesh(ob.data)
-    obj = objs[0]
-    bm.to_mesh(obj.data)
-    bm.free()
-    for ob in objs[1:]:
-        me = ob.data
-        bpy.data.objects.remove(ob, do_unlink=True)
-        bpy.data.meshes.remove(me)
-    obj.name = obj.data.name = "tulip_petals"
-    finish(obj)
+    obj, trees = kit.petals_object("tulip_petals", coll, mat, pieces, o["petal_thickness"] * F["headRadius"])
     return obj, trees, len(pieces[0][1])
-
-
-def prism(verts, faces, rings, sides, phase=0.0, cap_bottom=True, cap_top=True):
-    """A prism through rings of (centre Vector, radius): side quads + optional caps."""
-    base = len(verts)
-    for centre, r in rings:
-        for s in range(sides):
-            a = phase + s * TAU / sides
-            verts.append(centre + Vector((math.sin(a) * r, 0.0, math.cos(a) * r)))
-    for j in range(len(rings) - 1):
-        for s in range(sides):
-            n = (s + 1) % sides
-            faces.append((base + j * sides + s, base + j * sides + n, base + (j + 1) * sides + n, base + (j + 1) * sides + s))
-    if cap_bottom:
-        faces.append(tuple(base + s for s in reversed(range(sides))))
-    if cap_top:
-        top = base + (len(rings) - 1) * sides
-        faces.append(tuple(top + s for s in range(sides)))
-
-
-def build_stem(F, o, coll, mat):
-    """5-sided stem, origin at its bottom, one gentle bend; the receptacle swells under the cup."""
-    S, sr = F["stemLength"], o["stem_radius"] * F["stemRadius"]
-    n = o["stem_sides"]
-    verts, faces = [], []
-    kink = Vector((o["kink"] * F["stemRadius"], o["kink_at"] * S, 0.0))
-    top = Vector((0.0, S - o["receptacle_below"] * F["leafZone"], 0.0))
-    prism(verts, faces, [(Vector((0, 0, 0)), sr), (kink, sr * 0.95), (top, sr * 0.9)], n, cap_top=False)
-    # Receptacle: from the stem up into the bottom of the cup, widening to it.
-    y0 = top.y - 0.5 * sr
-    y1 = cup_y(F, o, 0.06)
-    r1 = 0.85 * cup_radius_at(F, o, 0.06)
-    prism(verts, faces, [(Vector((0, y0, 0)), sr * 0.9), (Vector((0, (y0 + y1) / 2, 0)), 0.55 * r1 + 0.45 * sr), (Vector((0, y1, 0)), r1)], n)
-    obj = mesh_object("tulip_stem", coll, verts, faces, mat)
-    finish(obj)
-    return obj
 
 
 def build_center(F, o, coll, mat):
@@ -393,175 +237,13 @@ def build_center(F, o, coll, mat):
     return obj
 
 
-def build_leaves(F, o, coll, mat):
-    """Two long slender leaves from the middle of the stem: a spine up and out (curving further
-    out in its upper half), turned to face the front, folded along the midrib. Faceted: the base,
-    two edge points and a midrib point at the widest and again further up, the tip: 8 triangles."""
-    S, H = F["stemLength"], F["headHeight"]
-    sr = o["stem_radius"] * F["stemRadius"]
-    rng = random.Random(o["seed"] + 1)
-    ja, jw = o["leaf_jitter"]
-    verts, faces = [], []
-    for (azimuth, length), at in zip(o["leaves"], F["modelLeafBase"]):
-        L = length * H
-        out = Vector((math.sin(azimuth), 0.0, math.cos(azimuth)))
-        side = Vector((math.cos(azimuth), 0.0, -math.sin(azimuth)))
-        start = Vector((0.0, at * S, 0.0)) + out * sr
-
-        def heading(tilt):
-            return Vector((out.x * math.sin(tilt), math.cos(tilt), out.z * math.sin(tilt)))
-
-        def frame(s):
-            """(spine point, across, fold normal) at share s of the length."""
-            lo, hi = o["leaf_tilt"]
-            p = start + heading(lo) * min(s, 0.5) * L + heading(hi) * max(0.0, s - 0.5) * L
-            tilt = lo if s <= 0.5 else hi
-            inward = Vector((-out.x * math.cos(tilt), math.sin(tilt), -out.z * math.cos(tilt)))
-            tw = o["leaf_twist"] * min(1.0, s / 0.35)  # flat where it leaves the stem
-            across = side * math.cos(tw) + inward * math.sin(tw)
-            return p, across, heading(tilt).cross(across).normalized()
-
-        base = len(verts)
-        verts.append(start)
-        for s, wf in o["leaf_outline"]:  # left edge, midrib, right edge
-            p, across, fold = frame(s + ja * rng.uniform(-1, 1))
-            w = wf * o["leaf_width"] * L / 2
-            for e in (1.0, 0.0, -1.0):
-                we = w * (1 + jw * rng.uniform(-1, 1))
-                verts.append(p + across * e * we + fold * o["leaf_fold"] * w * abs(e))
-        verts.append(frame(1.0)[0])
-        b, l1, m1, r1, l2, m2, r2, t = range(base, base + 8)
-        faces += [
-            (b, m1, l1), (b, r1, m1),  # from the base to the widest
-            (l1, m1, l2), (m1, m2, l2), (m1, r1, m2), (r1, r2, m2),  # diagonals alternate
-            (l2, m2, t), (m2, r2, t),  # to the tip
-        ]
-    obj = mesh_object("tulip_leaves", coll, verts, faces, mat)
-    solidify(obj, o["leaf_thickness"] * F["headRadius"])
-    finish(obj)
-    return obj
-
-
-def build_guides(F, o, coll):
-    """Wire head sphere (headRadius), and a ring at the leaves' limits: as high as their tips may
-    go (leaf_tip_max), as wide as they may reach (leaf_reach_max)."""
-    c, R = head_frame(F)
-    out = []
-    for name, make in (
-        ("guide_head", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=R)),
-        ("guide_leaf_limits", lambda bm: bmesh.ops.create_circle(bm, segments=24, radius=o["leaf_reach_max"] * R)),
-    ):
-        bm = bmesh.new()
-        make(bm)
-        me = bpy.data.meshes.new(name)
-        bm.to_mesh(me)
-        bm.free()
-        ob = bpy.data.objects.new(name, me)
-        coll.objects.link(ob)
-        ob.location = to_bl(c) if name == "guide_head" else to_bl((0, F["stemLength"] + o["leaf_tip_max"] * F["headHeight"], 0))
-        ob.display_type = "WIRE"
-        ob.hide_render = True
-        out.append(ob)
-    return out
-
-
-# ---------------------------------------------------------------- AO
-
-
-def bake_ao(objs, F):
-    scene = bpy.context.scene
-    prev_engine = scene.render.engine
-    try:
-        scene.render.engine = "CYCLES"
-    except TypeError as e:
-        raise RuntimeError(f"Cycles is needed for the AO bake: {e}")
-    scene.cycles.samples = 64
-    if scene.world is None:
-        scene.world = bpy.data.worlds.new("World")
-    scene.world.light_settings.distance = 0.6 * F["headRadius"]
-    hidden = {}
-    for ob in scene.objects:
-        if ob not in objs:
-            hidden[ob.name] = ob.hide_render
-            ob.hide_render = True
-    for ob in objs:
-        me = ob.data
-        attr = me.color_attributes.get("Col") or me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-        me.color_attributes.active_color = attr
-        me.color_attributes.render_color_index = me.color_attributes.active_color_index
-    if bpy.context.object and bpy.context.object.mode != "OBJECT":
-        bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.ops.object.select_all(action="DESELECT")
-    for ob in objs:
-        ob.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    try:
-        bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
-    finally:
-        for name, value in hidden.items():
-            scene.objects[name].hide_render = value
-        scene.render.engine = prev_engine
-    for ob in objs:
-        attr = ob.data.color_attributes["Col"]
-        cols = [0.0] * (len(attr.data) * 4)
-        attr.data.foreach_get("color", cols)
-        for i in range(0, len(cols), 4):
-            for c in range(3):
-                cols[i + c] = AO_LO + (1 - AO_LO) * cols[i + c] ** AO_CURVE
-            cols[i + 3] = 1.0
-        attr.data.foreach_set("color", cols)
-
-
-# ---------------------------------------------------------------- validation
-
-
-def layout_points(obj):
-    """World vertices of obj back in layout space (x, y-up, z-front)."""
-    out = []
-    for v in obj.data.vertices:
-        p = obj.matrix_world @ v.co
-        out.append(Vector((p.x, p.z, -p.y)))
-    return out
-
-
-def validate(F, o, parts, trees):
-    ok = True
-
-    def check(cond, msg):
-        nonlocal ok
-        ok = ok and cond
-        print(("PASS " if cond else "FAIL ") + msg)
-
+def validate_tulip(F, o, parts, trees):
+    check = kit.Checker()
     S, R, H = F["stemLength"], F["headRadius"], F["headHeight"]
-    c, _ = head_frame(F)
-    hits = [(a, b) for a in range(len(trees)) for b in range(a + 1, len(trees)) if trees[a].overlap(trees[b])]
+    hits = kit.overlaps(trees)
     check(not hits, f"no petal runs through another ({len(hits)} pairs touch: {hits})")
-    tris = {k: sum(len(p.vertices) - 2 for p in ob.data.polygons) for k, ob in parts.items()}
-    check(sum(tris.values()) <= o["tri_budget"], f"triangles {sum(tris.values())} <= {o['tri_budget']} {tris}")
-    mats = sorted({m.name for ob in parts.values() for m in ob.data.materials})
-    check(mats == sorted(MATERIALS), f"materials {mats}")
-    allp = [p for ob in parts.values() for p in layout_points(ob)]
-    low = min(p.y for p in allp)
-    check(abs(low) < 1e-6, f"origin at the bottom of the stem (min y = {low:.6f})")
-    stem = layout_points(parts["stem"])
-    bottom = [p for p in stem if p.y < 1e-6]
-    check(bottom and max(math.hypot(p.x, p.z) for p in bottom) <= F["stemRadius"], "stem starts on the origin, within stemRadius")
-    for key in ("petals", "center"):
-        pts = layout_points(parts[key])
-        worst = max((p - c).length for p in pts)
-        check(worst <= R + 1e-6, f"{key} inside the head guide (farthest {worst / R:.3f} × headRadius)")
-        top = max(p.y for p in pts) - S
-        check(top <= H + 1e-6, f"{key} no higher than headHeight over the head base ({top / H:.2f} × headHeight)")
-    head_low = min(p.y for p in layout_points(parts["petals"]))
-    check(head_low >= S, f"petals start above the head base ({(head_low - S) * 1000:.1f} mm)")
-    width = 2 * max(math.hypot(p.x, p.z) for p in layout_points(parts["petals"]))
-    check(0.6 <= width / (2 * R) <= 1.0, f"head {width / (2 * R):.2f} × 2·headRadius wide (tulip: 0.6–1)")
-    leaves = layout_points(parts["leaves"])
-    for side, at in zip(("left", "right"), F["modelLeafBase"]):
-        lo = min(p.y for p in leaves if (p.x < 0) == (side == "left"))
-        check(abs(lo - at * S) <= 0.003, f"{side} leaf grows from {lo / S:.2f} × stemLength (modelLeafBase {at})")
-    hi = max(p.y for p in leaves)
-    check(hi - S <= o["leaf_tip_max"] * H, f"leaf tips {(hi - S) * 1000:.0f} mm over the head base (<= {o['leaf_tip_max'] * H * 1000:.0f}: the bottom of the cup)")
+    kit.validate_common(F, o, parts, check, ("Petal.tulip", "Leaf", "Stem", "Center.tulip"), head_keys=("petals", "center"), width_range=(0.6, 1.0))
+    leaves = kit.layout_points(parts["leaves"])
     # Leaves stay off the cup: at every leaf point inside the cup's height, the cup is narrower.
     gap = min(
         (math.hypot(p.x, p.z) - cup_radius_at(F, o, (p.y - cup_y(F, o, 0)) / (cup_y(F, o, 1) - cup_y(F, o, 0)))
@@ -569,133 +251,79 @@ def validate(F, o, parts, trees):
         default=1.0,
     )
     check(gap >= o["leaf_clear"] * R, f"leaves clear of the cup (closest {gap * 1000:.1f} mm)")
-    reach = max(math.hypot(p.x, p.z) for p in leaves)
-    check(reach <= o["leaf_reach_max"] * R, f"leaves reach {reach / R:.2f} × headRadius from the stem axis (<= {o['leaf_reach_max']})")
-    return ok
+    return check.ok
 
 
-# ---------------------------------------------------------------- in the bouquet
-
-
-def mouth_height(L, angle):
-    """mouthHeightAt() of the web, interpolated from the layout's edge profile."""
-    prof = L["mouth"]["edgeProfile"]
-    a = (angle + math.pi) % TAU - math.pi
-    pts = [(prof[-1][0] - TAU, prof[-1][1])] + [tuple(q) for q in prof] + [(prof[0][0] + TAU, prof[0][1])]
-    for (a0, y0), (a1, y1) in zip(pts, pts[1:]):
-        if a0 <= a <= a1:
-            return y0 + (y1 - y0) * (a - a0) / (a1 - a0) if a1 > a0 else y0
-    return pts[-1][1]
-
-
-def inner_radius(L, y, angle):
-    """innerRadiusAt() of the web: radius of the inside of the paper at height y."""
-    b, n, m = L["bottom"], L["neck"], L["mouth"]
-    if y <= n["y"]:
-        t = 1.0 if n["y"] == b["y"] else (y - b["y"]) / (n["y"] - b["y"])
-        rx = rz = b["radius"] + t * (n["radius"] - b["radius"])
-    else:
-        t = (y - n["y"]) / (m["radiusY"] - n["y"])
-        tx = 1 + (t - 1) * m["flareAbove"]["x"] if t > 1 else t
-        tz = 1 + (t - 1) * m["flareAbove"]["z"] if t > 1 else t
-        rx = n["radius"] + tx * (m["radiusX"] - n["radius"])
-        rz = n["radius"] + tz * (m["radiusZ"] - n["radius"])
-    return 1 / math.hypot(math.sin(angle) / rx, math.cos(angle) / rz)
-
-
-def in_bouquet(layout, leaves):
-    """Each leaf placed in every spot as the web does (stemPose: +Y turned onto stemDirection
-    after `spin` round the stem): how far its tip stands over the mouth edge at its angle, and
-    whether any of it runs through the paper wall under the edge. Report only."""
-    up = Vector((0.0, 1.0, 0.0))
-    pts = layout_points(leaves)
-    sides = {"left": [p for p in pts if p.x < 0], "right": [p for p in pts if p.x >= 0]}
-    rows = []
-    for size in ("large", "small"):
-        L = layout[size]
-        for name, h in L["heads"].items():
-            d = Vector((h["stemDirection"]["x"], h["stemDirection"]["y"], h["stemDirection"]["z"]))
-            q = up.rotation_difference(d) @ Quaternion(up, h["spin"])
-            bottom = Vector((h["stemBottom"]["x"], h["stemBottom"]["y"], h["stemBottom"]["z"]))
-            cells = []
-            pierce = 0.0
-            for side, ps in sides.items():
-                world = [bottom + q @ p for p in ps]
-                tip = max(world, key=lambda w: w.y)
-                ang = math.atan2(tip.x, tip.z)
-                cells.append(f"{side} tip {(tip.y - mouth_height(L, ang)) * 1000:+.0f} mm at {math.degrees(ang):+.0f}°")
-                for w in world:
-                    a = math.atan2(w.x, w.z)
-                    if w.y < mouth_height(L, a):
-                        pierce = max(pierce, math.hypot(w.x, w.z) - inner_radius(L, w.y, a))
-            wall = f"through the wall {pierce * 1000:.1f} mm" if pierce > 0 else "inside the paper"
-            rows.append(f"{size:5} {name:9} " + " · ".join(cells) + f" · {wall}")
-    return rows
-
-
-# ---------------------------------------------------------------- build
-
-
-def set_studio_cavity():
-    """Viewport look for the review shots: Solid, Studio light, Cavity, material colours."""
-    for screen in bpy.data.screens:
-        for area in screen.areas:
-            if area.type != "VIEW_3D":
-                continue
-            for space in area.spaces:
-                if space.type == "VIEW_3D":
-                    sh = space.shading
-                    sh.type = "SOLID"
-                    sh.light = "STUDIO"
-                    sh.color_type = "MATERIAL"
-                    sh.show_cavity = True
-                    sh.cavity_type = "BOTH"
-
-
-def build(key="tulip"):
-    F = load_layout()["flower"]
+def build_tulip(F, coll, key="tulip"):
     o = OPTS[key]
-    coll = fresh_collection(f"flower_{key}")
-    guides = fresh_collection(f"_guides_flower_{key}")
-    mats = {name: get_mat(name) for name in MATERIALS}
+    mats = {
+        "Petal": kit.get_mat("Petal.tulip", TULIP_COLOURS["Petal"], recoloured=True),
+        "Center": kit.get_mat("Center.tulip", TULIP_COLOURS["Center"]),
+        "Leaf": kit.get_mat("Leaf", kit.LEAF),
+        "Stem": kit.get_mat("Stem", kit.STEM),
+    }
     petals, trees, per_petal = build_petals(F, o, coll, mats["Petal"])
     print(f"INFO {per_petal} triangles per petal (before the thin shell doubles them)")
     parts = {
         "petals": petals,
         "center": build_center(F, o, coll, mats["Center"]),
-        "stem": build_stem(F, o, coll, mats["Stem"]),
-        "leaves": build_leaves(F, o, coll, mats["Leaf"]),
+        "stem": kit.build_stem(F, o, coll, mats["Stem"], "tulip_stem", (cup_y(F, o, 0.06), 0.85 * cup_radius_at(F, o, 0.06))),
+        "leaves": kit.build_leaves(F, o, coll, mats["Leaf"], "tulip_leaves"),
     }
-    build_guides(F, o, guides)
-    bake_ao(list(parts.values()), F)
-    ok = validate(F, o, parts, trees)
-    print(("ALL PASS — " if ok else "SOME FAIL — ") + key)
-    for row in in_bouquet(load_layout(), parts["leaves"]):
+    return parts, o, lambda: validate_tulip(F, o, parts, trees)
+
+
+# ---------------------------------------------------------------- build
+
+
+def build(key):
+    layout = kit.load_layout()
+    F = dict(layout["flower"])
+    # A kind drawn bigger than the shared head guide (bouquet-layout.ts HEAD_SCALE): its guide
+    # sphere and height grow; in_bouquet() below still checks it against the real paper.
+    # The leaves keep the shared sizes (leafHeadRadius / leafHeadHeight).
+    s = F.get("headScale", {}).get(key, 1.0)
+    F["leafHeadRadius"], F["leafHeadHeight"] = F["headRadius"], F["headHeight"]
+    F["headRadius"] *= s
+    F["headHeight"] *= s
+    # Earlier names of this flower's collection (unversioned, or an older version).
+    stale = [c.name for c in bpy.data.collections if c.name == f"flower_{key}" or c.name.startswith(f"flower_{key}.v")]
+    for name in stale:
+        kit.fresh_collection(name)  # empties it (objects and meshes) …
+        bpy.data.collections.remove(bpy.data.collections[name])  # … then drops it
+    coll = kit.fresh_collection(f"flower_{key}.v{VERSIONS[key]}")
+    guides = kit.fresh_collection(f"_guides_flower_{key}")
+    if key == "tulip":
+        parts, o, validate = build_tulip(F, coll)
+    else:
+        # flower_<kind>.py (M6.5), reloaded so edits apply without restarting Blender
+        module = importlib.reload(importlib.import_module(f"flower_{key}"))
+        parts, o, validate = module.build(F, coll)
+    kit.build_guides(F, o, guides)
+    kit.bake_ao(list(parts.values()), F)
+    ok = validate()
+    rows, worst = kit.in_bouquet(layout, parts)
+    for row in rows:
         print("BOUQUET", row)
+    if worst > 0:
+        ok = False
+        print(f"FAIL through the paper wrap by {worst * 1000:.1f} mm (SPEC §7: nothing pierces the paper)")
+    tris = sum(kit.triangles(ob) for ob in parts.values())
+    print(("ALL PASS — " if ok else "SOME FAIL — ") + f"{key}: {tris} triangles, through the paper at most {worst * 1000:.1f} mm")
     return parts, ok
 
 
-def open_flowers_file():
-    """Work in assets/blender/flowers.blend, never on top of another .blend (wrap.blend)."""
-    path = os.path.join(root_dir(), "assets", "blender", "flowers.blend")
-    current = os.path.normcase(os.path.abspath(bpy.data.filepath)) if bpy.data.filepath else ""
-    if current == os.path.normcase(os.path.abspath(path)) or (not current and not bpy.data.is_dirty):
-        return path  # flowers.blend, or a fresh session: build here
-    if bpy.data.is_dirty and not globals().get("BB_DISCARD"):
-        raise RuntimeError(f"{bpy.data.filepath or 'the open file'} has unsaved changes: save it first")
-    if os.path.exists(path):
-        bpy.ops.wm.open_mainfile(filepath=path)
-    else:
-        bpy.ops.wm.read_homefile(use_empty=True)
-    return path
-
-
 def main():
-    path = open_flowers_file()
+    path = kit.open_flowers_file(discard=bool(globals().get("BB_DISCARD")))
     results = {}
-    for key in globals().get("BB_FLOWERS") or list(OPTS):
+    for key in globals().get("BB_FLOWERS") or list(VERSIONS):
         _, results[key] = build(key)
-    set_studio_cavity()
+    # The tulip's pre-M6.5 materials (plain Petal/Center) once nothing uses them.
+    for name in ("Petal", "Center"):
+        m = bpy.data.materials.get(name)
+        if m and m.users == 0:
+            bpy.data.materials.remove(m)
+    kit.set_studio_cavity()
     for ob in bpy.context.view_layer.objects:
         ob.select_set(False)
     if globals().get("BB_SAVE", True):

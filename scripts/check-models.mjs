@@ -1,14 +1,15 @@
 // `pnpm models:check`: every .glb in apps/web/public/models against the model contract
 // (docs/SPEC.md §6–7):
-// - Meshopt-compressed and at most 150 KB;
-// - at most 150 KB each (filler_* 60 KB);
-// - triangles within budget: wrap_large 3,000, wrap_small 1,800, each flower 2,000, each
+// - Meshopt-compressed;
+// - at most 150 KB each (flower_* 80 KB, filler_* 60 KB);
+// - triangles within budget: wrap_large 3,000, wrap_small 1,800, each flower 3,000, each
 //   filler 600;
 // - every primitive has COLOR_0 (the baked AO the scene multiplies in);
 // - wrap_*: materials Paper, PaperInner and Ribbon (the scene recolours them by name), optionally
 //   Stems (fixed colour), nothing else;
-// - flower_*: materials Petal (recoloured from flower.colorHex) and Stem, optionally Leaf and
-//   Center (fixed colours), nothing else;
+// - flower_*: named flower_<kind>.v<version>.glb (M6.5: the version busts caches after a deploy);
+//   materials Petal (recoloured from flower.colorHex) and Stem, optionally Leaf and Center (fixed
+//   colours), nothing else;
 // - filler_*: materials Leaf and Stem (fixed colours, set from sceneColors.filler), nothing else;
 // - cloud: material Cloud (recoloured from sceneColors.pedestalTop), at most 1,500 triangles and
 //   80 KB.
@@ -21,9 +22,10 @@ import { MeshoptDecoder } from 'meshoptimizer';
 
 const dir = fileURLToPath(new URL('../apps/web/public/models/', import.meta.url));
 const MAX_BYTES = 150 * 1000;
+const FLOWER_MAX_BYTES = 80 * 1000;
 const FILLER_MAX_BYTES = 60 * 1000;
 const CLOUD_MAX_BYTES = 80 * 1000;
-const TRIANGLES = { wrap_large: 3000, wrap_small: 1800, flower: 2000, filler: 600, cloud: 1500 };
+const TRIANGLES = { wrap_large: 3000, wrap_small: 1800, flower: 3000, filler: 600, cloud: 1500 };
 const MATERIALS = {
   wrap_: { required: ['Paper', 'PaperInner', 'Ribbon'], optional: ['Stems'] },
   flower_: { required: ['Petal', 'Stem'], optional: ['Leaf', 'Center'] },
@@ -43,8 +45,13 @@ if (files.length === 0) console.log('no models in apps/web/public/models');
 
 for (const name of files) {
   const path = join(dir, name);
-  const key = name.replace(/\.glb$/, '');
+  const file = name.replace(/\.glb$/, '');
+  // flower_rose.v1 → flower_rose (the rules below go by the name without its version)
+  const key = file.replace(/\.v\d+$/, '');
   const problems = [];
+  if (key.startsWith('flower_') && key === file) {
+    problems.push('flower models carry a version: flower_<kind>.v<n>.glb');
+  }
   const bytes = statSync(path).size;
   const doc = await io.read(path);
   const root = doc.getRoot();
@@ -54,9 +61,11 @@ for (const name of files) {
   }
   const maxBytes = key.startsWith('filler_')
     ? FILLER_MAX_BYTES
-    : key === 'cloud'
-      ? CLOUD_MAX_BYTES
-      : MAX_BYTES;
+    : key.startsWith('flower_')
+      ? FLOWER_MAX_BYTES
+      : key === 'cloud'
+        ? CLOUD_MAX_BYTES
+        : MAX_BYTES;
   if (bytes > maxBytes) {
     problems.push(`${(bytes / 1000).toFixed(1)} KB > ${maxBytes / 1000} KB`);
   }
