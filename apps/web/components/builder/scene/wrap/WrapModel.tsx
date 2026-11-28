@@ -15,6 +15,7 @@ import gsap from 'gsap';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { shade } from '@/components/ui/LowPolyFlower';
+import { scenePartShown } from '@/lib/builder/scene-drawn';
 import { AVAILABLE_WRAP_MODELS } from '../models/available-models';
 import { cloneWithMaterials } from '../models/clone-model';
 import { wrapModelUrl } from '../models/registry';
@@ -45,6 +46,7 @@ export function GltfWrap({
   const { scene } = useGLTF(url);
   const invalidate = useThree((s) => s.invalidate);
   const group = useRef<THREE.Group>(null);
+  useEffect(() => scenePartShown('wrap'), []);
 
   // Own copy with own materials (never recolour the cached ones), indexed by role.
   const { model, slots } = useMemo(() => {

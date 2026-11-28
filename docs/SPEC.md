@@ -360,7 +360,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 - lazy-load หน้า builder (`dynamic(..., { ssr:false })`)
 - `dpr={[1, 2]}`, preload `useGLTF`, ใช้ instancing ถ้ามีดอกชนิดเดียวกันหลายก้าน
 - งบประมาณ: ดอกละ ≤ 3,000 triangles, ไฟล์ ≤ 80KB หลังบีบอัด (M6.5 รอบ 2 ทำได้ ≤ 1,550 triangles / ≤ 27 KB), ใบแซม ≤ 600 triangles / ≤ 60KB, เมฆ ≤ 1,500 triangles / ≤ 80KB, ทั้งฉาก ≤ 3MB · ช่อ 6 ก้าน (M6.5: ดอกคละชนิด + ใบแซม 7 + กระดาษ/โบว์ + เมฆ) ทั้งฉาก ≈ 7.6–15k triangles (พีโอนี 6 ดอกมากสุด)
-- (M6.5) **โหลดโมเดลดอกเฉพาะที่ใช้**: ไม่ preload ทุกดอกตอนเปิดหน้า · ดอกในช่อโหลดพร้อมช่อ · การ์ดดอกที่เลื่อนเข้าจอบอก `wantFlowerModel` (`lib/builder/model-prefetch.ts`) แล้วฉากโหลดตอนเบราว์เซอร์ว่าง (`FlowerModelPrefetch`) · hero หน้าแรกโหลดเฉพาะดอกในช่อของมัน
+- (M6.5) **โหลดโมเดลดอกเฉพาะที่ใช้**: ไม่ preload ทุกดอกตอนเปิดหน้า · ดอกในช่อโหลดพร้อมช่อ · การ์ดดอกที่เลื่อนเข้าจอบอก `wantFlowerModel` (`lib/builder/model-prefetch.ts`) แล้วฉากโหลดตอนเบราว์เซอร์ว่าง (`FlowerModelPrefetch`) **(M5.3) หลังฉากวาดเมฆ + กระดาษจริงครั้งแรกแล้วเท่านั้น** (`lib/builder/scene-drawn.ts`, mark `bb:scene-drawn`; ไม่ขึ้นใน 10 วิ = เริ่มเลย) วัดด้วย `pnpm --filter web scene:time` · hero หน้าแรกโหลดเฉพาะดอกในช่อของมัน
 - (M6.5) ไฟล์ดอกมี version ในชื่อ (`flower_rose.v1.glb`) → Next ส่ง `Cache-Control: immutable` 1 ปี (`next.config.ts`) · แก้โมเดลแล้วขึ้น version ใหม่
 
 ### ระหว่างรอโมเดลจริง
