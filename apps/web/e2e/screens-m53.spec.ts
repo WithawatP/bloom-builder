@@ -26,6 +26,8 @@ interface Recorded {
 }
 interface Fixture {
   now: number;
+  /** The home hero bouquet of that visit (the server picks one at random every few minutes). */
+  hero?: string;
   bouquet: { flowerId: string; slot: number }[];
   paperId: string;
   ribbonId: string;
@@ -156,10 +158,18 @@ for (const vp of VIEWPORTS) {
       });
       await page.clock.setFixedTime(fixture.now);
       await pinRandom(page);
+      if (fixture.hero) {
+        await page.addInitScript(
+          (hero) => sessionStorage.setItem('bb_hero_bouquet', hero),
+          fixture.hero,
+        );
+      }
       const shot = shooter(page, vp.width);
 
       await page.goto('/th');
       await settle(page, 1500);
+      fixture.hero ??=
+        (await page.evaluate(() => sessionStorage.getItem('bb_hero_bouquet'))) ?? undefined;
       await shot('home');
 
       const customer = demoCustomer();
