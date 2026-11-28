@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { themeColors, themeMotion, themeRadii, themeShadows } from '@bloom-builder/shared';
+import {
+  logoColors,
+  themeColors,
+  themeMotion,
+  themeRadii,
+  themeShadows,
+} from '@bloom-builder/shared';
 import { describe, expect, it } from 'vitest';
 
 // globals.css and packages/shared/src/theme.ts hold the same tokens (DESIGN.md §11).
@@ -25,6 +31,10 @@ function normalize(value: string): string {
 describe('theme tokens', () => {
   it.each(Object.entries(themeColors))('colour %s matches globals.css', (name, hex) => {
     expect(cssVar(`color-${name}`)).toBe(hex);
+  });
+
+  it.each(Object.entries(logoColors))('logo colour %s matches globals.css', (name, hex) => {
+    expect(cssVar(`color-logo-${name}`)).toBe(hex);
   });
 
   it.each(Object.entries(themeShadows))('shadow %s matches globals.css', (name, value) => {

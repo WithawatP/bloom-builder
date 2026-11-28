@@ -81,6 +81,18 @@ Figma = https://www.figma.com/design/IFzOmejMR0I1MOiXVewFsl
 - ห้ามสร้างสีใหม่นอกตารางนี้ ถ้าจำเป็นจริงให้เพิ่มลงไฟล์นี้ก่อน
 - สีเดิมจาก M1 (`#586158`, `D-background`, `D-text`, Literata, Plus Jakarta Sans) **เลิกใช้แล้ว**
 
+**สีโลโก้ (เฉดเหลี่ยม, โลโก้ manydokk)** — ใช้ในไฟล์โลโก้เท่านั้น (`apps/web/public/brand/*`, favicon, รูปอีเมล, OG) ห้ามใช้เป็นสี UI · แต่ละดอก/ใบมีเหลี่ยมสว่าง → กลาง → มืดแบบกระดาษพับ (เหมือนดอกไม้ 3D) · เฉดกลางของ salmon / sky / ใบ = token หลักด้านบน · peach ของโลโก้เข้มกว่า token `peach` (`#f7e3d4` จางจนหายบนพื้นครีม)
+
+| Token | Hex | ใช้กับ |
+|---|---|---|
+| `logo-salmon-light` · `logo-salmon` · `logo-salmon-dark` | `#f3b7a3` · `#e9a593` · `#df876d` | ทิวลิปกลาง |
+| `logo-sky-light` · `logo-sky` · `logo-sky-dark` | `#a9c1e3` · `#8eaedb` · `#6f97cd` | ทิวลิปซ้าย |
+| `logo-peach-light` · `logo-peach` · `logo-peach-dark` | `#fadcc7` · `#f5c9ad` · `#ecb091` | ทิวลิปขวา |
+| `logo-leaf-light` · `logo-leaf` · `logo-leaf-dark` | `#a4a65c` · `#8b8f3c` · `#72762f` | ใบ |
+| `logo-stem` | `#aba86b` | ก้าน |
+
+แบบ mono (ใบจัดช่อ): `ink` ล้วน เส้นแบ่งเหลี่ยมเป็นช่องโปร่ง (เห็นสีพื้นที่วางอยู่)
+
 ---
 
 ## 3. ตัวอักษร (Typography)
