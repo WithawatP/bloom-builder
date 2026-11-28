@@ -62,7 +62,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 ## Workflow
 - Start tasks with `/start <brief>` (`.claude/commands/start.md`). Branch per milestone (`feat/<milestone>`), one commit per brief item (Conventional Commits, `Closes #<n>` for a GitHub issue), never merge to `main` until the user says it passed.
 - Report in `docs/reports/<branch>.md` (Thai, gitignored); chat gets only its path. After merging a branch, delete its `docs/reports/<branch>.md` and `docs/review/<branch>/`, and close its issues.
-- Open work and known problems are GitHub issues (`gh`, repo `WithawatP/bloom-builder`, labels `milestone` `bug` `tech-debt` `design`).
+- Open work and known problems are GitHub issues (`gh`, repo `WithawatP/bloom-builder`, labels `milestone` `bug` `tech-debt` `design`), on the project board "manydokk" (https://github.com/users/WithawatP/projects/1: Todo → In Progress → Done on merge, see `/start`).
 
 ## Theme
 **`DESIGN.md` ("Cloud Cream") is the source of every colour, font, shadow, radius and motion value** — read it before any UI work. Values are not repeated here.
