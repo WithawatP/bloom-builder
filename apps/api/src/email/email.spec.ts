@@ -1,4 +1,4 @@
-import { themeColors } from '@bloom-builder/shared';
+import { BRAND_NAME, themeColors } from '@bloom-builder/shared';
 import { BREVO_SEND_URL, BrevoEmailProvider } from './brevo-email.provider';
 import { EMAIL_KINDS } from './email-provider';
 import { EmailModule } from './email.module';
@@ -13,7 +13,7 @@ describe('email templates', () => {
     for (const kind of EMAIL_KINDS) {
       for (const locale of ['th', 'en'] as const) {
         const email = renderEmail(kind, locale, { link, name: 'Malee', inviterName: 'Owner' });
-        expect(email.subject).toContain('Bloom Builder');
+        expect(email.subject).toContain(BRAND_NAME);
         expect(email.html).toContain(`lang="${locale}"`);
         expect(email.html).toContain('token=abc&amp;x=1');
         expect(email.text).toContain(link);
@@ -55,14 +55,14 @@ describe('BrevoEmailProvider', () => {
       return Promise.resolve(new Response('{"messageId":"1"}', { status: 201 }));
     }) as unknown as typeof fetch;
     const provider = new BrevoEmailProvider(
-      { apiKey: 'xkeysib-test', fromEmail: 'shop@gmail.com', fromName: 'Bloom Builder' },
+      { apiKey: 'xkeysib-test', fromEmail: 'shop@gmail.com', fromName: BRAND_NAME },
       fetchImpl,
     );
     await provider.send(message);
     expect(calls[0]?.url).toBe(BREVO_SEND_URL);
     expect((calls[0]?.init.headers as Record<string, string>)['api-key']).toBe('xkeysib-test');
     expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
-      sender: { email: 'shop@gmail.com', name: 'Bloom Builder' },
+      sender: { email: 'shop@gmail.com', name: BRAND_NAME },
       to: [{ email: 'malee@example.com', name: 'Malee' }],
       subject: 'S',
       htmlContent: '<p>h</p>',
@@ -77,7 +77,7 @@ describe('BrevoEmailProvider', () => {
         new Response('{"code":"unauthorized"}', { status: 401 }),
       )) as unknown as typeof fetch;
     const provider = new BrevoEmailProvider(
-      { apiKey: 'bad', fromEmail: 'shop@gmail.com', fromName: 'Bloom Builder' },
+      { apiKey: 'bad', fromEmail: 'shop@gmail.com', fromName: BRAND_NAME },
       fetchImpl,
     );
     await expect(provider.send(message)).rejects.toThrow('401');

@@ -40,6 +40,53 @@ export const themeRadii = {
   field: 16,
 } as const;
 
+/**
+ * Motion tokens (DESIGN.md §8 "Motion tokens", M5.4). Durations in ms; `ease` is the default
+ * curve of every animation that does not name its own. globals.css has the same values as
+ * `--motion-<name>` / `--ease-soft` / `--ease-petals` / `--ease-spring` / `--ease-out` /
+ * `--press-scale` (app/theme.test.ts).
+ */
+export const themeMotion = {
+  ease: [0.2, 0.8, 0.2, 1],
+  petalsEase: [0.2, 0.8, 0.4, 1],
+  /** `--ease-spring` (M5.4 polish): a soft spring that overshoots ~6.6% once (pops, releases). */
+  springEase: [0.34, 1.45, 0.64, 1],
+  /** `--ease-out` (M5.4 polish): fades and exits. */
+  outEase: [0.22, 1, 0.36, 1],
+  durationMs: {
+    /** Press-in: the control sinks at once. */
+    press: 90,
+    /** Spring back, hover lift, pop-ups opening, indicators sliding. */
+    spring: 340,
+    /** Pop-ups closing (faster than opening). */
+    exit: 160,
+    /** The only motion left under prefers-reduced-motion: a short fade. */
+    fade: 120,
+    /** Between the rows of an opening dropdown. */
+    stagger: 24,
+    fast: 200,
+    sheet: 280,
+    'ring-breathe': 1600,
+    bounce: 420,
+    count: 450,
+    petals: 2200,
+    'count-up': 900,
+    chart: 700,
+  },
+  pressScale: 0.96,
+  /** The drop ring grows to this scale and back once per `ring-breathe`. */
+  ringBreatheScale: 1.08,
+  /** Ring line width as a share of its radius (M5.4: half of the former 0.16). */
+  ringWidth: 0.08,
+  /** Bouquet landing squash: x/z grow, y shrinks, then a small stretch. */
+  bounceSquash: { xz: 1.03, y: 0.96, stretchY: 1.02 },
+  /** Petals in one burst, by screen width: `phone` at `phoneWidth` up to `desktop` from `desktopWidth`. */
+  petalCount: { phone: 20, desktop: 36, phoneWidth: 375, desktopWidth: 1280 },
+  /** Delay between bars of a chart. */
+  chartStaggerMs: 12,
+} as const;
+export type MotionToken = keyof typeof themeMotion.durationMs;
+
 /** 3D scene colours (DESIGN.md §7). The clear colour must equal the page background. */
 export const sceneColors = {
   clear: themeColors.background,

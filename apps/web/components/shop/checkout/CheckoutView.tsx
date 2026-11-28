@@ -25,10 +25,12 @@ import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AddressFormModal } from '@/components/shop/account/AddressFormModal';
 import { type BouquetLine, BouquetLines } from '@/components/shop/orders/BouquetLines';
 import { PriceLines } from '@/components/shop/orders/order-ui';
+import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Select, Textarea } from '@/components/ui/Input';
+import { Select, type SelectOption } from '@/components/ui/Dropdown';
+import { Textarea } from '@/components/ui/Input';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -39,6 +41,7 @@ import { cn } from '@/lib/cn';
 import { closedZoneProvince, useErrorText } from '@/lib/errors';
 import { formatMediumDate, formatSlot } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
+import { celebrate } from '@/lib/motion/celebrate';
 import { useAddresses } from '@/lib/queries/account';
 import { catalogKeys, useCatalog } from '@/lib/queries/catalog';
 import { useCheckout } from '@/lib/queries/orders';
@@ -103,9 +106,12 @@ export function CheckoutView() {
         <EmptyState
           message={t('empty')}
           action={
-            <Link href={routes.builder} className={buttonClasses({ variant: 'secondary' })}>
+            <StartArrangingLink
+              href={routes.builder}
+              className={buttonClasses({ variant: 'secondary' })}
+            >
               {t('toBuilder')}
-            </Link>
+            </StartArrangingLink>
           }
         />
       </Panel>
@@ -316,6 +322,9 @@ function CheckoutForm({
         clientSecret: res.clientSecret,
         mockPaymentId: res.mockPaymentId,
       });
+      // The api created the order (M5.4): celebrate once for it; the petals keep falling over
+      // the payment page. An error never gets here.
+      celebrate('ordered', { once: `ordered:${res.orderId}` });
       router.push(orderPath(res.orderId));
     } catch (error) {
       if (isApiRequestError(error, ErrorCode.CHECKOUT_OUT_OF_STOCK)) {
@@ -539,29 +548,17 @@ function CheckoutForm({
                   setDate(value);
                   clearServerError('deliveryDate');
                 }}
-              >
-                {dates.map((d) => (
-                  <option key={d} value={d}>
-                    {formatMediumDate(d, locale)}
-                  </option>
-                ))}
-              </LabelledSelect>
+                options={dates.map((d) => ({ value: d, label: formatMediumDate(d, locale) }))}
+              />
               <LabelledSelect
                 label={t('delivery.slot')}
                 field="deliverySlot"
                 value={slot ?? ''}
                 error={slotError}
                 onChange={(value) => setSlot(value as DeliverySlot)}
-              >
-                <option value="" disabled>
-                  {t('delivery.slotPlaceholder')}
-                </option>
-                {DELIVERY_SLOTS.map((s) => (
-                  <option key={s} value={s}>
-                    {formatSlot(s)}
-                  </option>
-                ))}
-              </LabelledSelect>
+                placeholder={t('delivery.slotPlaceholder')}
+                options={DELIVERY_SLOTS.map((s) => ({ value: s, label: formatSlot(s) }))}
+              />
             </div>
 
             {/* Phones: one button opening the date + slot sheet. */}
@@ -576,7 +573,7 @@ function CheckoutForm({
                   setTimeSheet(true);
                 }}
                 className={cn(
-                  'flex min-h-14 w-full items-center gap-3 rounded-field bg-cloud-2 px-4 py-2 text-left transition-[translate] active:translate-y-px',
+                  'flex min-h-14 w-full items-center gap-3 rounded-field bg-cloud-2 px-4 py-2 text-left pressable active:translate-y-px',
                   (slotError || dateError) && 'ring-2 ring-danger',
                 )}
               >
@@ -788,14 +785,16 @@ function LabelledSelect({
   value,
   error,
   onChange,
-  children,
+  options,
+  placeholder,
 }: {
   label: string;
   field: FieldName;
   value: string;
   error?: string;
   onChange: (value: string) => void;
-  children: ReactNode;
+  options: SelectOption[];
+  placeholder?: string;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -810,11 +809,11 @@ function LabelledSelect({
         data-field={field}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        options={options}
+        placeholder={placeholder}
         className={cn('tabular-nums', error && 'ring-2 ring-danger/40')}
-      >
-        {children}
-      </Select>
+      />
       {error && <FieldError id={errorId} message={error} />}
     </div>
   );

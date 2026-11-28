@@ -16,6 +16,7 @@ import {
   useId,
   useState,
 } from 'react';
+import { Select } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -231,7 +232,7 @@ export function SearchBox({
   );
 }
 
-/** A labelled native select for a filter bar. */
+/** A labelled select for a filter bar (the shared Select, 44px). */
 export function FilterSelect({
   label,
   value,
@@ -251,18 +252,7 @@ export function FilterSelect({
       <label htmlFor={id} className="text-xs text-muted">
         {label}
       </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 min-w-0 rounded-field border border-line bg-cloud px-3 text-base text-ink focus-visible:border-olive md:text-sm"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Select id={id} size="sm" value={value} onChange={onChange} options={options} />
     </div>
   );
 }
@@ -307,16 +297,18 @@ export function Switch({
         className,
       )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          'relative inline-block h-7 w-12 shrink-0 rounded-full transition-colors',
-          checked ? 'bg-olive' : 'bg-line',
-        )}
-      >
+      {/* Track: an olive layer fades over the line colour; the knob slides with the spring. */}
+      <span aria-hidden className="relative inline-block h-7 w-12 shrink-0 rounded-full bg-line">
         <span
           className={cn(
-            'absolute top-1 left-1 size-5 rounded-full bg-cloud shadow-sm transition-transform',
+            'absolute inset-0 rounded-full bg-olive transition-opacity duration-(--motion-spring) ease-(--ease-out)',
+            checked ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+        <span
+          className={cn(
+            'absolute top-1 left-1 size-5 rounded-full bg-cloud shadow-sm',
+            'transition-[translate] duration-(--motion-spring) ease-(--ui-spring)',
             checked && 'translate-x-5',
           )}
         />

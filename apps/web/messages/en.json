@@ -1,7 +1,7 @@
 {
   "Metadata": {
-    "title": "Bouquet Room",
-    "titleTemplate": "{page} · Bouquet Room",
+    "title": "{brand}",
+    "titleTemplate": "{page} · {brand}",
     "description": "Arrange your own bouquet stem by stem in 3D, delivered in Bangkok and Pathum Thani"
   },
   "Common": {
@@ -17,7 +17,7 @@
     "optional": "Optional"
   },
   "Brand": {
-    "name": "Bouquet Room"
+    "name": "{brand}"
   },
   "Nav": {
     "label": "Main menu",
@@ -37,6 +37,10 @@
     "myPresets": "My presets",
     "admin": "Back office",
     "back": "Back"
+  },
+  "Sound": {
+    "turnOff": "Turn sound effects off",
+    "turnOn": "Turn sound effects on"
   },
   "Language": {
     "label": "Language",
@@ -103,7 +107,7 @@
     }
   },
   "Builder": {
-    "title": "Bouquet Room",
+    "title": "Arrange",
     "home": "Back to home",
     "loading": "Getting the studio ready",
     "loadError": "Couldn't load the flowers",
@@ -323,7 +327,7 @@
     "checkBody": "We sent a confirmation link to <b>{email}</b>. Open it within {hours} hours to start.",
     "checkContinue": "Once confirmed we'll take you back to your bouquet, on any device.",
     "spamTitle": "No email?",
-    "spamBody": "Look in your spam or promotions folder too. It comes from Bloom Builder.",
+    "spamBody": "Look in your spam or promotions folder too. It comes from {brand}.",
     "resend": "Send again",
     "resendIn": "Send again in {seconds} s",
     "resent": "Sent a new email",
@@ -648,7 +652,7 @@
     },
     "shell": {
       "title": "Back office",
-      "subtitle": "Bloom Builder",
+      "subtitle": "{brand}",
       "backToShop": "Back to the shop",
       "logout": "Sign out",
       "forbiddenTitle": "This page is for shop staff",
@@ -666,7 +670,7 @@
       "sales7": "Last 7 days",
       "sales30": "Last {days} days",
       "ordersCount": "{count, plural, one {# order} other {# orders}}",
-      "chartTitle": "Daily sales, 30 days",
+      "chartTitle": "Daily sales",
       "chartNote": "By the day paid · point at or tap the chart for each day",
       "date": "Date",
       "salesCol": "Sales",
@@ -694,7 +698,14 @@
       "wasteNote": "Stems left in expired lots · plus {written} written off by hand",
       "expiredOn": "expired {date}",
       "newCustomers": "New customers",
-      "newCustomersSummary": "7 days: {week} · 30 days: {month}"
+      "newCustomersSummary": "7 days: {week} · 30 days: {month}",
+      "ordersChartTitle": "Orders per day",
+      "dailyTitle": "Day by day",
+      "range": "Chart range",
+      "rangeDays": "{days} days",
+      "newCustomers7": "New customers, 7 days",
+      "newCustomers30": "{days} days: {count}",
+      "people": "{count}"
     },
     "orders": {
       "title": "Orders",
@@ -815,7 +826,7 @@
       "title": "Arrangement sheet",
       "hint": "Prints on one A4 page (the menu and buttons are left out)",
       "print": "Print",
-      "sheet": "Arrangement sheet · Bloom Builder",
+      "sheet": "Arrangement sheet · {brand}",
       "slot": "Slot {slot}",
       "snapshotAlt": "Bouquet",
       "flowers": "Flowers ({count, plural, one {# stem} other {# stems}})",

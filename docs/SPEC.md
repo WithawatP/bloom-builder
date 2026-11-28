@@ -27,6 +27,7 @@
 | Deploy | Vercel (web) + Railway/Render (api) + MongoDB Atlas |
 | ภาษา | ไทย + อังกฤษ |
 | 3D assets | สร้างใน **Blender ผ่าน blender-mcp** (ฟรี) |
+| ชื่อร้าน | (M5.4) **manydokk** (เดิม laidokk) (ตัวเล็กทั้งหมด ไทยและอังกฤษใช้เหมือนกัน) = `BRAND_NAME` ใน `packages/shared/src/constants.ts` · ไฟล์แปลใช้ตัวแปร `{brand}` (เติมครั้งเดียวใน `apps/web/i18n/request.ts`) · อีเมล (หัวเรื่อง เนื้อหา ชื่อผู้ส่ง) ใช้ค่าเดียวกัน ไม่มี env ชื่อผู้ส่ง · ชื่อภายในคงเดิม: package `@bloom-builder/*`, database `bloom-builder-*`, cookie `bb_refresh`, key `bb_*` ใน storage, prefix เลข order `BB-`, ชื่อ repo/โฟลเดอร์ · โลโก้ (ดอก low-poly ในวงกลม cloud) ไม่มีตัวอักษรจึงคงเดิม |
 
 ### สมมติฐานที่ใช้ไปก่อน (แก้ได้)
 - **A1** "6 ดอก" = 6 ก้านรวมกัน (ดอกชนิดเดียวกันซ้ำได้) · **ข้อความบนหน้าจอใช้หน่วย "ดอก" เสมอ** (M4.3: "6 ดอก", "3 / 6 ดอก", "ในช่อนี้ · 6 ดอก") ส่วนในโค้ดยังเรียก stem
@@ -40,7 +41,6 @@
 
 ### ยังเปิดอยู่
 - [ ] รายชื่อดอกไม้ชนิดแรก + สีหลักของแต่ละดอก
-- [ ] ชื่อแบรนด์/โลโก้ (ตอนนี้ใช้ชื่อชั่วคราว "Bloom Builder")
 
 ---
 
@@ -439,6 +439,10 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 
 **ทุกหน้า (M4.1)**: ปุ่มบัญชีมุมขวาบน (รวม builder) → dropdown (มือถือเป็น bottom sheet): คำสั่งซื้อของฉัน / Preset ของฉัน / ที่อยู่จัดส่ง / โปรไฟล์ / ระบบหลังร้าน (admin) / ออกจากระบบ · มือถือมีปุ่ม ← ใน header ทุกหน้ายกเว้นหน้าแรก: มีประวัติในแอป → `router.back()` ไม่มี → หน้าแม่ (`/checkout` → `/builder`, `/account/orders/:id` → `/account/orders`, `/account/*` → `/builder`) · (M4.3) navbar มีแค่ จัดช่อ / Preset — คำสั่งซื้ออยู่ในเมนูบัญชีและแท็บบัญชีของฉัน (โปรไฟล์ / ที่อยู่จัดส่ง / Preset / คำสั่งซื้อ) · builder: ← ไปหน้าแรกเสมอ
 
+**เสียงเอฟเฟกต์ (M5.4)**: สร้างด้วย Web Audio API ในโค้ด (`apps/web/lib/sound/engine.ts`, ไม่มีไฟล์เสียง ไม่มีเพลงพื้นหลัง) · 3 เสียง แต่ละเสียงมีหลาย variant (`SOUND_VARIANTS`) และเล่นตัวที่ตั้งใน `DEFAULT_VARIANT` (เปลี่ยนค่าเริ่มต้น = แก้ค่าเดียวต่อเสียง): "คลิก" (`pop`, ≤ ~120ms: `bubble` / `glass` / `marimba` / `soft-pop` ตัวเดิม) ตอนกดปุ่ม/ลิงก์/ชิป/แท็บ (listener เดียวที่ document ใน layout ร้าน) · โน้ตใสสองตัว (`chime` C6 → G6) ตอนเลือกดอก ลากดอกลงช่อ ย้าย/สลับดอกในช่อ และบันทึก Preset สำเร็จ (การ์ดดอกจึงไม่ป๊อบ: `data-sound="none"`) · "ฉลอง" (`celebrate`, 0.6–1.2s: `sparkle-arpeggio` / `music-box` / `harp-bloom`) ดู §ฉลองด้านล่าง · ระดับเสียง variant ของเสียงเดียวกันห่างกันไม่เกิน 1.5 dB (K-weighted RMS), คลิกเบากว่าโน้ต/ฉลอง 3–8 dB · **หน้าทดลอง `/[locale]/dev/sounds`** (เฉพาะ `next dev`: ไฟล์ `page.dev.tsx` ไม่เป็นหน้าใน production build → 404 และไม่อยู่ใน bundle, `pnpm --filter web check:dev-pages` พิสูจน์บน build จริง) ฟังทุก variant ผ่าน engine จริง ดูระดับเสียงที่วัดได้ และ "ใช้ตัวนี้" เปลี่ยนเสียงทั้งร้านเฉพาะเบราว์เซอร์นั้น (`bb_sound_variant`, ไม่มีผลใน production) ไม่แปลภาษา ไม่ลิงก์จากเมนู · ค่าเริ่มต้น (M5.4 polish): คลิก `bubble` · ฉลอง `music-box` · เปิดเป็นค่าเริ่มต้น ระดับรวมราว 42% (30% เข้า limiter แล้ว +3 dB หลัง limiter ทุกเสียงขึ้นเท่ากัน; กรณีดังสุด 3 เสียงซ้อน peak ยังต่ำกว่า −1 dBFS) · ไม่เล่นตอน hover · เสียงเดียวกันห่างกันอย่างน้อย 70/140/600ms (คลิก/โน้ต/ฉลอง) และดังพร้อมกันได้ไม่เกิน 3 เสียง · AudioContext สร้างตอนเสียงแรก (หลังผู้ใช้กดเท่านั้น) · ปุ่มลำโพงใน header ฝั่งลูกค้า (รวม builder) 44px aria-label "ปิด/เปิดเสียงเอฟเฟกต์" จำค่าใน localStorage `bb_sound` (อ่าน/เขียนไม่ได้ = จำเฉพาะหน้านี้) · ไม่มีเสียงใน `/admin/*` (ไม่ได้ mount + engine ตรวจ path ซ้ำ) · e2e `sound.spec.ts`
+
+**ฉลอง (M5.4)**: เสียงฉลอง + กลีบดอกไม้โปรย (`celebrate()` ใน `apps/web/lib/motion/celebrate.ts`) 3 จังหวะ: (ก) กดปุ่มที่เริ่มช่อใหม่เข้า builder (`StartArrangingLink`: "เริ่มจัดช่อ" หน้าแรก / คำสั่งซื้อว่าง / Preset, "จัดต่อจากช่อนี้", "ไปจัดช่อ" ตอนตะกร้าว่าง, "จัดช่อใหม่" หลังชำระเงิน — ปุ่มนี้ใช้เสียงฉลองแทนเสียงคลิก; ลิงก์ "แก้ช่อ / กลับไปแก้" ยังเป็นลิงก์ปกติ) (ข) api สร้าง order สำเร็จ (ไม่ใช่ตอนกดแล้ว api ตอบ error) (ค) ชำระเงินสำเร็จ · (ข)/(ค) เล่นครั้งเดียวต่อ order ต่อเบราว์เซอร์ (`bb_celebrated` ใน localStorage เก็บ 50 รายการล่าสุด) reload / ย้อนกลับไม่เล่นซ้ำ · กลีบโปรยใน layer ของ locale layout (`CelebrationLayer`) จึงตกต่อข้ามการเปลี่ยนหน้า · ปิดเสียงไว้ = กลีบยังโปรยแต่ไม่มีเสียง · บันทึก Preset สำเร็จ = กลีบ + เสียงเลือกดอก (ไม่ใช้เสียงฉลอง) · e2e `celebrate.spec.ts`
+
 **แอดมิน** (`/admin/*`, ต้องเป็น role admin) — M5 · desktop เป็นหลักแต่ใช้บนมือถือได้ทุกหน้า · token ชุดเดียวกับหน้าร้านแบบแบนกว่า (DESIGN.md §9) · ตัวกรองของรายการอยู่ใน URL (การ์ดแดชบอร์ดลิงก์มาแบบกรองไว้แล้ว)
 
 | Route | หน้าที่ |
@@ -457,7 +461,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | `/admin/team` | (M5.2) แผงผู้ดูแล (ชื่อ อีเมล ป้าย "เจ้าของระบบ" / "คุณ" ผู้ดูแลตั้งแต่ · เชิญโดย / ผู้ดูแลตั้งต้น · ปุ่มถอดสิทธิ์ + dialog ยืนยัน · ตัวเองและเจ้าของระบบไม่มีปุ่ม) + แผงคำเชิญที่รออยู่ (อีเมล ผู้เชิญ หมดอายุ/หมดอายุแล้ว · ส่งใหม่ = ลิงก์ใหม่ + อายุใหม่ · ยกเลิก + ยืนยัน · มือถือรวมเป็นเมนู ⋯) + แผงประวัติ (30 รายการล่าสุด) · ปุ่ม "เชิญผู้ดูแล" → dialog อีเมล + ภาษาของอีเมล · `desk:` 2 คอลัมน์ (ผู้ดูแล/คำเชิญ ซ้าย ประวัติขวา) · iPad แนวตั้ง/มือถือ คอลัมน์เดียว · ถอดแล้วผู้นั้นเสียสิทธิ์ตั้งแต่ request ถัดไป (เว็บ: 403 → อ่าน /me ใหม่ หน้า admin เปลี่ยนเป็น "หน้านี้สำหรับผู้ดูแลร้าน") · ภาพรีวิว `SCREENS=1 pnpm --filter web e2e screens-m52` |
 | `/admin/delivery` | การ์ดต่อจังหวัด: ค่าส่ง (บาท) + สวิตช์เปิด/ปิดเขต · ปิดแล้ว catalog ไม่แสดงและ checkout ปฏิเสธ (M5.1: `409 DELIVERY_ZONE_CLOSED { province }`) |
 
-**Dashboard** (`GET /admin/dashboard` คำนวณตอนเรียก ไม่ใช้ cron จึงใช้ได้บนทุก host): ยอดขายวันนี้ / 7 วัน / 30 วัน (order `paid` ขึ้นไป ไม่นับ `cancelled` นับตามวันที่ `payment.paidAt` เวลา Asia/Bangkok) + กราฟเส้น 30 วัน (SVG วาดเอง สี olive, crosshair + tooltip, ตารางสำหรับ screen reader) · order แยกตามสถานะ (ทุกสถานะ) · ดอกขายดี top 5 (30 วัน) · สต็อกใกล้หมด (เปิดขาย และขายได้พรุ่งนี้ < 10) · ล็อตที่จะหมดอายุใน 2 วัน · ของเสีย 30 วัน (ดอกที่ค้างในล็อตที่หมดอายุในช่วงนั้น × ราคาวันนี้ + จำนวนที่ตัดของเสียด้วยมือ) · ลูกค้าใหม่ 7/30 วัน (M5.2: เฉพาะบัญชีที่ยืนยันอีเมลแล้ว) · order ที่ต้องคืนเงิน · ทุกการ์ดลิงก์ไปหน้าที่เกี่ยวข้องแบบกรองไว้แล้ว
+**Dashboard** (`GET /admin/dashboard` คำนวณตอนเรียก ไม่ใช้ cron จึงใช้ได้บนทุก host): ยอดขายวันนี้ / 7 วัน / 30 วัน (order `paid` ขึ้นไป ไม่นับ `cancelled` นับตามวันที่ `payment.paidAt` เวลา Asia/Bangkok) + ลูกค้าใหม่ 7/30 วัน — (M5.4) ตัวเลขวิ่งจาก 0 (`count-up` 900ms, ยอดเงินวิ่งทีละบาทแล้วจบที่ค่าจริงเป็น satang) · **กราฟรายวัน** สลับ 7 / 30 วัน (ปุ่มเดียวเหนือทั้งสองกราฟ ช่วง = `addDays(today, -(n-1))`…today จาก `dates.ts`): ยอดขายรายวัน (เส้น olive 2px + wash 10% วาดจากซ้ายไปขวา) และจำนวน order รายวัน (แท่ง olive ≤ 24px หัวมน 4px โตจากฐานเหลื่อมกัน 12ms) — ทั้งสองมาจาก `salesByDay` (30 วันเวลาไทย ไม่นับ pending_payment/expired/cancelled) · SVG วาดเองเป็นพิกเซลจริง (ตัวอักษรแกน 11px ทุกจอ) ไม่มีไลบรารี · crosshair/tooltip ต่อแท่ง + ตาราง screen reader · ใช้ olive ทั้งสองกราฟ (กราฟละ 1 series; salmon/sky ไม่ผ่าน contrast 3:1 บน cloud) · reduced motion = ค่าสุดท้ายทันที · order แยกตามสถานะ (ทุกสถานะ) · ดอกขายดี top 5 (30 วัน) · สต็อกใกล้หมด (เปิดขาย และขายได้พรุ่งนี้ < 10) · ล็อตที่จะหมดอายุใน 2 วัน · ของเสีย 30 วัน (ดอกที่ค้างในล็อตที่หมดอายุในช่วงนั้น × ราคาวันนี้ + จำนวนที่ตัดของเสียด้วยมือ) · ลูกค้าใหม่ 7/30 วัน (M5.2: เฉพาะบัญชีที่ยืนยันอีเมลแล้ว) · order ที่ต้องคืนเงิน · ทุกการ์ดลิงก์ไปหน้าที่เกี่ยวข้องแบบกรองไว้แล้ว
 
 **Demo data**: `pnpm --filter api seed -- --demo-orders` (M5.1: **database test เท่านั้น** — ชื่อมีคำว่า test; database อื่น (เช่น dev `bloom-builder-dev`) ต้องใส่ `--confirm-dev-database` ไม่งั้นหยุดก่อน seed อะไร · ครั้งเดียวต่อ database) · ลบด้วย `pnpm --filter api cleanup:demo [-- --dry-run]`: order demo (`BB-…-9nnn`) + order ทุกใบของ `demo-*@bloom-builder.local` ลบทีละใบใน transaction พร้อมคืน `lotAllocations` ของสถานะที่ยังถือดอก (ทุกสถานะยกเว้น cancelled/expired ที่คืนไปแล้ว) แบบ conditional บนสถานะ แล้วลบลูกค้า demo + Preset + session · ไม่รันบน production เพิ่มลูกค้าตัวอย่าง 6 คน (รหัสผ่าน = `SEED_CUSTOMER_PASSWORD`) และ order ~2 รายการ/วัน ย้อนหลัง 30 วันทุกสถานะ (เลข `BB-YYYYMMDD-9nnn`) · order ที่ยังถือดอกตัดสต็อกจากล็อต seed แบบ FIFO ใน transaction · Playwright seed database test ด้วยค่านี้ · review pack: `SCREENS=1 pnpm --filter web e2e screens -g admin`
 
@@ -531,13 +535,14 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M5 | Admin ทั้งหมด + dashboard: layout/sidebar, ดอกไม้+ล็อต (ตัดของเสีย), กระดาษ/โบว์ (เรียงลำดับ), คำสั่งซื้อ (สถานะทีละขั้น, ยกเลิกคืนสต็อก, ป้ายคืนเงิน, 3D read-only, ใบจัดช่อ), ลูกค้า (ระงับ), Preset, ค่าส่ง, dashboard, `seed --demo-orders` | ทีม API + Admin | ✅ เสร็จ (merge แล้ว) |
 | M5.1 | แก้หลังรีวิว M5: dialog ยืนยันทุกการเปลี่ยนสถานะ + "แก้ไขสถานะ" ย้อน 1 ขั้น (ลูกค้าไม่เห็น revert), เขตปิดส่งใน checkout (`DELIVERY_ZONE_CLOSED`), admin responsive (iPad rail/sidebar, คอลัมน์ตามความกว้าง, การ์ดบนมือถือ, modal ตามคีย์บอร์ด), guest builder + sheet ชวน login แล้วทำ action ต่อ, ลบ demo order ใน dev + `cleanup:demo` + `--demo-orders` เฉพาะ DB test | ทีม API + Web + Admin | ✅ เสร็จ (merge แล้ว) |
 | M5.2 | ยืนยันอีเมลก่อน login (guest builder กลับมาพร้อมช่อเดิม) + ลืมรหัสผ่าน + เชิญ admin (`/admin/team`) ทางอีเมล (Brevo) + เจ้าของระบบถาวร (`OWNER_EMAIL`) + เจ้าของระบบลบบัญชีลูกค้า (order คงไว้) + หน้าลูกค้ากรองบัญชีที่รอยืนยันอีเมล + rate limit ใน MongoDB + ย้าย dev DB เป็น `bloom-builder-dev` (`db:copy`) | ทีม API + Web + Admin | ✅ เสร็จ (merge แล้ว) |
+| M5.4 | Polish + แบรนด์: ชื่อร้าน **manydokk** (`BRAND_NAME`) ทุกจุดที่ลูกค้าเห็น, motion tokens (กดยุบ, วงแหวนหายใจ, ช่อเด้ง, ราคาไหล, กลีบโปรย), เสียงเอฟเฟกต์ Web Audio + ปุ่มลำโพง, dashboard ตัวเลขวิ่ง + กราฟยอดขาย/order รายวัน 7/30 วัน | ทีม Web + Admin | 🟡 รอรีวิว (branch `feat/m5.4-polish-brand`) |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | 🟡 wrap 2 ขนาด + ทิวลิป (+ ทิวลิปขาว) + ใบแซม 3 ชนิด + เมฆ เสร็จ · ดอกอื่นยังเป็น placeholder |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp) | ทีม Assets | ⬜ หลัง M5.4 |
 | M5.3 | Clean code (โครงสร้าง, ตัดโค้ดซ้ำ, เอกสาร) | session เดียว | ⬜ หลัง M6.5 |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
 
-**ลำดับต่อจากนี้ (M5.1)**: M5.1 ✅ → M5.2 ✅ ยืนยันอีเมล + เชิญ admin (Brevo) → M6.5 โมเดล 3D ทุกดอก + ดอกใหม่ → M5.3 clean code → M7 deploy
+**ลำดับต่อจากนี้ (M5.1)**: M5.1 ✅ → M5.2 ✅ ยืนยันอีเมล + เชิญ admin (Brevo) → M5.4 (รอรีวิว) polish + แบรนด์ → M6.5 โมเดล 3D ทุกดอก + ดอกใหม่ → M5.3 clean code → M7 deploy
 
 กติกาการแยกทีม: แต่ละทีมแก้ได้เฉพาะโฟลเดอร์ของตัวเอง · ถ้าต้องเปลี่ยน `packages/shared` ให้แจ้ง lead ก่อน · ใช้ git worktree / branch แยก
 
@@ -561,7 +566,7 @@ STRIPE_SECRET_KEY=sk_test_  STRIPE_WEBHOOK_SECRET=whsec_
 PAYMENT_PROVIDER=stripe|mock     # mock = dev เท่านั้น
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_   # บังคับใน production (ว่าง = ดิสก์ local ตอน dev)
 WEB_ORIGIN=https://...           # หลาย origin คั่นด้วย , ได้ · (M5.2) ลิงก์ในอีเมลใช้ Origin ของคำขอถ้าอยู่ในรายการนี้ (dev:lan บนมือถือได้ลิงก์ที่เปิดบนมือถือได้) ไม่งั้นใช้ตัวแรก
-BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   EMAIL_FROM_NAME=Bloom Builder
+BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยันใน Brevo>   # ชื่อผู้ส่ง = BRAND_NAME (shared) ไม่มี env
                                  # (M5.2) Brevo เป็นตัวส่งเดียวทั้ง dev และ production · ขาด BREVO_API_KEY/EMAIL_FROM = api ไม่ยอมเริ่ม (บอกว่าขาดตัวไหน)
                                  # NODE_ENV=test (jest, Playwright) เท่านั้นที่ใช้ TestOutbox ในหน่วยความจำแทน (ไม่ส่งจริง ไม่พิมพ์ลง terminal) + GET /dev/outbox · เลือกผ่าน env อื่นไม่ได้
 OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)

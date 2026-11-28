@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  addDays,
   type Dashboard,
   DASHBOARD_SALES_DAYS,
   LOT_EXPIRING_SOON_DAYS,
@@ -9,18 +10,32 @@ import {
 } from '@bloom-builder/shared';
 import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { OrderStatusChip } from '@/components/shop/orders/order-ui';
+import { ChipButton } from '@/components/ui/Chip';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
 import { formatDateTime, formatMediumDate } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
+import { motionMs } from '@/lib/motion/easing';
+import { useAnimatedNumber } from '@/lib/motion/use-animated-number';
 import { useDashboard } from '@/lib/queries/admin';
 import { useErrorText } from '@/lib/errors';
 import { adminCustomerPath, adminFlowerPath, adminOrderPath, adminRoutes } from '@/lib/routes';
 import { AdminPageHeader, AdminPanel, LoadError, Swatch, usePersonName } from '../ui';
+import { OrdersChart } from './OrdersChart';
 import { SalesChart } from './SalesChart';
+
+/** Chart ranges (M5.4): the last 7 or DASHBOARD_SALES_DAYS Bangkok days, today included. */
+const RANGES = [7, DASHBOARD_SALES_DAYS] as const;
+type Range = (typeof RANGES)[number];
+
+/** A number counting up from 0 when the dashboard opens (M5.4 `count-up`; reduced motion: final). */
+function useCountUp(value: number, step = 1): number {
+  return useAnimatedNumber(value, { duration: motionMs('count-up'), from: 0, step });
+}
 
 /** A card whose header links to the filtered page it summarises. */
 function Card({
@@ -91,11 +106,14 @@ function SalesTile({
   className?: string;
 }) {
   const t = useTranslations('Admin.dashboard');
+  // Whole baht while counting (no satang flicker); the last frame is the exact figure.
+  const satang = useCountUp(figure.totalSatang, 100);
+  const orders = useCountUp(figure.orders);
   return (
     <Link
       href={href}
       className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-card bg-cloud p-4 shadow-sm transition-[translate] hover:-translate-y-px md:p-5',
+        'flex min-w-0 flex-col gap-1 rounded-card bg-cloud p-4 shadow-sm pressable hover:-translate-y-px md:p-5',
         hero && 'max-sm:gap-1.5 max-sm:p-5',
         className,
       )}
@@ -107,17 +125,101 @@ function SalesTile({
           hero ? 'text-[32px] leading-tight sm:text-2xl' : 'text-xl sm:text-2xl',
         )}
       >
-        {formatBaht(figure.totalSatang)}
+        {formatBaht(satang)}
+      </span>
+      <span className="text-xs text-muted tabular-nums">{t('ordersCount', { count: orders })}</span>
+    </Link>
+  );
+}
+
+/** New confirmed customers: 7 days big, 30 days under it; counts up like the sales tiles. */
+function CustomersTile({
+  figure,
+  href,
+  className,
+}: {
+  figure: Dashboard['newCustomers'];
+  href: string;
+  className?: string;
+}) {
+  const t = useTranslations('Admin.dashboard');
+  const week = useCountUp(figure.last7Days);
+  const month = useCountUp(figure.last30Days);
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'flex min-w-0 flex-col gap-1 rounded-card bg-cloud p-4 shadow-sm pressable hover:-translate-y-px md:p-5',
+        className,
+      )}
+    >
+      <span className="text-sm text-muted">{t('newCustomers7')}</span>
+      <span className="text-xl font-semibold text-ink tabular-nums sm:text-2xl md:text-[26px]">
+        {t('people', { count: week })}
       </span>
       <span className="text-xs text-muted tabular-nums">
-        {t('ordersCount', { count: figure.orders })}
+        {t('newCustomers30', { days: DASHBOARD_SALES_DAYS, count: month })}
       </span>
     </Link>
   );
 }
 
+/** Sales and orders per day over the chosen range, one toggle above both charts. */
+function DailyCharts({ data }: { data: Dashboard }) {
+  const t = useTranslations('Admin.dashboard');
+  const [range, setRange] = useState<Range>(7);
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLDivElement>(
+    String(range),
+    'rounded-full bg-cloud float-md',
+  );
+  // Asia/Bangkok calendar days from the shared helpers: the range ends today.
+  const from = addDays(data.today, -(range - 1));
+  const days = data.salesByDay.filter((d) => d.date >= from && d.date <= data.today);
+  return (
+    <section aria-labelledby="dashboard-daily" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div>
+          <h2 id="dashboard-daily" className="text-base font-medium text-ink">
+            {t('dailyTitle')}
+          </h2>
+          <p className="text-xs text-muted">{t('chartNote')}</p>
+        </div>
+        <div
+          ref={tabsRef}
+          data-tabs={tabsState}
+          role="group"
+          aria-label={t('range')}
+          className="relative flex gap-1"
+        >
+          {tabsIndicator}
+          {RANGES.map((n) => (
+            <ChipButton
+              key={n}
+              data-tab={String(n)}
+              selected={range === n}
+              onClick={() => setRange(n)}
+              data-testid={`range-${n}`}
+            >
+              {t('rangeDays', { days: n })}
+            </ChipButton>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <AdminPanel title={t('chartTitle')}>
+          <SalesChart days={days} />
+        </AdminPanel>
+        <AdminPanel title={t('ordersChartTitle')}>
+          <OrdersChart days={days} />
+        </AdminPanel>
+      </div>
+    </section>
+  );
+}
+
 /**
- * /admin (docs/SPEC.md §8 Dashboard): sales today / 7 / 30 days + a 30-day line, orders by
+ * /admin (docs/SPEC.md §8 Dashboard): sales today / 7 / 30 days and new customers (counting up
+ * from 0, M5.4), daily sales and orders over 7 or 30 days (animated SVG charts), orders by
  * status, best sellers, low stock, lots expiring within 2 days, waste, new customers and refunds
  * owed. Every card links to the page it summarises, already filtered.
  */
@@ -144,7 +246,7 @@ export function DashboardView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             <SalesTile
               hero
               className="col-span-2 sm:col-span-1"
@@ -162,13 +264,16 @@ export function DashboardView() {
               figure={data.sales.last30Days}
               href={`${adminRoutes.orders}?sort=newest`}
             />
+            <CustomersTile
+              className="col-span-2 sm:col-span-1"
+              figure={data.newCustomers}
+              href={`${adminRoutes.customers}?sort=newest`}
+            />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <AdminPanel className="lg:col-span-2" title={t('chartTitle')}>
-              <p className="-mt-2 mb-2 text-xs text-muted">{t('chartNote')}</p>
-              <SalesChart days={data.salesByDay} />
-            </AdminPanel>
+          <DailyCharts data={data} />
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Card title={t('byStatus')} href={adminRoutes.orders} linkLabel={t('seeOrders')}>
               <ul className="flex flex-col">
                 {data.ordersByStatus.map((s) => (
@@ -179,9 +284,7 @@ export function DashboardView() {
                 ))}
               </ul>
             </Card>
-          </div>
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Card
               title={t('refunds')}
               href={`${adminRoutes.orders}?needsRefund=true`}

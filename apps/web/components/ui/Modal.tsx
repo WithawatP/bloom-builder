@@ -1,9 +1,11 @@
 'use client';
 
+import { themeMotion } from '@bloom-builder/shared';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type CSSProperties,
+  memo,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -80,8 +82,20 @@ function revealFocusedField(event: { target: EventTarget }) {
 }
 
 /**
+ * While the dialog animates out, what it shows stays as it was: the parent has often cleared the
+ * data it came from already (`toDelete → null`), which would blank the text mid-fade.
+ */
+const Frozen = memo(
+  function Frozen({ children }: { children: ReactNode; frozen: boolean }) {
+    return <>{children}</>;
+  },
+  (_, next) => next.frozen,
+);
+
+/**
  * Native <dialog> (focus trap, Esc, top layer for free). Phones (<768px): bottom sheet with
- * 32px top corners sliding up 280ms. Tablet/desktop: centred card. DESIGN.md §6 / §8. With an
+ * 32px top corners springing up 280ms. Tablet/desktop: centred card popping in. Both animate out
+ * too, with the scrim fading (DESIGN.md §6 / §8, M5.4 polish). With an
  * on-screen keyboard up, it fits the visible part of the screen (useKeyboardFit).
  * Every modal and bottom sheet of the app is this component.
  */
@@ -101,11 +115,39 @@ export function Modal({
   const descriptionId = useId();
   const keyboardFit = useKeyboardFit(open);
 
+  // Opening springs in (globals.css "Pop-ups"); closing plays `data-closing` first and closes the
+  // dialog when that animation ends (M5.4 polish) — never a cut. Reopening meanwhile cancels it.
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (open) {
+      delete dialog.dataset.closing;
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    if (!dialog.open) return;
+    dialog.dataset.closing = '';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(fallback);
+      dialog.removeEventListener('animationend', onEnd);
+      delete dialog.dataset.closing;
+      dialog.close();
+    };
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target === dialog) finish();
+    };
+    // No animationend without CSS animations (jsdom, a stalled tab): close anyway.
+    const fallback = window.setTimeout(finish, themeMotion.durationMs.exit + 80);
+    dialog.addEventListener('animationend', onEnd);
+    return () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(fallback);
+      dialog.removeEventListener('animationend', onEnd);
+    };
   }, [open]);
 
   // Presses and releases on the ::backdrop target the dialog element itself (the panel fills the
@@ -134,6 +176,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      data-modal=""
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
@@ -149,41 +192,43 @@ export function Modal({
         'bg-cloud p-0 text-ink shadow-lg backdrop:bg-scrim open:flex',
         // Phone: bottom sheet.
         'max-md:mx-0 max-md:mt-auto max-md:mb-0 max-md:max-h-[calc(100dvh-24px)] max-md:w-full max-md:max-w-full',
-        'max-md:rounded-t-sheet max-md:open:animate-sheet-in',
+        'max-md:rounded-t-sheet',
         // Tablet/desktop: centred card.
-        'md:m-auto md:max-h-[calc(100dvh-64px)] md:w-[calc(100%-48px)] md:rounded-sheet md:open:animate-modal-in',
+        'md:m-auto md:max-h-[calc(100dvh-64px)] md:w-[calc(100%-48px)] md:rounded-sheet',
         size === 'sm' ? 'md:max-w-md' : 'md:max-w-xl',
       )}
     >
-      <div className="flex max-h-full w-full flex-col">
-        <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-7 md:pt-6">
-          <div className="flex flex-col gap-1 pt-2">
-            <h2 id={titleId} className="text-h2-sm font-medium md:text-xl">
-              {title}
-            </h2>
-            {description && (
-              <p id={descriptionId} className="text-sm text-muted">
-                {description}
-              </p>
+      <Frozen frozen={!open}>
+        <div className="flex max-h-full w-full flex-col">
+          <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-7 md:pt-6">
+            <div className="flex flex-col gap-1 pt-2">
+              <h2 id={titleId} className="text-h2-sm font-medium md:text-xl">
+                {title}
+              </h2>
+              {description && (
+                <p id={descriptionId} className="text-sm text-muted">
+                  {description}
+                </p>
+              )}
+            </div>
+            {dismissible && (
+              <IconButton
+                variant="ghost"
+                aria-label={t('close')}
+                icon={<X strokeWidth={2} className="size-5" />}
+                onClick={onClose}
+              />
             )}
           </div>
-          {dismissible && (
-            <IconButton
-              variant="ghost"
-              aria-label={t('close')}
-              icon={<X strokeWidth={2} className="size-5" />}
-              onClick={onClose}
-            />
+          {children && <div className="overflow-y-auto px-5 py-4 md:px-7">{children}</div>}
+          {footer && (
+            <div className="flex flex-col-reverse gap-3 px-5 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] sm:flex-row sm:justify-end md:px-7 md:pb-6">
+              {footer}
+            </div>
           )}
+          {!footer && <div className="pb-[max(env(safe-area-inset-bottom),16px)]" />}
         </div>
-        {children && <div className="overflow-y-auto px-5 py-4 md:px-7">{children}</div>}
-        {footer && (
-          <div className="flex flex-col-reverse gap-3 px-5 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] sm:flex-row sm:justify-end md:px-7 md:pb-6">
-            {footer}
-          </div>
-        )}
-        {!footer && <div className="pb-[max(env(safe-area-inset-bottom),16px)]" />}
-      </div>
+      </Frozen>
     </dialog>
   );
 }

@@ -3,14 +3,16 @@
 import { type Address, DELIVERY_PROVINCES } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Checkbox, Input, Select, Textarea } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Dropdown';
+import { Checkbox, Input, Textarea } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useErrorText } from '@/lib/errors';
+import { useLingering } from '@/lib/motion/use-lingering';
 import {
   applyServerFieldError,
   useFieldErrorText,
@@ -65,9 +67,12 @@ export interface AddressFormModalProps {
 
 /** Add/edit address. Bottom sheet on phones (Modal), centred card from 768px. */
 export function AddressFormModal(props: AddressFormModalProps) {
-  // Remount per open/target so the form starts from fresh defaults every time.
-  if (!props.open) return null;
-  return <AddressFormDialog key={props.address?.id ?? 'new'} {...props} />;
+  // Remount per open/target so the form starts from fresh defaults every time; once closed it
+  // stays mounted, with the same address, while it animates out (M5.4 polish).
+  const key = useLingering(props.open ? (props.address?.id ?? 'new') : null);
+  const address = useLingering(props.open ? props.address : undefined);
+  if (!key) return null;
+  return <AddressFormDialog key={key} {...props} address={address} />;
 }
 
 function AddressFormDialog({ open, onClose, address, isFirst, onSaved }: AddressFormModalProps) {
@@ -175,81 +180,94 @@ function AddressFormDialog({ open, onClose, address, isFirst, onSaved }: Address
         <div className="grid gap-4 md:grid-cols-2">
           <Field label={t('province')} error={fieldError(errors.province)} required>
             {(p) => (
-              <Select
-                {...p}
-                {...register('province', {
-                  onChange: () => {
-                    setValue('district', '', clear);
-                    setValue('subdistrict', '', clear);
-                    setValue('postcode', '', clear);
-                  },
-                })}
-              >
-                <option value="" disabled>
-                  {t('chooseProvince')}
-                </option>
-                {DELIVERY_PROVINCES.map((code) => (
-                  <option key={code} value={code}>
-                    {tProvince(code)}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={control}
+                name="province"
+                render={({ field }) => (
+                  <Select
+                    {...p}
+                    ref={field.ref}
+                    name={field.name}
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      setValue('district', '', clear);
+                      setValue('subdistrict', '', clear);
+                      setValue('postcode', '', clear);
+                    }}
+                    placeholder={t('chooseProvince')}
+                    options={DELIVERY_PROVINCES.map((code) => ({
+                      value: code,
+                      label: tProvince(code),
+                    }))}
+                  />
+                )}
+              />
             )}
           </Field>
           <Field label={districtLabel} error={fieldError(errors.district)} required>
             {(p) => (
-              <Select
-                {...p}
-                disabled={!province}
-                {...register('district', {
-                  onChange: () => {
-                    setValue('subdistrict', '', clear);
-                    setValue('postcode', '', clear);
-                  },
-                })}
-              >
-                <option value="" disabled>
-                  {t('choose', { what: districtLabel })}
-                </option>
-                {/* Keep a stored value that is no longer in the dataset selectable. */}
-                {district && !districts.some((d) => d.name.th === district) && (
-                  <option value={district}>{district}</option>
+              <Controller
+                control={control}
+                name="district"
+                render={({ field }) => (
+                  <Select
+                    {...p}
+                    ref={field.ref}
+                    name={field.name}
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    disabled={!province}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      setValue('subdistrict', '', clear);
+                      setValue('postcode', '', clear);
+                    }}
+                    placeholder={t('choose', { what: districtLabel })}
+                    options={[
+                      // Keep a stored value that is no longer in the dataset selectable.
+                      ...(district && !districts.some((d) => d.name.th === district)
+                        ? [{ value: district, label: district }]
+                        : []),
+                      ...districts.map((d) => ({ value: d.name.th, label: d.name[locale] })),
+                    ]}
+                  />
                 )}
-                {districts.map((d) => (
-                  <option key={d.name.th} value={d.name.th}>
-                    {d.name[locale]}
-                  </option>
-                ))}
-              </Select>
+              />
             )}
           </Field>
           <Field label={subdistrictLabel} error={fieldError(errors.subdistrict)} required>
             {(p) => (
-              <Select
-                {...p}
-                disabled={!district}
-                {...register('subdistrict', {
-                  onChange: (event: { target: { value: string } }) => {
-                    const match = findSubdistrict(province, district, event.target.value);
-                    setValue('postcode', match?.postcode ?? '', {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    });
-                  },
-                })}
-              >
-                <option value="" disabled>
-                  {t('choose', { what: subdistrictLabel })}
-                </option>
-                {subdistrict && !subdistricts.some((s) => s.name.th === subdistrict) && (
-                  <option value={subdistrict}>{subdistrict}</option>
+              <Controller
+                control={control}
+                name="subdistrict"
+                render={({ field }) => (
+                  <Select
+                    {...p}
+                    ref={field.ref}
+                    name={field.name}
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    disabled={!district}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      const match = findSubdistrict(province, district, value);
+                      setValue('postcode', match?.postcode ?? '', {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                    placeholder={t('choose', { what: subdistrictLabel })}
+                    options={[
+                      ...(subdistrict && !subdistricts.some((s) => s.name.th === subdistrict)
+                        ? [{ value: subdistrict, label: subdistrict }]
+                        : []),
+                      ...subdistricts.map((s) => ({ value: s.name.th, label: s.name[locale] })),
+                    ]}
+                  />
                 )}
-                {subdistricts.map((s) => (
-                  <option key={s.name.th} value={s.name.th}>
-                    {s.name[locale]}
-                  </option>
-                ))}
-              </Select>
+              />
             )}
           </Field>
           <Field label={t('postcode')} hint={t('postcodeHint')} error={fieldError(errors.postcode)}>

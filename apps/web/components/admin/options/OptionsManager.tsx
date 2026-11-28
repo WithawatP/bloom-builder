@@ -29,17 +29,20 @@ import {
   Swatch,
   TableSkeleton,
 } from '../ui';
+import { useLingering } from '@/lib/motion/use-lingering';
 
 function OptionFormModal({
   type,
   option,
   nextSortOrder,
   onClose,
+  open = true,
 }: {
   type: OptionType;
   option?: Option;
   nextSortOrder: number;
   onClose: () => void;
+  open?: boolean;
 }) {
   const t = useTranslations('Admin.options');
   const toast = useToast();
@@ -88,7 +91,7 @@ function OptionFormModal({
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       title={option ? t('editTitle') : t(`newTitle.${type}`)}
       dismissible={!pending}
@@ -184,6 +187,7 @@ function OptionGroup({ type, options }: { type: OptionType; options: Option[] })
   const toast = useToast();
   const errorText = useErrorText();
   const [editing, setEditing] = useState<Option | 'new' | null>(null);
+  const editShown = useLingering(editing);
   const sorted = [...options].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
 
   function move(index: number, delta: -1 | 1) {
@@ -250,10 +254,11 @@ function OptionGroup({ type, options }: { type: OptionType; options: Option[] })
           </li>
         ))}
       </ol>
-      {editing && (
+      {editShown && (
         <OptionFormModal
+          open={editing !== null}
           type={type}
-          option={editing === 'new' ? undefined : editing}
+          option={editShown === 'new' ? undefined : editShown}
           nextSortOrder={sorted.length}
           onClose={() => setEditing(null)}
         />

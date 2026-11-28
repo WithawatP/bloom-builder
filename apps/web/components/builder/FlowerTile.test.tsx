@@ -34,14 +34,18 @@ describe('FlowerTile', () => {
     expect(screen.getByText('฿45')).toBeInTheDocument();
     expect(button).toBeEnabled();
     expect(button).toHaveAccessibleName('เพิ่มกุหลาบชมพู ฿45');
-    expect(button.className).toContain('float-sm');
+    // Resting depth (shadow-sm layer) that rises on hover; not raised.
+    expect(button.className).toContain('depth');
+    expect(button).not.toHaveAttribute('data-raised');
     fireEvent.click(button);
     expect(onAdd).toHaveBeenCalledWith(rose, expect.anything());
   });
 
   it('in the bouquet: olive ring, badge and still tappable to add another stem', () => {
     const { button, onAdd } = renderTile(rose, 2);
-    expect(button.className).toContain('float-picked');
+    // The md shadow + olive ring layer is shown (it fades in: M5.4 polish).
+    expect(button).toHaveAttribute('data-raised');
+    expect(button.className).toContain('inset_0_0_0_2px_var(--color-olive)');
     expect(button).toHaveAccessibleName('เพิ่มกุหลาบชมพู ฿45, ในช่อ 2 ดอก');
     expect(button).toHaveTextContent('2');
     fireEvent.click(button);

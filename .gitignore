@@ -4,6 +4,7 @@ node_modules/
 # builds
 dist/
 .next/
+.next-prodcheck/
 out/
 .turbo/
 *.tsbuildinfo
@@ -38,3 +39,6 @@ docs/review/
 
 # Local bouquet snapshots (api, non-production)
 apps/api/storage/
+
+# written by `next dev` on every start
+apps/web/AGENTS.md

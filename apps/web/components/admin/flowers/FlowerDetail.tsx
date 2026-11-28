@@ -28,6 +28,7 @@ import { AdminPageHeader, ConfirmModal, DataTable, LoadError, TableSkeleton, Td,
 import { FlowerFormModal } from './FlowerFormModal';
 import { AdjustLotModal, ReceiveLotModal } from './LotModals';
 import { StockExplainer } from './StockExplainer';
+import { useLingering } from '@/lib/motion/use-lingering';
 
 function Figure({
   label,
@@ -67,6 +68,7 @@ export function FlowerDetail({ id }: { id: string }) {
   const all = useAdminFlowers();
   const del = useDeleteLot(id);
   const [editing, setEditing] = useState(false);
+  const editShown = useLingering(editing);
   const [receiving, setReceiving] = useState(false);
   const [adjusting, setAdjusting] = useState<StockLot | null>(null);
   const [deleting, setDeleting] = useState<StockLot | null>(null);
@@ -291,9 +293,9 @@ export function FlowerDetail({ id }: { id: string }) {
         </>
       )}
 
-      {editing && (
+      {editShown && (
         <FlowerFormModal
-          open
+          open={editing}
           onClose={() => setEditing(false)}
           flower={f}
           modelKeysInUse={(all.data ?? []).map((x) => x.modelKey)}

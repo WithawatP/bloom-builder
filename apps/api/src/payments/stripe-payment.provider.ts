@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { BRAND_NAME } from '@bloom-builder/shared';
 import Stripe from 'stripe';
 import type { Env } from '../config/env';
 import type {
@@ -27,7 +28,7 @@ export class StripePaymentProvider implements PaymentProvider {
         currency: 'thb',
         allowed_payment_method_types: ['promptpay'],
         receipt_email: input.email,
-        description: `Bloom Builder ${input.orderNo}`,
+        description: `${BRAND_NAME} ${input.orderNo}`,
         metadata: { orderId: input.orderId, orderNo: input.orderNo },
       },
       { idempotencyKey: `order-${input.orderId}` },

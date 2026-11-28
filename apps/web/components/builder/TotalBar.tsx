@@ -3,6 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/cn';
 import { formatBaht } from '@/lib/money';
+import { motionMs } from '@/lib/motion/easing';
+import { useAnimatedNumber } from '@/lib/motion/use-animated-number';
 import { CartIcon, FlowerIcon } from './icons';
 
 export interface TotalBarProps {
@@ -37,6 +39,12 @@ export function TotalBar({
 }: TotalBarProps) {
   const t = useTranslations('Builder');
   const total = formatBaht(totalSatang ?? 0);
+  // The shown price glides to the new total (M5.4, `count` token); whole baht stay whole on the
+  // way. Display only: the order and its aria-label use the real satang total.
+  const target = totalSatang ?? 0;
+  const shownTotal = formatBaht(
+    useAnimatedNumber(target, { duration: motionMs('count'), step: target % 100 === 0 ? 100 : 1 }),
+  );
   const canOrder = stemCount > 0 && totalSatang !== null;
   const reasonId = 'builder-total-note';
   const tone = canOrder ? 'text-ink' : 'text-muted';
@@ -55,9 +63,10 @@ export function TotalBar({
             <FlowerIcon className="size-4 md:size-[18px] desk:size-[22px]" />
             {stemCount > 0 && (
               <span
+                key={stemCount}
                 aria-hidden
                 data-testid="stem-count-badge"
-                className="absolute -top-1.5 -left-1.5 grid size-5 place-items-center rounded-full border-2 border-peach bg-olive text-[11px] font-medium text-cloud tabular-nums md:size-[22px] md:text-xs"
+                className="absolute -top-1.5 -left-1.5 grid size-5 animate-badge-pop place-items-center rounded-full border-2 border-peach bg-olive text-[11px] font-medium text-cloud tabular-nums md:size-[22px] md:text-xs"
               >
                 {stemCount}
               </span>
@@ -70,7 +79,7 @@ export function TotalBar({
               canOrder ? 'text-price' : 'text-muted',
             )}
           >
-            {total}
+            {shownTotal}
           </span>
         </div>
         <button
@@ -87,7 +96,7 @@ export function TotalBar({
             'absolute top-1/2 right-0 flex size-14 -translate-y-1/2 flex-col items-center justify-center rounded-full border-[3px] border-cloud bg-cloud-2 float-cart md:size-[76px] md:gap-0.5 md:border-4 desk:size-24 desk:gap-1',
             tone,
             canOrder
-              ? 'transition-[translate] hover:-translate-y-[calc(50%+1px)] active:-translate-y-[calc(50%-1px)]'
+              ? 'pressable hover:-translate-y-[calc(50%+1px)] active:-translate-y-[calc(50%-1px)]'
               : 'cursor-not-allowed',
           )}
         >

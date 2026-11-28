@@ -34,16 +34,19 @@ export function Chip({
 
 /**
  * Selectable chip classes. Selected = cloud + shadow-md + ink 500; not selected = no surface,
- * muted text (DESIGN.md §6 category rail). Also used for links with aria-current.
+ * muted text (DESIGN.md §6 category rail). Also used for links with aria-current. The cloud pill is
+ * a `depth-chip` layer that fades in on hover and stays while selected (aria-pressed /
+ * aria-current), so changing state fades instead of jumping (M5.4 polish). In a tab group the
+ * pill gives way to a sliding TabIndicator (`data-tab`).
  */
 export function chipClasses({ selected, className }: { selected: boolean; className?: string }) {
   return cn(
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm',
-    'transition-[translate,box-shadow,color,background-color]',
+    'relative inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm',
+    'pressable depth depth-chip',
     'disabled:cursor-not-allowed disabled:opacity-50',
     selected
-      ? 'bg-cloud font-medium text-ink float-md'
-      : 'text-muted not-disabled:hover:bg-cloud not-disabled:hover:text-ink not-disabled:hover:float-sm not-disabled:active:translate-y-px',
+      ? 'font-medium text-ink'
+      : 'text-muted not-disabled:hover:text-ink not-disabled:active:translate-y-px',
     className,
   );
 }

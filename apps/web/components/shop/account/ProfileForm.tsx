@@ -3,11 +3,12 @@
 import { LOCALES, type UserProfile } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { FormAlert } from '@/components/ui/FormAlert';
-import { Input, Select } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Dropdown';
+import { Input } from '@/components/ui/Input';
 import { Panel } from '@/components/ui/Panel';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -64,6 +65,7 @@ function ProfileForm({ user }: { user: UserProfile }) {
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors, isDirty },
   } = useForm<ProfileFormValues, unknown, ProfileFormOutput>({
     resolver: zodFormResolver(profileFormSchema),
@@ -106,13 +108,24 @@ function ProfileForm({ user }: { user: UserProfile }) {
       </div>
       <Field label={t('language')} hint={t('languageHint')} error={fieldError(errors.locale)}>
         {(props) => (
-          <Select {...props} {...register('locale')}>
-            {LOCALES.map((option) => (
-              <option key={option} value={option}>
-                {tLanguage(`name.${option}`)}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            control={control}
+            name="locale"
+            render={({ field }) => (
+              <Select
+                {...props}
+                ref={field.ref}
+                name={field.name}
+                value={field.value}
+                onBlur={field.onBlur}
+                onChange={field.onChange}
+                options={LOCALES.map((option) => ({
+                  value: option,
+                  label: tLanguage(`name.${option}`),
+                }))}
+              />
+            )}
+          />
         )}
       </Field>
       <div className="flex justify-end">

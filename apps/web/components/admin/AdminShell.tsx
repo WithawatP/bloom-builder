@@ -23,6 +23,7 @@ import { useLogout } from '@/components/shop/use-logout';
 import { buttonClasses } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Modal } from '@/components/ui/Modal';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { Link, usePathname } from '@/i18n/navigation';
 import { useSession } from '@/lib/auth/use-session';
 import { cn } from '@/lib/cn';
@@ -51,8 +52,16 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('Admin.nav');
   const pathname = usePathname();
   const current = activeKey(pathname);
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLUListElement>(
+    current,
+    'rounded-full bg-cloud shadow-sm',
+  );
   return (
-    <ul className="flex flex-col gap-1">
+    <ul ref={tabsRef} data-tabs={tabsState} className="relative flex flex-col gap-1">
+      {/* Decorative: the pill that slides to the current section (M5.4 polish). */}
+      <li aria-hidden className="contents">
+        {tabsIndicator}
+      </li>
       {NAV.map(({ key, href, icon: Icon }) => {
         const active = key === current;
         return (
@@ -60,12 +69,15 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             <Link
               href={href}
               onClick={onNavigate}
+              data-tab={key}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex min-h-11 items-center gap-3 rounded-full px-4 text-sm transition-[background-color,color,box-shadow]',
+                'relative flex min-h-11 items-center gap-3 rounded-full px-4 text-sm',
+                // Admin is flat (DESIGN.md §9): sm, no lift; hover = a faint cloud fill.
+                'pressable depth [--depth-inset:none] [--depth-rest:none]',
                 active
-                  ? 'bg-cloud font-medium text-ink shadow-sm'
-                  : 'text-muted hover:bg-cloud/70 hover:text-ink',
+                  ? 'font-medium text-ink [--depth-raised:var(--shadow-sm)] [--depth-raised-bg:var(--color-cloud)]'
+                  : 'text-muted [--depth-raised:none] [--depth-raised-bg:rgb(253_250_245/0.7)] hover:text-ink',
               )}
             >
               <Icon aria-hidden strokeWidth={1.8} className="size-5 shrink-0" />
@@ -86,8 +98,15 @@ function RailLinks() {
   const t = useTranslations('Admin.nav');
   const pathname = usePathname();
   const current = activeKey(pathname);
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLUListElement>(
+    current,
+    'rounded-full bg-cloud shadow-sm',
+  );
   return (
-    <ul className="flex flex-col items-center gap-1.5">
+    <ul ref={tabsRef} data-tabs={tabsState} className="relative flex flex-col items-center gap-1.5">
+      <li aria-hidden className="contents">
+        {tabsIndicator}
+      </li>
       {NAV.map(({ key, href, icon: Icon }) => {
         const active = key === current;
         return (
@@ -95,13 +114,15 @@ function RailLinks() {
             <RailTip label={t(key)}>
               <Link
                 href={href}
+                data-tab={key}
                 aria-label={t(key)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex size-12 items-center justify-center rounded-full transition-[background-color,color,box-shadow]',
+                  'relative flex size-12 items-center justify-center rounded-full',
+                  'pressable depth [--depth-inset:none] [--depth-rest:none]',
                   active
-                    ? 'bg-cloud text-ink shadow-sm'
-                    : 'text-muted hover:bg-cloud/70 hover:text-ink',
+                    ? 'text-ink [--depth-raised:var(--shadow-sm)] [--depth-raised-bg:var(--color-cloud)]'
+                    : 'text-muted [--depth-raised:none] [--depth-raised-bg:rgb(253_250_245/0.7)] hover:text-ink',
                 )}
               >
                 <Icon aria-hidden strokeWidth={1.8} className="size-5" />
@@ -206,7 +227,8 @@ function AdminFrame({ children }: { children: ReactNode }) {
   if (user?.role !== 'admin') return <NotAdmin />;
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
+    // data-surface="admin": the same motion tokens, springs without overshoot (globals.css).
+    <div data-surface="admin" className="flex min-h-dvh flex-1 flex-col md:flex-row">
       <a
         href="#main"
         className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"

@@ -4,6 +4,7 @@ import { LOCALES, type Locale } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { useTabIndicator } from '@/components/ui/TabIndicator';
 import { cn } from '@/lib/cn';
 
 /** Segmented th/en switch. Keeps the current page and query string. */
@@ -13,6 +14,10 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [tabsRef, tabsState, tabsIndicator] = useTabIndicator<HTMLDivElement>(
+    locale,
+    'rounded-full bg-cloud float-sm',
+  );
 
   function switchTo(next: Locale) {
     if (next === locale) return;
@@ -23,11 +28,14 @@ export function LanguageSwitcher({ className }: { className?: string }) {
 
   return (
     <div
+      ref={tabsRef}
+      data-tabs={tabsState}
       role="group"
       aria-label={t('label')}
       aria-busy={isPending || undefined}
-      className={cn('inline-flex rounded-full bg-cloud-2 p-1', className)}
+      className={cn('relative inline-flex rounded-full bg-cloud-2 p-1', className)}
     >
+      {tabsIndicator}
       {LOCALES.map((option) => {
         const selected = option === locale;
         return (
@@ -35,11 +43,16 @@ export function LanguageSwitcher({ className }: { className?: string }) {
             key={option}
             type="button"
             lang={option}
+            data-tab={option}
             aria-pressed={selected}
             onClick={() => switchTo(option)}
             className={cn(
-              'min-h-11 min-w-12 rounded-full px-3 text-sm transition-[box-shadow,color,background-color]',
-              selected ? 'bg-cloud font-medium text-ink float-sm' : 'text-muted hover:text-ink',
+              'relative min-h-11 min-w-12 rounded-full px-3 text-sm pressable depth',
+              // A cloud pill (sm: it sits in a cloud-2 tray) under the chosen language.
+              '[--depth-inset:none] [--depth-rest:none] [--depth-raised-bg:var(--color-cloud)]',
+              selected
+                ? 'font-medium text-ink [--depth-raised:var(--shadow-sm),var(--shadow-lift)]'
+                : 'text-muted [--depth-raised:none] [--depth-raised-bg:transparent] hover:text-ink',
             )}
           >
             {t(option)}

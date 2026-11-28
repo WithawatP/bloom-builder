@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { AccountControls } from '@/components/shop/AccountControls';
 import { BackButton } from '@/components/shop/BackButton';
 import { LanguageSwitcher } from '@/components/shop/LanguageSwitcher';
+import { SoundToggle } from '@/components/shop/SoundToggle';
 import { Link } from '@/i18n/navigation';
 import { routes } from '@/lib/routes';
 import { FlowerIcon } from './icons';
@@ -31,7 +32,7 @@ export function BuilderHeader() {
         <Link
           href={routes.home}
           aria-label={t('home')}
-          className="hidden size-[38px] shrink-0 place-items-center rounded-[14px] bg-cloud text-ink float-sm transition-[translate,box-shadow] hover:-translate-y-px hover:float-md desk:grid desk:size-11 desk:rounded-field"
+          className="hidden size-[38px] shrink-0 place-items-center relative rounded-[14px] bg-cloud text-ink depth pressable hover:-translate-y-px active:translate-y-px desk:grid desk:size-11 desk:rounded-field"
         >
           <FlowerIcon className="size-[19px] desk:size-[22px]" />
         </Link>
@@ -42,6 +43,7 @@ export function BuilderHeader() {
         <div className="hidden md:block">
           <LanguageSwitcher />
         </div>
+        <SoundToggle />
         <AccountControls loginTextOnPhones />
       </div>
     </header>

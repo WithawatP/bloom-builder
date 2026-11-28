@@ -33,34 +33,43 @@ function renderModal(locale: 'th' | 'en' = 'th') {
   );
 }
 
+/** Opens the dropdown named `label` and picks `option` (the shared Select, M5.4 polish). */
+function choose(label: string, option: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+}
+
+/** The value the form submits for `name` (the Select's hidden input). */
+const valueOf = (name: string) =>
+  document.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)?.value;
+
 describe('AddressFormModal cascade', () => {
   it('fills the postcode from province → district → subdistrict and labels by province', () => {
     renderModal('th');
-    const province = screen.getByLabelText(th.Address.province);
-    expect(screen.getByLabelText(th.Address.district)).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: th.Address.district })).toBeDisabled();
 
-    fireEvent.change(province, { target: { value: 'bangkok' } });
-    const district = screen.getByLabelText(th.Address.khet); // Bangkok → เขต
-    fireEvent.change(district, { target: { value: 'เขตวัฒนา' } });
-    const subdistrict = screen.getByLabelText(th.Address.khwaeng); // Bangkok → แขวง
-    fireEvent.change(subdistrict, { target: { value: 'แขวงคลองเตยเหนือ' } });
+    choose(th.Address.province, th.Province.bangkok);
+    expect(valueOf('province')).toBe('bangkok');
+    choose(th.Address.khet, 'เขตวัฒนา'); // Bangkok → เขต
+    choose(th.Address.khwaeng, 'แขวงคลองเตยเหนือ'); // Bangkok → แขวง
 
     expect(screen.getByLabelText(th.Address.postcode)).toHaveValue('10110');
 
     // Changing the province clears everything below it.
-    fireEvent.change(province, { target: { value: 'pathum_thani' } });
-    expect(screen.getByLabelText(th.Address.amphoe)).toHaveValue('');
-    expect(screen.getByLabelText(th.Address.tambon)).toBeDisabled();
+    choose(th.Address.province, th.Province.pathum_thani);
+    expect(screen.getByRole('combobox', { name: th.Address.amphoe })).toBeEnabled();
+    expect(valueOf('district')).toBe('');
+    expect(screen.getByRole('combobox', { name: th.Address.tambon })).toBeDisabled();
     expect(screen.getByLabelText(th.Address.postcode)).toHaveValue('');
   });
 
   it('shows English names but keeps the Thai value', () => {
     renderModal('en');
-    fireEvent.change(screen.getByLabelText(en.Address.province), { target: { value: 'bangkok' } });
-    const district = screen.getByLabelText(en.Address.khet);
-    const option = screen.getByRole('option', { name: 'Watthana' });
-    expect(option).toHaveValue('เขตวัฒนา');
-    fireEvent.change(district, { target: { value: 'เขตวัฒนา' } });
-    expect(screen.getByRole('option', { name: 'Khlong Toei Nuea' })).toHaveValue('แขวงคลองเตยเหนือ');
+    choose(en.Address.province, en.Province.bangkok);
+    choose(en.Address.khet, 'Watthana');
+    expect(valueOf('district')).toBe('เขตวัฒนา');
+    choose(en.Address.khwaeng, 'Khlong Toei Nuea');
+    expect(valueOf('subdistrict')).toBe('แขวงคลองเตยเหนือ');
+    expect(screen.getByLabelText(en.Address.postcode)).toHaveValue('10110');
   });
 });

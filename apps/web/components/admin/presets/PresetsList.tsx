@@ -37,8 +37,17 @@ import {
 } from '../ui';
 import { useUrlState } from '../use-url-state';
 import { PresetStatus } from './PresetStatus';
+import { useLingering } from '@/lib/motion/use-lingering';
 
-function RenameModal({ preset, onClose }: { preset: AdminPreset; onClose: () => void }) {
+function RenameModal({
+  preset,
+  onClose,
+  open = true,
+}: {
+  preset: AdminPreset;
+  onClose: () => void;
+  open?: boolean;
+}) {
   const t = useTranslations('Admin.presets');
   const toast = useToast();
   const errorText = useErrorText();
@@ -63,7 +72,7 @@ function RenameModal({ preset, onClose }: { preset: AdminPreset; onClose: () => 
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       title={t('renameTitle')}
       description={t('renameBody', { owner: preset.owner.name })}
@@ -119,6 +128,7 @@ export function PresetsList() {
   const { data, error, refetch, isPending } = useAdminPresets(query);
   const remove = useDeleteAdminPreset();
   const [renaming, setRenaming] = useState<AdminPreset | null>(null);
+  const renameShown = useLingering(renaming);
   const [deleting, setDeleting] = useState<AdminPreset | null>(null);
   const owner = customerId ? data?.items[0]?.owner : undefined;
 
@@ -255,7 +265,13 @@ export function PresetsList() {
         </>
       )}
 
-      {renaming && <RenameModal preset={renaming} onClose={() => setRenaming(null)} />}
+      {renameShown && (
+        <RenameModal
+          open={renaming !== null}
+          preset={renameShown}
+          onClose={() => setRenaming(null)}
+        />
+      )}
       <ConfirmModal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
