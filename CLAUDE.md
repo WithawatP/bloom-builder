@@ -48,6 +48,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 8. Mobile first: design for a 375px width first, then scale up.
 9. Delivery is only to `bangkok` and `pathum_thani`.
 10. The shop name customers see is `BRAND_NAME` ("manydokk") from `@bloom-builder/shared`; translation files write `{brand}` (filled once in `apps/web/i18n/request.ts`), emails use the constant. Internal names (`@bloom-builder/*`, databases, `bb_refresh`, `bb_*` keys, `BB-` order numbers) stay.
+11. **Never open, print or copy values from `.env*` files** (`.env.example` is fine). To check a secret, grep for its pattern only (e.g. `grep -c '^BREVO_API_KEY=.\+' apps/api/.env`), never output the value.
 
 ## Conventions
 - TypeScript strict. No `any` without a comment explaining why.
