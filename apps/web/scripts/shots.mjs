@@ -8,7 +8,8 @@
 //   pnpm shots -- --query=toneMapping=aces   extra query for every shot (debug flags)
 //   pnpm shots -- --ribbons            ribbon colour candidates on white, pink and black paper
 //   pnpm shots -- --fps                frames per second, desktop and mobile (fps.json)
-//   pnpm shots -- --m65                M6.5 flower models: six of each kind, mixed, small, three roses
+//   pnpm shots -- --m65                M6.5 flower models: six of each kind, mixed, small, three roses,
+//                                      carnations next to roses
 //                                      (desktop + 375px phone); --m65=rose,daisy for some kinds
 //
 // Uses the running web dev server (SHOTS_URL / --url, default http://localhost:3000) or starts
@@ -245,6 +246,20 @@ function m65Shots(kinds) {
         [4, FLOWERS.roseWhite],
         [5, FLOWERS.rosePink],
       ),
+    }),
+    // Round 2: carnations and pink roses side by side must read as two different flowers.
+    ...both('m65-carnation-rose-6', {
+      stems: stems(
+        [0, FLOWERS.carnation],
+        [1, FLOWERS.rosePink],
+        [2, FLOWERS.rosePink],
+        [3, FLOWERS.carnation],
+        [4, FLOWERS.carnation],
+        [5, FLOWERS.rosePink],
+      ),
+    }),
+    ...both('m65-carnation-rose-2', {
+      stems: stems([3, FLOWERS.carnation], [0, FLOWERS.rosePink]),
     }),
     { name: 'm65-mixed-6-paper-white', viewport: DESKTOP, stems: MIXED, paper: PAPERS.white },
     { name: 'm65-mixed-6-paper-black', viewport: DESKTOP, stems: MIXED, paper: PAPERS.black },
