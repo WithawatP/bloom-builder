@@ -1,6 +1,12 @@
 'use client';
 
-import { type Locale, type Option, OPTION_TYPES, type OptionType } from '@bloom-builder/shared';
+import {
+  type Locale,
+  type Option,
+  OPTION_TYPES,
+  type OptionType,
+  seedPalette,
+} from '@bloom-builder/shared';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
@@ -45,7 +51,7 @@ function OptionFormModal({
   const remove = useDeleteOption();
   const [nameTh, setNameTh] = useState(option?.name.th ?? '');
   const [nameEn, setNameEn] = useState(option?.name.en ?? '');
-  const [color, setColor] = useState(option?.colorHex ?? '#f1e8d8');
+  const [color, setColor] = useState(option?.colorHex ?? seedPalette.papers.cream);
   const [price, setPrice] = useState(option ? bahtFromSatang(option.priceSatang) : '0');
   const [isActive, setIsActive] = useState(option?.isActive ?? true);
   const [errors, setErrors] = useState<

@@ -72,7 +72,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                 'pressable depth [--depth-inset:none] [--depth-rest:none]',
                 active
                   ? 'font-medium text-ink [--depth-raised:var(--shadow-sm)] [--depth-raised-bg:var(--color-cloud)]'
-                  : 'text-muted [--depth-raised:none] [--depth-raised-bg:rgb(253_250_245/0.7)] hover:text-ink',
+                  : 'text-muted [--depth-raised:none] [--depth-raised-bg:color-mix(in_srgb,var(--color-cloud)_70%,transparent)] hover:text-ink',
               )}
             >
               <Icon aria-hidden strokeWidth={1.8} className="size-5 shrink-0" />
@@ -117,7 +117,7 @@ export function RailLinks() {
                   'pressable depth [--depth-inset:none] [--depth-rest:none]',
                   active
                     ? 'text-ink [--depth-raised:var(--shadow-sm)] [--depth-raised-bg:var(--color-cloud)]'
-                    : 'text-muted [--depth-raised:none] [--depth-raised-bg:rgb(253_250_245/0.7)] hover:text-ink',
+                    : 'text-muted [--depth-raised:none] [--depth-raised-bg:color-mix(in_srgb,var(--color-cloud)_70%,transparent)] hover:text-ink',
                 )}
               >
                 <Icon aria-hidden strokeWidth={1.8} className="size-5" />

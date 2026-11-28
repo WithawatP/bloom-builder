@@ -30,6 +30,7 @@ import { EditModal, DeleteModal } from './CustomerModals';
 export function CustomerDetail({ id }: { id: string }) {
   const t = useTranslations('Admin.customerDetail');
   const tProvince = useTranslations('Province');
+  const tLanguage = useTranslations('Language.name');
   const locale = useLocale() as Locale;
   const toast = useToast();
   const errorText = useErrorText();
@@ -131,7 +132,7 @@ export function CustomerDetail({ id }: { id: string }) {
           <dl className="flex flex-col gap-2">
             <DetailRow label={t('email')}>{c.email}</DetailRow>
             <DetailRow label={t('phone')}>{c.phone ?? '—'}</DetailRow>
-            <DetailRow label={t('language')}>{c.locale === 'th' ? 'ไทย' : 'English'}</DetailRow>
+            <DetailRow label={t('language')}>{tLanguage(c.locale)}</DetailRow>
           </dl>
         </AdminPanel>
         <AdminPanel title={t('addresses', { count: c.addresses.length })}>

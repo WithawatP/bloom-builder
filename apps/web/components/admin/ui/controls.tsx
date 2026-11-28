@@ -83,7 +83,7 @@ export function Swatch({ color, className }: { color: string | null; className?:
     <span
       aria-hidden
       className={cn(
-        'inline-block size-4 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(74,50,38,0.15)]',
+        'inline-block size-4 shrink-0 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ink)_15%,transparent)]',
         className,
       )}
       style={{ backgroundColor: color ?? 'transparent' }}
