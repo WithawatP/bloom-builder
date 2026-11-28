@@ -3,8 +3,6 @@
 import {
   type CatalogFlower,
   type CatalogResponse,
-  type Locale,
-  type LocalizedText,
   MAX_PRESETS_PER_USER,
   type Preset,
   type SlotIndex,
@@ -12,10 +10,9 @@ import {
   seedPalette,
 } from '@bloom-builder/shared';
 import { Pencil, Save, Trash2 } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Chip, type ChipDot } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { FlowerHead } from '@/components/ui/LowPolyFlower';
@@ -31,6 +28,7 @@ import { useDeletePreset, usePresets, useUpdatePreset } from '@/lib/queries/pres
 import { useBuilderStore } from '@/stores/builder-store';
 import { CartIcon } from '../icons';
 import { MoreHint, useMoreToTheRight } from '../MoreHint';
+import { PresetBadges } from './PresetBadges';
 import { PresetNameModal } from './PresetNameModal';
 
 /** Where each slot's head sits in the card's small 2-3-1 picture (viewBox 0 0 64 56). */
@@ -98,7 +96,6 @@ export interface PresetListProps {
 export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: PresetListProps) {
   const t = useTranslations('Presets');
   const tCommon = useTranslations('Common');
-  const locale = useLocale() as Locale;
   const toast = useToast();
   const errorText = useErrorText();
   const presets = usePresets();
@@ -112,7 +109,6 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
 
   const flowers = new Map((catalog?.flowers ?? []).map((f) => [f.id, f]));
   const list = presets.data ?? [];
-  const name = (text: LocalizedText | null, unknown: string) => text?.[locale] ?? unknown;
 
   async function rename(preset: Preset, next: string) {
     setRenameError(null);
@@ -197,40 +193,20 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
             variant === 'builder'
               ? // Mobile layout: one sideways row like the other tabs; desktop: a column.
                 '-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pt-1 pb-3 desk:mx-0 desk:flex-col desk:overflow-visible desk:px-0 desk:pb-1'
-              : 'grid gap-4 md:grid-cols-2',
+              : 'grid grid-cols-1 gap-4 md:grid-cols-2',
           )}
         >
           {list.map((preset) => {
             const { availability } = preset;
-            const statusDot: ChipDot =
-              availability.status === 'ok'
-                ? 'olive'
-                : availability.status === 'sold_out'
-                  ? 'danger'
-                  : 'salmon';
-            const statusText =
-              availability.status === 'ok'
-                ? t('status.ok')
-                : availability.status === 'sold_out'
-                  ? t('status.sold_out', {
-                      names: availability.soldOutFlowers
-                        .map((f) => name(f.name, t('unknownFlower')))
-                        .join(', '),
-                    })
-                  : t('status.discontinued', {
-                      names: [availability.paper, availability.ribbon]
-                        .filter((o) => o !== null)
-                        .map((o) => name(o.name, t('unknownOption')))
-                        .join(', '),
-                    });
             const compact = variant === 'builder';
             const saved = relativeTime(preset.updatedAt);
             const actions = (
-              <div className={cn('flex gap-2', !compact && 'mt-auto')}>
+              // Side by side when both labels fit, otherwise one per row (each ≥ 44px tall).
+              <div className={cn('flex flex-wrap gap-2', !compact && 'mt-auto')}>
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="flex-1"
+                  className="grow whitespace-nowrap"
                   disabled={!catalog && compact}
                   onClick={() => onOpen(preset)}
                 >
@@ -241,7 +217,7 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
                   <Button
                     variant="primary"
                     size="sm"
-                    className="flex-1"
+                    className="grow whitespace-nowrap"
                     icon={<CartIcon className="size-4" />}
                     disabled={(!catalog && compact) || availability.priceSatang === null}
                     aria-label={t('orderThisLabel', { name: preset.name })}
@@ -255,7 +231,10 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
             return (
               <li
                 key={preset.id}
-                className={cn(variant === 'builder' && 'w-[19rem] shrink-0 snap-start desk:w-auto')}
+                className={cn(
+                  'min-w-0',
+                  variant === 'builder' && 'w-[19rem] shrink-0 snap-start desk:w-auto',
+                )}
               >
                 <article
                   aria-label={preset.name}
@@ -264,12 +243,12 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
                     compact ? 'p-3' : 'p-3.5 md:p-4',
                   )}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-start gap-3">
                     <PresetPreview preset={preset} flowers={flowers} compact={compact} />
-                    {/* Three lines beside the picture: name + menu · price + state · stems + saved. */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="min-w-0 flex-1 truncate text-base leading-6 font-medium text-ink">
+                    {/* Beside the picture: name + menu · state badges · price · stems + saved. */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex items-start gap-2">
+                        <h3 className="line-clamp-2 min-w-0 flex-1 text-base leading-6 font-medium break-words text-ink">
                           {preset.name}
                         </h3>
                         <Menu
@@ -301,22 +280,20 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
                           ]}
                         />
                       </div>
-                      <div className="flex min-h-7 items-center justify-between gap-2">
-                        {availability.priceSatang === null ? (
-                          <p className="text-sm text-muted">{t('priceUnknown')}</p>
-                        ) : (
-                          <p className="flex shrink-0 items-baseline gap-1.5">
-                            <span className="text-xs text-muted">{t('priceToday')}</span>
-                            <span className="text-lg leading-7 font-semibold text-price tabular-nums">
-                              {formatBaht(availability.priceSatang)}
-                            </span>
-                          </p>
-                        )}
-                        <Chip dot={statusDot} className="min-w-0" title={statusText}>
-                          <span className="truncate">{statusText}</span>
-                        </Chip>
-                      </div>
-                      <p className="truncate text-xs text-muted tabular-nums">
+                      <PresetBadges availability={availability} />
+                      {availability.priceSatang === null ? (
+                        <p className="text-sm leading-7 whitespace-nowrap text-muted">
+                          {t('priceUnknown')}
+                        </p>
+                      ) : (
+                        <p className="flex flex-wrap items-baseline gap-x-1.5">
+                          <span className="text-xs text-muted">{t('priceToday')}</span>
+                          <span className="text-lg leading-7 font-semibold text-price tabular-nums">
+                            {formatBaht(availability.priceSatang)}
+                          </span>
+                        </p>
+                      )}
+                      <p className="text-xs text-muted tabular-nums">
                         {t('stems', { count: preset.stems.length })} ·{' '}
                         {t(`savedAgo.${saved.unit}`, { n: saved.n })}
                       </p>

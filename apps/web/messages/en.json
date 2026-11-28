@@ -242,8 +242,9 @@
     "priceUnknown": "No price today",
     "status": {
       "ok": "Ready",
-      "sold_out": "Sold out: {names}",
-      "discontinued": "No longer sold: {names}"
+      "discontinued": "{count, plural, one {# stem discontinued} other {# stems discontinued}}",
+      "sold_out": "{count, plural, one {# stem out of stock} other {# stems out of stock}}",
+      "wrap": "{which, select, paper {Paper discontinued} ribbon {Ribbon discontinued} other {Paper and ribbon discontinued}}"
     },
     "unknownFlower": "a flower no longer sold",
     "unknownOption": "an option no longer sold",
@@ -1121,12 +1122,6 @@
       "priceToday": "Price today",
       "updated": "Updated",
       "actions": "Actions",
-      "status": {
-        "ok": "Ready",
-        "sold_out": "Sold out: {names}",
-        "discontinued": "Discontinued: {names}"
-      },
-      "unknownItem": "(deleted)",
       "rename": "Rename",
       "renameTitle": "Rename preset",
       "renameBody": "Belongs to {owner}",

@@ -194,7 +194,7 @@ describe('presets (e2e)', () => {
     ).body as Preset;
     expect(created.availability.status).toBe('sold_out');
     expect(created.availability.soldOutFlowers).toEqual([
-      { flowerId: lily.id, name: lily.name, needed: 2, available: 0 },
+      { flowerId: lily.id, reason: 'sold_out', name: lily.name, needed: 2, available: 0 },
     ]);
     // Only the tulip would load.
     const base =
@@ -233,7 +233,7 @@ describe('presets (e2e)', () => {
       await options.updateOne({ _id: new Types.ObjectId(ribbon.id) }, { $set: { isActive: true } });
     }
 
-    // A flower taken off sale (soft-deleted) counts as sold out, still named.
+    // A flower taken off sale (soft-deleted) counts as sold out, still named, reason discontinued.
     const flowers = ctx.connection.collection('flowers');
     const daisy = flower('daisy');
     const withDaisy = (
@@ -250,7 +250,15 @@ describe('presets (e2e)', () => {
       const gone = (await as(alice).get(`/me/presets/${withDaisy.id}`).expect(200)).body as Preset;
       expect(gone.availability).toMatchObject({
         status: 'sold_out',
-        soldOutFlowers: [{ flowerId: daisy.id, name: daisy.name, needed: 1, available: 0 }],
+        soldOutFlowers: [
+          {
+            flowerId: daisy.id,
+            reason: 'discontinued',
+            name: daisy.name,
+            needed: 1,
+            available: 0,
+          },
+        ],
         priceSatang: null,
       });
     } finally {

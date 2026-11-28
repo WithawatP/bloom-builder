@@ -99,7 +99,12 @@ export function DataTable({
       role="region"
       aria-label={label}
       tabIndex={0}
-      className={cn('@container overflow-x-auto rounded-card bg-cloud shadow-sm', className)}
+      // `relative`: an absolutely placed child (a header's sr-only label) is clipped by this scroller
+      // instead of widening the page on a phone (issue #9).
+      className={cn(
+        'relative @container overflow-x-auto rounded-card bg-cloud shadow-sm',
+        className,
+      )}
     >
       <table className="w-full border-collapse text-sm" style={{ minWidth }}>
         {children}

@@ -37,7 +37,7 @@ import {
   Td,
   Th,
 } from '../ui';
-import { PresetStatus } from '../presets/PresetStatus';
+import { PresetBadges } from '@/components/builder/presets/PresetBadges';
 import { useLingering } from '@/lib/motion/use-lingering';
 
 function EditModal({
@@ -416,7 +416,7 @@ export function CustomerDetail({ id }: { id: string }) {
       {c.presets.length === 0 ? (
         <p className="text-sm text-muted">{t('noPresets')}</p>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {c.presets.map((p) => (
             <li
               key={p.id}
@@ -424,9 +424,9 @@ export function CustomerDetail({ id }: { id: string }) {
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="truncate text-sm font-medium">{p.name}</span>
-                <PresetStatus availability={p.availability} />
+                <PresetBadges availability={p.availability} />
               </div>
-              <span className="text-sm tabular-nums">
+              <span className="shrink-0 text-sm whitespace-nowrap tabular-nums">
                 {p.availability.priceSatang === null ? '—' : formatBaht(p.availability.priceSatang)}
               </span>
             </li>

@@ -284,7 +284,7 @@ export function OptionsManager() {
       ) : !data ? (
         <TableSkeleton />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {OPTION_TYPES.map((type) => (
             <OptionGroup key={type} type={type} options={data.filter((o) => o.type === type)} />
           ))}
