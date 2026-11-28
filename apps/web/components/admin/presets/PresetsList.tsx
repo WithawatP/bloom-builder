@@ -36,7 +36,7 @@ import {
   Th,
 } from '../ui';
 import { useUrlState } from '../use-url-state';
-import { PresetStatus } from './PresetStatus';
+import { PresetBadges } from '@/components/builder/presets/PresetBadges';
 import { useLingering } from '@/lib/motion/use-lingering';
 
 function RenameModal({
@@ -214,7 +214,7 @@ export function PresetsList() {
                     </div>
                   </Td>
                   <Td>
-                    <PresetStatus availability={p.availability} />
+                    <PresetBadges availability={p.availability} />
                   </Td>
                   <Td className="text-right tabular-nums">
                     {p.availability.priceSatang === null

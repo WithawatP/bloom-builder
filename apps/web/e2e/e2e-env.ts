@@ -57,3 +57,14 @@ export function seedAdmin(): { email: string; password: string } {
     throw new Error('Set SEED_ADMIN_EMAIL/PASSWORD in apps/api/.env for e2e');
   return { email: email.toLowerCase(), password };
 }
+
+/**
+ * A seeded demo customer with orders (`seed --demo-orders`, which the e2e api runs; password =
+ * SEED_CUSTOMER_PASSWORD in apps/api/.env).
+ */
+export function demoCustomer(): { email: string; password: string } {
+  const devEnv = existsSync(API_ENV_FILE) ? parseEnv(readFileSync(API_ENV_FILE, 'utf8')) : {};
+  const password = process.env.SEED_CUSTOMER_PASSWORD ?? devEnv.SEED_CUSTOMER_PASSWORD;
+  if (!password) throw new Error('Set SEED_CUSTOMER_PASSWORD in apps/api/.env for e2e');
+  return { email: 'demo-ploy@bloom-builder.local', password };
+}

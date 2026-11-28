@@ -62,9 +62,17 @@ export const updatePresetRequestSchema = createPresetRequestSchema
   .refine((body) => Object.keys(body).length > 0, 'Nothing to update');
 export type UpdatePresetRequest = z.input<typeof updatePresetRequestSchema>;
 
+/**
+ * Why a flower of a preset cannot be added: `discontinued` — no longer sold (inactive, soft-deleted
+ * or gone); `sold_out` — still sold, but not enough sellable stock today.
+ */
+export const PRESET_FLOWER_ISSUE_REASONS = ['discontinued', 'sold_out'] as const;
+export type PresetFlowerIssueReason = (typeof PRESET_FLOWER_ISSUE_REASONS)[number];
+
 /** A flower of the preset that cannot be added as saved today. */
 export const presetFlowerIssueSchema = z.object({
   flowerId: objectIdSchema,
+  reason: z.enum(PRESET_FLOWER_ISSUE_REASONS),
   /** null when the flower no longer exists at all. */
   name: localizedTextSchema(100).nullable(),
   /** Stems of it in the preset. */

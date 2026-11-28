@@ -242,8 +242,9 @@
     "priceUnknown": "ยังคิดราคาไม่ได้",
     "status": {
       "ok": "พร้อมสั่ง",
-      "sold_out": "ดอกหมด: {names}",
-      "discontinued": "เลิกขายแล้ว: {names}"
+      "discontinued": "เลิกขายแล้ว {count} ดอก",
+      "sold_out": "หมดชั่วคราว {count} ดอก",
+      "wrap": "{which, select, paper {กระดาษเลิกขายแล้ว} ribbon {โบว์เลิกขายแล้ว} other {กระดาษและโบว์เลิกขายแล้ว}}"
     },
     "unknownFlower": "ดอกที่ไม่มีขายแล้ว",
     "unknownOption": "ตัวเลือกที่ไม่มีขายแล้ว",
@@ -1121,12 +1122,6 @@
       "priceToday": "ราคาวันนี้",
       "updated": "แก้ไขล่าสุด",
       "actions": "จัดการ",
-      "status": {
-        "ok": "พร้อมสั่ง",
-        "sold_out": "ดอกหมด: {names}",
-        "discontinued": "เลิกขาย: {names}"
-      },
-      "unknownItem": "(ถูกลบแล้ว)",
       "rename": "เปลี่ยนชื่อ",
       "renameTitle": "เปลี่ยนชื่อ Preset",
       "renameBody": "ของ {owner}",

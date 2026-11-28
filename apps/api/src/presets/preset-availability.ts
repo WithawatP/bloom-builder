@@ -53,7 +53,13 @@ export function presetAvailability(input: AvailabilityInput): PresetAvailability
     const loads = Math.min(count, available);
     for (let i = 0; i < loads; i++) loadedPrices.push(flower!.pricePerStemSatang);
     if (loads < count) {
-      soldOutFlowers.push({ flowerId, name: flower?.name ?? null, needed: count, available });
+      soldOutFlowers.push({
+        flowerId,
+        reason: flower?.sold ? 'sold_out' : 'discontinued',
+        name: flower?.name ?? null,
+        needed: count,
+        available,
+      });
     }
   }
 
