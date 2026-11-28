@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { E2E_API_PORT, E2E_API_URL, E2E_WEB_URL, e2eMongoUri, seedAdmin } from './e2e/e2e-env';
 
@@ -9,9 +11,9 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts', // e2e/*.test.ts are vitest unit tests
   globalSetup: './e2e/global-setup.ts',
-  // Outside apps/web: `next dev` watches its folder, and every test writes a trace here — inside
-  // it, each write set off a rebuild that could remount the page under test (#5).
-  outputDir: '../../test-results/web',
+  // Outside the repo: `next dev` (Turbopack) watches the whole workspace, and every test writes a
+  // trace — inside it, each write set off a rebuild that could remount the page under test (#5).
+  outputDir: join(tmpdir(), 'bloom-builder-e2e'),
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
