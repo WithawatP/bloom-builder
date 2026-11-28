@@ -49,6 +49,7 @@ import { orderPath, routes } from '@/lib/routes';
 import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
 import { AddressAddress, AddressPickerModal } from './AddressPicker';
 import { DeliveryTimeSheet } from './DeliveryTimeSheet';
+import { ErrorText } from '@/components/ui/ErrorText';
 
 type FieldName = 'addressId' | 'deliveryDate' | 'deliverySlot' | 'cardMessage';
 
@@ -476,17 +477,12 @@ function CheckoutForm({
                   <AddressAddress address={selected} />
                   {closedText && (
                     <div className="mt-2 flex flex-col gap-2 rounded-field bg-danger/10 p-3 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="flex items-start gap-1.5 text-[13px] text-danger">
-                        <CircleAlert
-                          aria-hidden
-                          strokeWidth={2}
-                          className="mt-0.5 size-4 shrink-0"
-                        />
+                      <ErrorText>
                         <span>
                           <span className="font-medium">{closedText}</span>
                           <span className="block text-ink">{t('address.closedHint')}</span>
                         </span>
-                      </p>
+                      </ErrorText>
                       <Button
                         variant="secondary"
                         size="sm"
@@ -821,19 +817,17 @@ function LabelledSelect({
 
 function FieldError({ message, id }: { message: string; id?: string }) {
   return (
-    <p id={id} className="flex items-start gap-1.5 text-[13px] text-danger">
-      <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+    <ErrorText id={id}>
       <span>{message}</span>
-    </p>
+    </ErrorText>
   );
 }
 
 function ErrorLine({ message }: { message: string }) {
   return (
-    <p role="alert" className="flex items-start gap-1.5 text-sm text-danger">
-      <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+    <ErrorText role="alert" size="form">
       <span>{message}</span>
-    </p>
+    </ErrorText>
   );
 }
 
@@ -872,10 +866,9 @@ function ShortageAlert({ shortage }: { shortage: StockShortage[] }) {
   const locale = useLocale() as Locale;
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-field bg-cloud-2 p-4">
-      <p className="flex items-start gap-1.5 text-sm font-medium text-danger">
-        <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+      <ErrorText size="form" className="font-medium">
         {t('title')}
-      </p>
+      </ErrorText>
       <ul className="flex flex-col gap-1 text-sm text-ink">
         {shortage.map((s) => (
           <li key={s.flowerId}>

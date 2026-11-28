@@ -27,18 +27,10 @@ import { formatDateTime, formatMediumDate } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useAdminCustomer, useDeleteCustomer, useUpdateCustomer } from '@/lib/queries/admin';
 import { adminOrderPath, adminRoutes } from '@/lib/routes';
-import {
-  AdminPageHeader,
-  AdminPanel,
-  ConfirmModal,
-  DataTable,
-  DetailRow,
-  LoadError,
-  Td,
-  Th,
-} from '../ui';
+import { AdminPageHeader, AdminPanel, DataTable, DetailRow, LoadError, Td, Th } from '../ui';
 import { PresetBadges } from '@/components/builder/presets/PresetBadges';
 import { useLingering } from '@/lib/motion/use-lingering';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 function EditModal({
   customer,

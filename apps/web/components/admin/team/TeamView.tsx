@@ -28,8 +28,9 @@ import {
   useRevokeInvite,
   useTeam,
 } from '@/lib/queries/admin';
-import { AdminPageHeader, AdminPanel, ConfirmModal, LoadError, TableSkeleton } from '../ui';
+import { AdminPageHeader, AdminPanel, LoadError, TableSkeleton } from '../ui';
 import { useLingering } from '@/lib/motion/use-lingering';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 function InviteModal({ onClose, open = true }: { onClose: () => void; open?: boolean }) {
   const t = useTranslations('Admin.team');

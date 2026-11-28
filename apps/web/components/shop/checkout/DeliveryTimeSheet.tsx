@@ -6,13 +6,13 @@ import {
   type IsoDate,
   type Locale,
 } from '@bloom-builder/shared';
-import { CircleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/cn';
 import { formatShortDate, formatSlot } from '@/lib/format-date';
+import { ErrorText } from '@/components/ui/ErrorText';
 
 /**
  * Phones: delivery date and time slot in a bottom sheet (the same Modal as the "open preset"
@@ -114,12 +114,7 @@ export function DeliveryTimeSheet({
               </SheetRadio>
             ))}
           </div>
-          {needSlot && (
-            <p role="alert" className="flex items-start gap-1.5 text-[13px] text-danger">
-              <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
-              {t('slotRequired')}
-            </p>
-          )}
+          {needSlot && <ErrorText role="alert">{t('slotRequired')}</ErrorText>}
         </RadioRow>
       </div>
     </Modal>

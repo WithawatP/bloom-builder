@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { cn } from '@/lib/cn';
 import { IconButton } from './IconButton';
+import { SectionTitle } from './Heading';
 
 export interface ModalProps {
   open: boolean;
@@ -202,9 +203,7 @@ export function Modal({
         <div className="flex max-h-full w-full flex-col">
           <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-7 md:pt-6">
             <div className="flex flex-col gap-1 pt-2">
-              <h2 id={titleId} className="text-h2-sm font-medium md:text-xl">
-                {title}
-              </h2>
+              <SectionTitle id={titleId}>{title}</SectionTitle>
               {description && (
                 <p id={descriptionId} className="text-sm text-muted">
                   {description}

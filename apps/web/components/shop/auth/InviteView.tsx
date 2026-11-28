@@ -34,6 +34,7 @@ import {
 } from '@/lib/form/schemas';
 import { adminRoutes, routes } from '@/lib/routes';
 import { AuthCard } from './AuthCard';
+import { PageTitle } from '@/components/ui/Heading';
 
 function invalidReason(error: unknown): InviteInvalidReason | null {
   if (!isApiRequestError(error, ErrorCode.INVITE_INVALID)) return null;
@@ -260,7 +261,7 @@ export function InviteView() {
           <ShieldCheck strokeWidth={1.8} className="size-7" />
         </span>
         <div className="flex flex-col gap-2">
-          <h1 className="text-xl font-medium text-ink md:text-2xl">{t('title')}</h1>
+          <PageTitle>{t('title')}</PageTitle>
           <p className="text-sm leading-relaxed text-muted">{lead}</p>
         </div>
         {body}

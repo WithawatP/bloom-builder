@@ -24,7 +24,8 @@ import { isApiRequestError } from '@/lib/api';
 import { useErrorText } from '@/lib/errors';
 import { bahtFromSatang, satangFromBaht } from '@/lib/money';
 import { useCreateFlower, useDeleteFlower, useUpdateFlower } from '@/lib/queries/admin';
-import { BahtInput, ConfirmModal } from '../ui';
+import { BahtInput } from '../ui';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 /**
  * modelKeys to choose from: the Blender exports (AVAILABLE_MODELS + their colour aliases) and the

@@ -16,6 +16,7 @@ import { useErrorText } from '@/lib/errors';
 import { useAddresses, useDeleteAddress, useSetDefaultAddress } from '@/lib/queries/account';
 import { formatAddressLine } from '@bloom-builder/shared/thai-address';
 import { AddressFormModal } from './AddressFormModal';
+import { SectionTitle } from '@/components/ui/Heading';
 
 type Editor = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; address: Address };
 
@@ -52,9 +53,7 @@ export function AddressBook() {
     <section aria-labelledby="addresses-heading">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="addresses-heading" className="text-h2-sm font-medium md:text-xl">
-            {t('heading')}
-          </h2>
+          <SectionTitle id="addresses-heading">{t('heading')}</SectionTitle>
           {addresses.isSuccess && list.length > 0 && (
             <p className="text-xs text-muted">
               {t('count', { count: list.length, max: MAX_ADDRESSES_PER_USER })}

@@ -25,6 +25,7 @@ import {
   toChangePasswordRequest,
 } from '@/lib/form/schemas';
 import { useChangePassword } from '@/lib/queries/account';
+import { SectionTitle } from '@/components/ui/Heading';
 
 const EMPTY: ChangePasswordFormValues = {
   currentPassword: '',
@@ -42,9 +43,7 @@ export function ChangePasswordForm() {
   return (
     <>
       <Panel aria-labelledby="password-heading" className="max-md:hidden">
-        <h2 id="password-heading" className="text-h2-sm font-medium md:text-xl">
-          {t('passwordHeading')}
-        </h2>
+        <SectionTitle id="password-heading">{t('passwordHeading')}</SectionTitle>
         <p className="mt-1 mb-5 text-sm text-muted">{t('passwordLead')}</p>
         <PasswordForm />
       </Panel>

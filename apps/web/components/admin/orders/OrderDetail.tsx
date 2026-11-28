@@ -34,15 +34,8 @@ import {
   useUpdateOrderStatus,
 } from '@/lib/queries/admin';
 import { adminCustomerPath, adminFlowerPath, adminOrderPrintPath, adminRoutes } from '@/lib/routes';
-import {
-  AdminPageHeader,
-  AdminPanel,
-  ConfirmModal,
-  DetailRow,
-  LoadError,
-  Swatch,
-  usePersonName,
-} from '../ui';
+import { AdminPageHeader, AdminPanel, DetailRow, LoadError, Swatch, usePersonName } from '../ui';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 const OrderBouquetViewer = dynamic(() => import('./OrderBouquetViewer'), {
   ssr: false,

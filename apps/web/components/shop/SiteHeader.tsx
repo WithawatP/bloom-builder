@@ -15,6 +15,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { MobileNav } from './MobileNav';
 import { NAV_ITEMS } from './nav-items';
 import { SoundToggle } from './SoundToggle';
+import { SkipLink } from '@/components/ui/SkipLink';
 
 export function SiteHeader() {
   const t = useTranslations('Nav');
@@ -31,12 +32,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 bg-background">
-      <a
-        href="#main"
-        className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
-      >
-        {t('skipToContent')}
-      </a>
+      <SkipLink href="#main">{t('skipToContent')}</SkipLink>
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-1.5 px-4 md:h-[72px] md:gap-2 md:px-6 lg:px-11">
         {/* Phones: ← on every page but the home page. */}
         {pathname !== routes.home && <BackButton className="md:hidden" />}

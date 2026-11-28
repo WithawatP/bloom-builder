@@ -17,7 +17,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FormAlert } from '@/components/ui/FormAlert';
 import { FlowerHead } from '@/components/ui/LowPolyFlower';
 import { Menu } from '@/components/ui/Menu';
-import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
@@ -30,6 +29,7 @@ import { CartIcon } from '../icons';
 import { MoreHint, useMoreToTheRight } from '../MoreHint';
 import { PresetBadges } from './PresetBadges';
 import { PresetNameModal } from './PresetNameModal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 /** Where each slot's head sits in the card's small 2-3-1 picture (viewBox 0 0 64 56). */
 const PREVIEW_AT: Record<SlotIndex, [number, number]> = {
@@ -321,8 +321,9 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
       <ConfirmModal
         open={overwriting !== null}
         title={overwriting ? t('overwriteTitle', { name: overwriting.name }) : ''}
-        body={t('overwriteBody')}
+        description={t('overwriteBody')}
         confirmLabel={t('overwriteConfirm')}
+        danger={false}
         pending={update.isPending}
         onConfirm={() => overwriting && void overwrite(overwriting)}
         onClose={() => setOverwriting(null)}
@@ -330,55 +331,12 @@ export function PresetList({ catalog, onOpen, openLabel, onOrder, variant }: Pre
       <ConfirmModal
         open={deleting !== null}
         title={deleting ? t('deleteTitle', { name: deleting.name }) : ''}
-        body={t('deleteBody')}
+        description={t('deleteBody')}
         confirmLabel={t('deleteConfirm')}
-        danger
         pending={remove.isPending}
         onConfirm={() => deleting && void confirmDelete(deleting)}
         onClose={() => setDeleting(null)}
       />
     </>
-  );
-}
-
-function ConfirmModal({
-  open,
-  title,
-  body,
-  confirmLabel,
-  danger = false,
-  pending,
-  onConfirm,
-  onClose,
-}: {
-  open: boolean;
-  title: string;
-  body: string;
-  confirmLabel: string;
-  danger?: boolean;
-  pending: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  const tCommon = useTranslations('Common');
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={body}
-      size="sm"
-      dismissible={!pending}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={pending}>
-            {tCommon('cancel')}
-          </Button>
-          <Button variant={danger ? 'danger' : 'primary'} loading={pending} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    />
   );
 }

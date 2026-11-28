@@ -20,16 +20,9 @@ import {
   useReorderOptions,
   useUpdateOption,
 } from '@/lib/queries/admin';
-import {
-  AdminPageHeader,
-  AdminPanel,
-  BahtInput,
-  ConfirmModal,
-  LoadError,
-  Swatch,
-  TableSkeleton,
-} from '../ui';
+import { AdminPageHeader, AdminPanel, BahtInput, LoadError, Swatch, TableSkeleton } from '../ui';
 import { useLingering } from '@/lib/motion/use-lingering';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 function OptionFormModal({
   type,

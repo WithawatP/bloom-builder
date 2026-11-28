@@ -18,7 +18,6 @@ import {
 } from 'react';
 import { Select } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/cn';
@@ -323,64 +322,10 @@ export function Switch({
   );
 }
 
-/** Asks before something that cannot be undone. */
 /** A person's name, or "deleted customer" once the account was deleted (its orders stay, M5.2). */
 export function usePersonName(): (person: AdminPerson) => string {
   const t = useTranslations('Admin.common');
   return (person) => (person.deleted ? t('deletedCustomer') : person.name);
-}
-
-export function ConfirmModal({
-  open,
-  onClose,
-  title,
-  description,
-  confirmLabel,
-  onConfirm,
-  pending,
-  danger = true,
-  error,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  description?: string;
-  confirmLabel: string;
-  onConfirm: () => void;
-  pending?: boolean;
-  danger?: boolean;
-  error?: string | null;
-  children?: ReactNode;
-}) {
-  const t = useTranslations('Common');
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={description}
-      size="sm"
-      dismissible={!pending}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={pending}>
-            {t('cancel')}
-          </Button>
-          <Button variant={danger ? 'danger' : 'primary'} loading={pending} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      {children}
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
-    </Modal>
-  );
 }
 
 /** Baht input (forms take baht; the api stores satang). */

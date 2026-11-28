@@ -28,6 +28,7 @@ import { Link, usePathname } from '@/i18n/navigation';
 import { useSession } from '@/lib/auth/use-session';
 import { cn } from '@/lib/cn';
 import { adminRoutes, isActivePath, routes } from '@/lib/routes';
+import { SkipLink } from '@/components/ui/SkipLink';
 
 const NAV = [
   { key: 'dashboard', href: adminRoutes.dashboard, icon: LayoutDashboard },
@@ -229,12 +230,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
   return (
     // data-surface="admin": the same motion tokens, springs without overshoot (globals.css).
     <div data-surface="admin" className="flex min-h-dvh flex-1 flex-col md:flex-row">
-      <a
-        href="#main"
-        className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
-      >
-        {t('shell.skipToContent')}
-      </a>
+      <SkipLink href="#main">{t('shell.skipToContent')}</SkipLink>
 
       {/* Desktop and landscape tablets (≥ 1024px wide and landscape): the full 240px sidebar. */}
       <div className="hidden w-60 shrink-0 bg-cloud-2 desk:block print:hidden">

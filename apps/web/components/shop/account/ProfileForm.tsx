@@ -25,15 +25,16 @@ import {
   type ProfileFormValues,
 } from '@/lib/form/schemas';
 import { useMe, useUpdateMe } from '@/lib/queries/account';
+import { SectionTitle } from '@/components/ui/Heading';
 
 export function ProfileSection() {
   const t = useTranslations('Profile');
   const me = useMe();
   return (
     <Panel aria-labelledby="profile-heading">
-      <h2 id="profile-heading" className="mb-5 text-h2-sm font-medium md:text-xl">
+      <SectionTitle id="profile-heading" className="mb-5">
         {t('heading')}
-      </h2>
+      </SectionTitle>
       {me.data ? (
         // Remount when the saved profile changes so the form shows the new defaults.
         <ProfileForm key={me.data.updatedAt} user={me.data} />
