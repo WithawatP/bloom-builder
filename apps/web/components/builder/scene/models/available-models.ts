@@ -16,7 +16,7 @@ export const FLOWER_MODEL_VERSIONS: Readonly<Record<string, number>> = {
   peony: 1,
   daisy: 2,
   hydrangea: 2,
-  lily: 1,
+  lily: 2,
   sunflower: 1,
   carnation: 2,
   gypsophila: 2,
