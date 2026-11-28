@@ -516,7 +516,7 @@ POST   /admin/team/invites { email, locale } # มีคำเชิญเปิ
 POST   /admin/team/invites/:id/resend   DELETE /admin/team/invites/:id   # ไม่ใช่คำเชิญที่เปิดอยู่ = 404
 DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNER_PROTECTED · 409 ADMIN_LAST
 ```
-- Auth: access token อายุสั้น + refresh token ใน httpOnly cookie, hash รหัสผ่านด้วย argon2
+- Auth: access token อายุสั้น + refresh token ใน httpOnly cookie, hash รหัสผ่านด้วย argon2 · refresh หมุน token ทุกครั้ง ใช้ token เก่าซ้ำ = เพิกถอน session · **(M5.3, #4) ช่วงผ่อนผัน 10 วินาที** (`REFRESH_REUSE_GRACE_SECONDS`): token ที่เพิ่งถูกหมุนใช้ซ้ำได้ **ครั้งเดียว** ได้ token ใหม่ตัวเดิมกลับไป (jti ถัดไปคำนวณจาก HMAC ของ jti เดิม) — reload ที่ตัดคำตอบ refresh กลางทาง หรือสองคำขอชนกัน จึงไม่ logout · ครั้งที่สอง / เก่ากว่าหนึ่งรอบ / หลังหมดช่วง = เพิกถอนเหมือนเดิม · เว็บ refresh ทีละคำขอ (in-flight เดียวในแท็บ + Web Lock ข้ามแท็บ, `lib/auth/refresh-coordinator.ts`)
 - Error format เดียวกันทุก endpoint: `{ code, message, details? }` (`code` ใช้แปลข้อความ th/en ฝั่ง web)
 
 ---
