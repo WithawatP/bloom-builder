@@ -12,7 +12,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { cloneWithMaterials } from './clone-model';
 import { ProceduralFlower } from './ProceduralFlower';
-import { proceduralVariant, resolveFlowerModel } from './registry';
+import { resolveFlowerModel } from './registry';
 
 /**
  * Start fetching one flower's model (M6.5: models load only for flowers in the bouquet or on a
@@ -72,12 +72,12 @@ function GltfFlower({ url, colorHex }: { url: string; colorHex: string }) {
 }
 
 /**
- * The model for one flower: its Blender .glb when available, otherwise the procedural
- * placeholder (also shown while the .glb loads).
+ * The model for one flower: its Blender .glb when available, otherwise the generic stand-in (also
+ * shown while the .glb loads).
  */
 export function FlowerModel({ modelKey, colorHex }: { modelKey: string; colorHex: string }) {
   const source = resolveFlowerModel({ modelKey });
-  const fallback = <ProceduralFlower variant={proceduralVariant(modelKey)} color={colorHex} />;
+  const fallback = <ProceduralFlower color={colorHex} />;
   if (source.kind === 'procedural') return fallback;
   return (
     <Suspense fallback={fallback}>
