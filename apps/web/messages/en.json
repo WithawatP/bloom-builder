@@ -826,7 +826,6 @@
       "title": "Arrangement sheet",
       "hint": "Prints on one A4 page (the menu and buttons are left out)",
       "print": "Print",
-      "sheet": "Arrangement sheet · {brand}",
       "slot": "Slot {slot}",
       "snapshotAlt": "Bouquet",
       "flowers": "Flowers ({count, plural, one {# stem} other {# stems}})",

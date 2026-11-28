@@ -1,4 +1,4 @@
-import { BRAND_NAME, themeColors } from '@bloom-builder/shared';
+import { BRAND_EMAIL_LOGO, BRAND_NAME, themeColors } from '@bloom-builder/shared';
 import { BREVO_SEND_URL, BrevoEmailProvider } from './brevo-email.provider';
 import { EMAIL_KINDS } from './email-provider';
 import { EmailModule } from './email.module';
@@ -8,11 +8,17 @@ import { escapeHtml, renderEmail } from './templates';
 
 describe('email templates', () => {
   const link = 'http://localhost:3000/th/verify-email?token=abc&x=1';
+  const origin = 'http://localhost:3000';
 
   it('render every kind in th and en, with the link in html and text', () => {
     for (const kind of EMAIL_KINDS) {
       for (const locale of ['th', 'en'] as const) {
-        const email = renderEmail(kind, locale, { link, name: 'Malee', inviterName: 'Owner' });
+        const email = renderEmail(kind, locale, {
+          link,
+          origin,
+          name: 'Malee',
+          inviterName: 'Owner',
+        });
         expect(email.subject).toContain(BRAND_NAME);
         expect(email.html).toContain(`lang="${locale}"`);
         expect(email.html).toContain('token=abc&amp;x=1');
@@ -20,14 +26,26 @@ describe('email templates', () => {
         // Theme tokens only (DESIGN.md §2).
         expect(email.html).toContain(themeColors.ink);
         expect(email.html).toContain(themeColors.background);
+        // The PNG logo from the web origin; its alt text keeps the shop name when images are off.
+        expect(email.html).toContain(
+          `<img src="${origin}${BRAND_EMAIL_LOGO.path}" width="${BRAND_EMAIL_LOGO.width}" height="${BRAND_EMAIL_LOGO.height}" alt="${BRAND_NAME}"`,
+        );
       }
     }
-    expect(renderEmail('verify_email', 'th', { link, name: 'มาลี' }).text).toContain('สวัสดีคุณมาลี');
+    expect(renderEmail('verify_email', 'th', { link, origin, name: 'มาลี' }).text).toContain(
+      'สวัสดีคุณมาลี',
+    );
+  });
+
+  it('loads the logo from the origin without a doubled slash', () => {
+    const email = renderEmail('verify_email', 'en', { link, origin: 'https://shop.example/' });
+    expect(email.html).toContain(`src="https://shop.example${BRAND_EMAIL_LOGO.path}"`);
   });
 
   it('escapes names so a name cannot inject markup', () => {
     const email = renderEmail('admin_invite', 'en', {
       link,
+      origin,
       inviterName: '<script>alert(1)</script>',
     });
     expect(email.html).not.toContain('<script>');

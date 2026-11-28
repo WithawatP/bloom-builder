@@ -47,7 +47,12 @@ export class EmailService {
   /** Renders and sends one link email. 502 EMAIL_DELIVERY_FAILED when the provider fails. */
   async sendLink(input: SendLinkEmail): Promise<void> {
     const link = `${input.origin}/${input.locale}${LINK_PATHS[input.kind]}?token=${encodeURIComponent(input.token)}`;
-    const data: TemplateData = { link, name: input.name, inviterName: input.inviterName };
+    const data: TemplateData = {
+      link,
+      origin: input.origin,
+      name: input.name,
+      inviterName: input.inviterName,
+    };
     const rendered = renderEmail(input.kind, input.locale, data);
     try {
       await this.provider.send({

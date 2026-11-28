@@ -1,5 +1,6 @@
 export { Button, buttonClasses, type ButtonProps, type ButtonVariant } from './Button';
 export { Chip, ChipButton, chipClasses, type ChipDot } from './Chip';
+export { BrandMark } from './BrandMark';
 export { EmptyState } from './EmptyState';
 export { Field, type FieldControlProps } from './Field';
 export { FormAlert } from './FormAlert';

@@ -1,10 +1,12 @@
 // Email templates (M5.2): HTML + plain text in the recipient's language (th/en). Plain, readable on
-// a phone: one cream card, a heading, one paragraph, one ink pill button, the link written out for
-// clients that block buttons, and a short note. Colours come from the theme tokens (DESIGN.md §2)
+// a phone: the logo (a PNG from the web app, alt text = the shop name), one cream card, a heading,
+// one paragraph, one ink pill button, the link written out for clients that block buttons, and a
+// short note. Colours come from the theme tokens (DESIGN.md §2)
 // via @bloom-builder/shared; email clients ignore web fonts, so the stack falls back to the system
 // Thai/Latin faces.
 import {
   ADMIN_INVITE_TTL_DAYS,
+  BRAND_EMAIL_LOGO,
   BRAND_NAME as BRAND,
   EMAIL_VERIFY_TTL_HOURS,
   type Locale,
@@ -35,6 +37,8 @@ export interface TemplateData {
   /** Inviter's name (admin_invite). */
   inviterName?: string;
   link: string;
+  /** Web origin (one of WEB_ORIGIN) the logo image is loaded from. */
+  origin: string;
 }
 
 const COMMON = {
@@ -139,6 +143,9 @@ export function renderEmail(kind: EmailKind, locale: Locale, data: TemplateData)
   const common = COMMON[locale];
   const e = escapeHtml;
   const link = e(data.link);
+  // The logo is a PNG on the web app (Gmail shows no SVG). When images are blocked, its alt text
+  // shows the shop name in the same place, styled like the heading.
+  const logo = e(`${data.origin.replace(/\/+$/, '')}${BRAND_EMAIL_LOGO.path}`);
 
   const html = `<!doctype html>
 <html lang="${locale}">
@@ -153,8 +160,8 @@ export function renderEmail(kind: EmailKind, locale: Locale, data: TemplateData)
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.background};">
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-<tr><td style="padding:0 8px 16px;font-family:${FONT};font-size:16px;font-weight:500;color:${c.ink};">
-<span style="display:inline-block;width:12px;height:12px;border-radius:999px;background:${c.olive};vertical-align:middle;margin-right:8px;"></span>${BRAND}
+<tr><td style="padding:0 8px 16px;font-family:${FONT};font-size:20px;font-weight:500;line-height:${BRAND_EMAIL_LOGO.height}px;color:${c.ink};">
+<img src="${logo}" width="${BRAND_EMAIL_LOGO.width}" height="${BRAND_EMAIL_LOGO.height}" alt="${BRAND}" style="display:block;border:0;outline:none;text-decoration:none;font-family:${FONT};font-size:20px;font-weight:500;color:${c.ink};">
 </td></tr>
 <tr><td style="background:${c.cloud};border-radius:28px;padding:32px 24px;box-shadow:0 1px 2px rgba(110,80,50,.07),0 6px 14px rgba(110,80,50,.10);font-family:${FONT};color:${c.ink};">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.4;font-weight:500;color:${c.ink};">${e(copy.heading)}</h1>
