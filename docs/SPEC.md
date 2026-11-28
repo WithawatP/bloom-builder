@@ -359,7 +359,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 ### Performance
 - lazy-load หน้า builder (`dynamic(..., { ssr:false })`)
 - `dpr={[1, 2]}`, preload `useGLTF`, ใช้ instancing ถ้ามีดอกชนิดเดียวกันหลายก้าน
-- งบประมาณ: ดอกละ ≤ 2k triangles, ไฟล์ ≤ 150KB หลังบีบอัด (M6.5 ทำได้ ≤ 1,845 triangles / ≤ 34 KB), ใบแซม ≤ 600 triangles / ≤ 60KB, เมฆ ≤ 1,500 triangles / ≤ 80KB, ทั้งฉาก ≤ 3MB · ช่อ 6 ก้าน (M6.5: ดอกคละชนิด + ใบแซม 7 + กระดาษ/โบว์ + เมฆ) ทั้งฉาก ≈ 10–17k triangles (พีโอนี 6 ดอกมากสุด)
+- งบประมาณ: ดอกละ ≤ 3,000 triangles, ไฟล์ ≤ 80KB หลังบีบอัด (M6.5 รอบ 2 ทำได้ ≤ 1,550 triangles / ≤ 27 KB), ใบแซม ≤ 600 triangles / ≤ 60KB, เมฆ ≤ 1,500 triangles / ≤ 80KB, ทั้งฉาก ≤ 3MB · ช่อ 6 ก้าน (M6.5: ดอกคละชนิด + ใบแซม 7 + กระดาษ/โบว์ + เมฆ) ทั้งฉาก ≈ 7.6–15k triangles (พีโอนี 6 ดอกมากสุด)
 - (M6.5) **โหลดโมเดลดอกเฉพาะที่ใช้**: ไม่ preload ทุกดอกตอนเปิดหน้า · ดอกในช่อโหลดพร้อมช่อ · การ์ดดอกที่เลื่อนเข้าจอบอก `wantFlowerModel` (`lib/builder/model-prefetch.ts`) แล้วฉากโหลดตอนเบราว์เซอร์ว่าง (`FlowerModelPrefetch`) · hero หน้าแรกโหลดเฉพาะดอกในช่อของมัน
 - (M6.5) ไฟล์ดอกมี version ในชื่อ (`flower_rose.v1.glb`) → Next ส่ง `Cache-Control: immutable` 1 ปี (`next.config.ts`) · แก้โมเดลแล้วขึ้น version ใหม่
 
@@ -378,7 +378,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 | ขนาด | ก้านยาว `flower.stemLength`, หัวดอกอยู่ในทรงกลมรัศมี `flower.headRadius` สูงไม่เกิน `flower.headHeight` — ค่าจริงอยู่ใน `bouquet-layout.json` (ดูข้อ "ดอกไม้" ด้านล่าง) |
 | Shading | flat shading, low poly |
 | วัสดุ | `Petal` (เปลี่ยนสีตาม `colorHex`) · `Stem` · `Leaf` · `Center` (ไม่บังคับ สีคงที่ต่อดอก) — ใน .blend ชื่อ `Petal.<kind>`/`Center.<kind>` (`export.py` ตัดท้าย) · COLOR_0 = AO |
-| Triangles | ≤ 2,000 ต่อดอก |
+| Triangles | ≤ 3,000 ต่อดอก · ไฟล์ ≤ 80KB |
 | Export | glTF Binary (.glb) แล้วบีบด้วย `pnpm models:compress` (meshopt) · `pnpm models:check` ตรวจ |
 
 **Style guide** (ให้ทุกดอกดูเป็นชุดเดียวกัน): โทนพาสเทลอิ่มตัวปานกลาง, ใบไม้สีเขียวโทนเดียวกันทุกดอก, กลีบเป็นแผ่นเหลี่ยมพับ ไม่โค้งมน
@@ -393,7 +393,9 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 **ดอกไม้ (`flower_<kind>.v<n>.glb`)** — `assets/blender/scripts/build_flower.py` (ทิวลิป) + `flower_<kind>.py` ต่อดอก (M6.5: กุหลาบ พีโอนี เดซี่ ไฮเดรนเยีย ลิลลี่ ทานตะวัน คาร์เนชั่น ยิปโซ) บนชิ้นส่วนร่วม `flower_kit.py` / `flower_parts.py` → `flowers.blend` · แต่ละดอกตรวจตัวเองตอน build (งบ วัสดุ origin หัวในทรงกลม ใบจาก `modelLeafBase` ปลายใบ ระยะใบ **และวางทุกช่องทั้ง 2 ขนาดแล้วไม่ทะลุกระดาษ**) · `render_flowers.py` render รูปการ์ด (`public/thumbnails/flower_<modelKey>.v<n>.webp`) และภาพ review
 - origin = **ปลายก้านด้านล่าง** ก้านตรงยาว `flower.stemLength` เท่ากันทุกดอก (คำนวณจากระยะคอกรวยถึงฐานหัวดอกที่ใกล้ที่สุด ปลายก้านทุกช่องจึงจบในกรวยเหนือคอ)
 - หัวดอกเริ่มที่ y = `stemLength` และต้องอยู่ในทรงกลมรัศมี `headRadius` (กว้างสูงสุด 2 × `headRadius`) สูงไม่เกิน `headHeight` — ใหญ่กว่านี้หัวดอกจะชนกัน (ระยะกลางหัวที่อยู่ช่อเดียวกัน ≥ 1.6 × `headRadius`) หรือชนกระดาษ
-- ดอกแต่ละชนิดเล็กกว่าทรงกลมนี้ได้ตามธรรมชาติ แนะนำกว้างราว 70–100% ของ 2 × `headRadius` (เดซี่/ทิวลิปเล็กกว่า กุหลาบ/พีโอนีใกล้ขนาดเต็ม)
+- ดอกแต่ละชนิดเล็กกว่าทรงกลมนี้ได้ตามธรรมชาติ แนะนำกว้างราว 70–100% ของ 2 × `headRadius` (เดซี่/ทิวลิปเล็กกว่า กุหลาบ/พีโอนีใกล้ขนาดเต็ม) · (M6.5 รอบ 2) ชนิดที่หัวใหญ่กว่าดอกอื่นตั้งที่ `HEAD_SCALE` ใน `bouquet-layout.ts` ที่เดียว (ทานตะวัน × 1.15 → `flower.headScale` ใน JSON): build ขยายทรงกลมนำของชนิดนั้น ใบยังใช้ขนาดร่วม และยังตรวจว่าวางทุกช่องไม่ทะลุกระดาษ
+- **ก้าน** (M6.5 รอบ 2): ก้านกับคอใต้หัวดอกเป็น tube ปิดหัวท้ายชิ้นเดียว (`kit.stem_tube`) ขนาดและสีเดียวกันตลอด ไม่มีท่อนสีอ่อนหรือรอยต่อ (ก้านปลายเปิดทำให้ normal กลับด้านและ AO มืด) · หัวดอกที่ห่อกลีบ (กุหลาบ พีโอนี คาร์เนชั่น) มีกรวยสีกลีบ (`floor_cone`) ปิดกลาง ไม่ให้เห็นเขียวลอดช่องกลีบ
+- **ทรงดอก** (M6.5 รอบ 2, อ้างอิง `docs/design/refs/flowers/{carnation,lily,rose,peony}.png` — เฉพาะรูปทรงและการเรียงกลีบ สีจาก `colorHex`): **กุหลาบ** ดอกตูมกึ่งบาน กลีบโค้งห่อเป็นเกลียวเดียวห่างกันมุมทองคำ แกนกลางกรวยแน่น ขอบกลีบในสูงเท่ากัน ชั้นนอกเปิดเล็กน้อย หัวเอนไปด้านหน้า 0.32 rad ให้เห็นเกลียวจากกล้องในช่อ · **คาร์เนชั่น** พุ่มฟูแน่นกลาง + กลีบชั้นนอก 5 กลีบใหญ่บานเกือบแนวนอน ขอบหยักใหญ่ไม่กี่หยัก หัวกว้าง ≈ 2.8 เท่าของกลีบเลี้ยง (โคนสั้น) · **ลิลลี่** 6 กลีบเรียวแหลม โค้งออกแล้วม้วนปลายลง เกสรเป็นกลุ่มเล็กชี้ขึ้น อับเรณูชิ้นเล็กยาวรี ก้านต่อเข้าโคนดอกตรง ๆ · **พีโอนี** กลีบนอกใหญ่สุดบานกว้าง ชั้นรองเล็กกว่า พุ่มกลางเตี้ยกลมแน่น กว้างกว่าสูง (≈ 2.4 เท่า)
 - **ใบของโมเดล Blender** โตจากราวกลางก้าน (`modelLeafBase` = 0.40 / 0.50 × `stemLength`) ยาวเรียว เอนออก ปลายใบสูงไม่เกิน 1/3 `headHeight` เหนือฐานหัว (ไม่ถึงปากถ้วย) ยื่นจากแกนก้านไม่เกิน 1.3 × `headRadius` · ใบของดอก procedural อยู่เฉพาะช่วง `leafZone` (0.03) ใต้หัวดอก
 
 **ใบแซม (`filler_eucalyptus.glb`, `filler_fern.glb`, `filler_dustymiller.glb`)** — `assets/blender/scripts/build_filler.py` → `fillers.blend`
@@ -540,7 +542,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M5.4 | Polish + แบรนด์: ชื่อร้าน **manydokk** (`BRAND_NAME`) ทุกจุดที่ลูกค้าเห็น, motion tokens (กดยุบ, วงแหวนหายใจ, ช่อเด้ง, ราคาไหล, กลีบโปรย), เสียงเอฟเฟกต์ Web Audio + ปุ่มลำโพง, dashboard ตัวเลขวิ่ง + กราฟยอดขาย/order รายวัน 7/30 วัน | ทีม Web + Admin | ✅ เสร็จ (merge แล้ว) |
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | ✅ wrap 2 ขนาด + ใบแซม 3 ชนิด + เมฆ + ดอกทุกชนิด (M6.3 ทิวลิป, M6.5 ที่เหลือ) |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
-| M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp): ดอกใหม่ 4 ชนิดใน catalog (กุหลาบขาว ทานตะวัน คาร์เนชั่น ยิปโซ, ราคา/สีใน `docs/catalog-sources.md`), โมเดล 8 ชนิด + ไฟล์มี version, โหลดเฉพาะดอกที่ใช้, รูปการ์ดจากโมเดล, hero ใหม่ | ทีม Assets | 🟡 รอรีวิว (branch `feat/m6.5-flower-models`) |
+| M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp): ดอกใหม่ 4 ชนิดใน catalog (กุหลาบขาว ทานตะวัน คาร์เนชั่น ยิปโซ, ราคา/สีใน `docs/catalog-sources.md`), โมเดล 8 ชนิด + ไฟล์มี version, โหลดเฉพาะดอกที่ใช้, รูปการ์ดจากโมเดล, hero ใหม่ · รอบ 2: คาร์เนชั่น/ลิลลี่/กุหลาบ/พีโอนีตามรูปอ้างอิง, ทานตะวัน × 1.15 (`HEAD_SCALE`), ก้านชิ้นเดียวทุกดอก (ทุกไฟล์ v2) | ทีม Assets | 🟡 รอรีวิว รอบ 2 (branch `feat/m6.5-flower-models`) |
 | M5.3 | Clean code (โครงสร้าง, ตัดโค้ดซ้ำ, เอกสาร) | session เดียว | ⬜ หลัง M6.5 |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
 
