@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { checkoutSession, type CheckoutDraft } from '@/lib/checkout/session';
 import { useCatalog } from '@/lib/queries/catalog';
 import { routes } from '@/lib/routes';
-import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
+import { useBouquetRestored, useBuilderStore } from '@/stores/builder-store';
 import { CheckoutForm } from './CheckoutForm';
 
 /**
@@ -24,15 +24,13 @@ import { CheckoutForm } from './CheckoutForm';
 export function CheckoutView() {
   const t = useTranslations('Checkout');
   const catalog = useCatalog();
-  const [restored, setRestored] = useState(false);
-  const [draft, setDraft] = useState<CheckoutDraft | null>(null);
-
+  const bouquetRestored = useBouquetRestored();
+  // Read after mount (sessionStorage), so the server and the first client render agree.
+  const [draft, setDraft] = useState<CheckoutDraft | null | undefined>(undefined);
   useEffect(() => {
-    void Promise.resolve(rehydrateBouquet()).then(() => {
-      setDraft(checkoutSession.draft());
-      setRestored(true);
-    });
+    void Promise.resolve().then(() => setDraft(checkoutSession.draft()));
   }, []);
+  const restored = bouquetRestored && draft !== undefined;
 
   const stems = useBuilderStore((s) => s.stems);
 
@@ -68,5 +66,5 @@ export function CheckoutView() {
       </Panel>
     );
   }
-  return <CheckoutForm catalog={catalog.data} draft={draft} />;
+  return <CheckoutForm catalog={catalog.data} draft={draft ?? null} />;
 }

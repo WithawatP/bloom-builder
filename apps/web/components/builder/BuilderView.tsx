@@ -21,7 +21,7 @@ import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { playSound } from '@/lib/sound/engine';
 import { usePathname, useRouter } from '@/i18n/navigation';
-import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
+import { useBouquetRestored, useBuilderStore } from '@/stores/builder-store';
 import { isGuestAction, type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BuilderHeader } from './BuilderHeader';
 import { GuestGate } from './GuestGate';
@@ -45,11 +45,7 @@ export function BuilderView() {
   const { data: catalog, isPending, isError, refetch, isRefetching } = useCatalog();
   const syncCatalog = useBuilderStore((s) => s.syncCatalog);
   // The bouquet in progress is kept in sessionStorage: restore it, then match it to the catalog.
-  const [restored, setRestored] = useState(false);
-
-  useEffect(() => {
-    void Promise.resolve(rehydrateBouquet()).then(() => setRestored(true));
-  }, []);
+  const restored = useBouquetRestored();
 
   useEffect(() => {
     if (catalog && restored) syncCatalog(catalog);
