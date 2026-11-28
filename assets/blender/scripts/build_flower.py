@@ -71,7 +71,7 @@ VERSIONS = {
     "hydrangea": 2,
     "lily": 1,
     "sunflower": 1,
-    "carnation": 1,
+    "carnation": 2,
     "gypsophila": 2,
 }
 
