@@ -185,7 +185,19 @@ export const seedPalette = {
     daisy: '#fffaf0',
     daisyCenter: '#dcb24f',
     lily: '#f6efe4',
+    /** Lily anthers (fixed Center colour of the model): the theme's `price` rust. */
+    lilyAnther: '#8a4527',
     hydrangea: '#b9c3d6',
+    /** M6.5: ivory with a hint of green, apart from the warm cream of the lily and white tulip. */
+    roseWhite: '#f1efe6',
+    /** M6.5: sunflower yellow, softened (HSV saturation 60%). */
+    sunflower: '#f0c460',
+    /** M6.5: the seed disc (fixed Center colour), lighter than ink so the AO still reads. */
+    sunflowerCenter: '#6b4a2e',
+    /** M6.5: cool pink, apart from the peachy pink rose. */
+    carnation: '#e595a6',
+    /** M6.5: baby's breath, soft white. */
+    gypsophila: '#f8f5ee',
   },
   papers: {
     blush: '#efc2b3',

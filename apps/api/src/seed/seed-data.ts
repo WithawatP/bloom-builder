@@ -85,6 +85,51 @@ export const SEED_FLOWERS: SeedFlower[] = [
     colorHex: palette.tulipWhite,
     modelKey: 'tulip_white',
   },
+  // M6.5: prices from Thai market and shop sources, docs/catalog-sources.md.
+  {
+    slug: 'rose-white',
+    name: { th: 'กุหลาบขาว', en: 'White rose' },
+    description: {
+      th: 'กุหลาบสีขาวงาช้าง บริสุทธิ์ เรียบง่าย',
+      en: 'Ivory white rose, pure and simple',
+    },
+    pricePerStemSatang: 4_500,
+    colorHex: palette.roseWhite,
+    modelKey: 'rose_white',
+  },
+  {
+    slug: 'sunflower',
+    name: { th: 'ทานตะวัน', en: 'Sunflower' },
+    description: {
+      th: 'ทานตะวันดอกใหญ่ สีเหลืองสดใสเหมือนแดดเช้า',
+      en: 'Big, bright sunflower, like morning sun',
+    },
+    pricePerStemSatang: 5_500,
+    colorHex: palette.sunflower,
+    modelKey: 'sunflower',
+  },
+  {
+    slug: 'carnation',
+    name: { th: 'คาร์เนชั่น', en: 'Carnation' },
+    description: {
+      th: 'คาร์เนชั่นสีชมพู กลีบหยักฟู สื่อถึงความรักและความห่วงใย',
+      en: 'Pink carnation with ruffled petals, for love and care',
+    },
+    pricePerStemSatang: 2_500,
+    colorHex: palette.carnation,
+    modelKey: 'carnation',
+  },
+  {
+    slug: 'gypsophila',
+    name: { th: 'ยิปโซ', en: "Baby's breath" },
+    description: {
+      th: 'ช่อดอกจิ๋วสีขาวฟุ้งเหมือนเมฆ แซมช่อให้ดูนุ่ม',
+      en: 'A cloud of tiny white flowers that softens any bouquet',
+    },
+    pricePerStemSatang: 4_000,
+    colorHex: palette.gypsophila,
+    modelKey: 'gypsophila',
+  },
 ];
 
 /**
@@ -93,7 +138,6 @@ export const SEED_FLOWERS: SeedFlower[] = [
  */
 export const RETIRED_SEED_FLOWER_SLUGS = [
   'tulip-yellow',
-  'sunflower',
   'lily-white',
   'carnation-pink',
   'lavender',

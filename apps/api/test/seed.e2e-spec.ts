@@ -40,7 +40,7 @@ describe('seed (e2e)', () => {
   it('seeds the demo catalog and accounts, and re-running creates no duplicates', async () => {
     const first = await runSeed(ctx.app, env);
     expect(first).toMatchObject({
-      flowers: 8,
+      flowers: SEED_FLOWERS.length,
       options: SEED_OPTIONS.length,
       deliveryZones: 2,
       users: 2,
@@ -48,7 +48,7 @@ describe('seed (e2e)', () => {
     expect(first.inserted).toBeGreaterThan(0);
     const before = await counts();
     expect(before).toMatchObject({
-      flowers: 8,
+      flowers: SEED_FLOWERS.length,
       options: SEED_OPTIONS.length,
       deliveryZones: 2,
       users: 2,
@@ -71,7 +71,7 @@ describe('seed (e2e)', () => {
   it('has expired and near-expiry lots, and exactly one sold-out flower in the catalog', async () => {
     const catalog = (await request(ctx.app.getHttpServer()).get('/catalog').expect(200))
       .body as CatalogResponse;
-    expect(catalog.flowers).toHaveLength(8);
+    expect(catalog.flowers).toHaveLength(SEED_FLOWERS.length);
     expect(catalog.flowers.map((f) => f.slug)).toEqual(SEED_FLOWERS.map((f) => f.slug));
     expect(catalog.flowers.filter((f) => f.soldOut).map((f) => f.slug)).toEqual(['lily']);
     expect(catalog.papers).toHaveLength(SEED_OPTIONS.filter((o) => o.type === 'paper').length);
@@ -137,11 +137,11 @@ describe('seed (e2e)', () => {
     const lots = ctx.connection.collection('stockLots');
     // A flower from the previous seed version, with a lot, and an admin's own flower.
     const old = await flowers.insertOne({
-      slug: 'sunflower',
-      name: { th: 'ทานตะวัน', en: 'Sunflower' },
+      slug: 'lavender',
+      name: { th: 'ลาเวนเดอร์', en: 'Lavender' },
       pricePerStemSatang: 4_500,
-      colorHex: '#f2a900',
-      modelKey: 'sunflower',
+      colorHex: '#b9a6d6',
+      modelKey: 'lavender',
       isActive: true,
       deletedAt: null,
     });
@@ -153,7 +153,7 @@ describe('seed (e2e)', () => {
 
     const summary = await runSeed(ctx.app, env, { resetCatalog: true });
     expect(summary.removed).toBeGreaterThan(0);
-    expect(await flowers.findOne({ slug: 'sunflower' })).toBeNull();
+    expect(await flowers.findOne({ slug: 'lavender' })).toBeNull();
     expect(await lots.countDocuments({ flowerId: old.insertedId })).toBe(0);
     expect(await flowers.findOne({ slug: 'orchid' })).not.toBeNull();
     expect(await options.findOne({ 'name.en': 'Gold' })).toBeNull();
