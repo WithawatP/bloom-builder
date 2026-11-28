@@ -21,7 +21,7 @@ def hx(h):
 
 # Stem and leaf defaults: the tulip's (build_flower.py OPTS), shared unless a flower overrides.
 BASE = {
-    "tri_budget": 2000,
+    "tri_budget": 3000,  # per flower (models:check: 3,000 triangles, 80 KB)
     "petal_thickness": 0.012,  # × headRadius
     "jitter": (0.05, 0.03, 0.05),  # petal vertices: normal, along, across × width (seeded)
     "fit_margin": 0.975,  # the head fills at most this share of the guide sphere's radius
@@ -162,6 +162,22 @@ def revolved_petals(F, o, rng, bottom, layers, turn=0.0, tilt=0.0):
     return pieces
 
 
+def floor_cone(bottom, axis, radius, rise, rng, n=7):
+    """A shallow faceted cone in Petal round the head's bottom point (apex `rise` up the axis): it
+    closes the middle of a wrapped head, so no green (neck, hip, calyx) shows between the petals
+    from above. One fan, n uneven triangles; a petal piece (verts, faces) for petals_object."""
+    u, v = frame_axes(axis)
+    ring = []
+    for i in range(n):
+        a = i * TAU / n + 0.2 * rng.uniform(-1, 1)
+        ring.append(bottom + axis * (0.02 * radius) + (u * math.sin(a) + v * math.cos(a)) * (radius * (1 + 0.1 * rng.uniform(-1, 1))))
+    verts = ring + [bottom + axis * rise]
+    faces = [(n, i, (i + 1) % n) for i in range(n)]
+    if (verts[faces[0][1]] - verts[n]).cross(verts[faces[0][2]] - verts[n]).dot(axis) < 0:
+        faces = [f[::-1] for f in faces]
+    return verts, faces
+
+
 def fit_to_guide(F, groups, margin):
     """Shrink every (verts, faces) piece in `groups` toward the guide centre so the farthest vertex
     sits at `margin` × headRadius. Returns the scale (1 = it already fit)."""
@@ -202,19 +218,20 @@ def shell_object(name, coll, mat, pieces, thickness):
     return obj
 
 
-def stem_and_neck(F, o, coll, mat, name, attach, attach_r, extra=()):
-    """The stem (as the tulip's: `stem_sides` prism, origin at its bottom, one gentle bend) and a
-    neck from just under the head base to `attach` (the back of the head), widening to
-    `attach_r`. `extra` (verts, faces) closed pieces join it (thorns, branches)."""
+def stem_and_neck(F, o, coll, mat, name, attach, attach_r, extra=(), neck=None):
+    """The stem (`stem_sides`, origin at its bottom, one gentle bend) running on without a seam into
+    a neck up to `attach` (the back of the head): one closed tube (kit.stem_tube), the same radius
+    all the way and widening to `attach_r` only over its last stretch (`neck` = the share of the
+    neck that widens; default: gradually over the whole neck). `extra` (verts, faces) closed pieces join it
+    (thorns, branches)."""
     S, sr = F["stemLength"], o["stem_radius"] * F["stemRadius"]
     n = o["stem_sides"]
     verts, faces = [], []
     kink = Vector((o["kink"] * F["stemRadius"], o["kink_at"] * S, 0.0))
     top = Vector((0.0, S - o["receptacle_below"] * F["leafZone"], 0.0))
-    kit.prism(verts, faces, [(Vector((0, 0, 0)), sr), (kink, sr * 0.95), (top, sr * 0.9)], n, cap_top=False)
-    start = top - Vector((0.0, 0.5 * sr, 0.0))
-    mid = start.lerp(attach, 0.5) + Vector((0.0, 0.0, 0.0))
-    kit.tube(verts, faces, [start, mid, attach], [sr * 0.9, 0.55 * attach_r + 0.45 * sr, attach_r], n)
+    mid = top.lerp(attach, 0.5 if neck is None else max(0.2, 1.0 - neck))
+    mid_r = 0.55 * attach_r + 0.45 * sr if neck is None else sr * 0.9
+    kit.stem_tube(verts, faces, [Vector((0, 0, 0)), kink, top, mid, attach], [sr, sr * 0.95, sr * 0.9, mid_r, attach_r], n)
     for ev, ef in extra:
         off = len(verts)
         verts += ev

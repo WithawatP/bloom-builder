@@ -11,15 +11,15 @@ import type { BouquetSize } from '@/lib/builder/slots';
  * Colour variants share these through FLOWER_MODEL_ALIASES (registry.ts).
  */
 export const FLOWER_MODEL_VERSIONS: Readonly<Record<string, number>> = {
-  tulip: 1,
+  tulip: 2,
   rose: 1,
   peony: 1,
-  daisy: 1,
-  hydrangea: 1,
+  daisy: 2,
+  hydrangea: 2,
   lily: 1,
   sunflower: 1,
   carnation: 1,
-  gypsophila: 1,
+  gypsophila: 2,
 };
 
 /** modelKeys with a Blender model (aliases in registry.ts share them). */

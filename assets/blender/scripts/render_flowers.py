@@ -11,6 +11,8 @@ Run inside Blender (the MCP's execute-code tool) with BB_ROOT set:
 
     BB_ROOT = r"D:/Coding/bloom-builder"
     BB_RENDER = ["thumbs", "review"]   # optional: one of them
+    BB_KINDS = ["rose"]                # optional: only these models (default: all)
+    BB_REVIEW_DIR = r"D:/.../after"     # optional: review pictures here instead of models/
     exec(open(BB_ROOT + "/assets/blender/scripts/render_flowers.py", encoding="utf-8").read())
 
 Renders with EEVEE, a key light front-left above and a soft fill as in the scene (DESIGN.md §7),
@@ -224,7 +226,8 @@ def main():
     rig, cam, vt = setup(scene)
     print("view transform:", vt)
     branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    review_dir = os.path.join(ROOT, "docs", "review", *branch.split("/"), "models")
+    review_dir = globals().get("BB_REVIEW_DIR") or os.path.join(ROOT, "docs", "review", *branch.split("/"), "models")
+    kinds = globals().get("BB_KINDS")
     thumb_dir = os.path.join(ROOT, "apps", "web", "public", "thumbnails")
     os.makedirs(review_dir, exist_ok=True)
     hidden = {}
@@ -245,6 +248,8 @@ def main():
             scene.render.image_settings.color_mode = "RGBA"
             scene.render.image_settings.quality = 90
             for key, (kind, colour) in THUMBS.items():
+                if kinds and kind not in kinds:
+                    continue
                 coll, version = found[kind]
                 only(kind)
                 objs = list(coll.objects)
@@ -257,6 +262,8 @@ def main():
             scene.render.image_settings.file_format = "PNG"
             scene.render.image_settings.color_mode = "RGBA"
             for kind, (coll, _) in found.items():
+                if kinds and kind not in kinds:
+                    continue
                 only(kind)
                 objs = list(coll.objects)
                 petal_colour(objs, palette[REVIEW_COLOUR[kind]])

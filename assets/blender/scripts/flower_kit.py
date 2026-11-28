@@ -233,6 +233,37 @@ def tube(verts, faces, points, radii, sides, phase=0.0, cap_bottom=True, cap_top
         faces.append(tuple(top + s for s in range(sides)))
 
 
+def stem_tube(verts, faces, points, radii, sides, phase=0.0):
+    """A closed stem from the origin up a polyline: one tube, so the stem and the neck under the
+    head are a single surface (no seam, one AO falloff). The first ring lies flat at y = points[0].y
+    (the model's origin is the bottom of the stem); each next ring is the previous one carried along
+    the bend (parallel transport), so the facets never twist from ring to ring. Both ends capped:
+    a closed shell keeps recalc_face_normals pointing out (an open end flipped the stem inside out,
+    and the AO bake then darkened it, M6.5 round 2)."""
+    base = len(verts)
+    n = len(points)
+    u, v = Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0))
+    prev = Vector((0.0, 1.0, 0.0))
+    for i, (p, r) in enumerate(zip(points, radii)):
+        if i == 0:
+            d = prev
+        else:
+            d = (points[min(i + 1, n - 1)] - points[i - 1]).normalized()
+            q = prev.rotation_difference(d)
+            u, v = q @ u, q @ v
+            prev = d
+        for s in range(sides):
+            a = phase + s * TAU / sides
+            verts.append(p + (u * math.sin(a) + v * math.cos(a)) * r)
+    for j in range(n - 1):
+        for s in range(sides):
+            k = (s + 1) % sides
+            faces.append((base + j * sides + s, base + j * sides + k, base + (j + 1) * sides + k, base + (j + 1) * sides + s))
+    faces.append(tuple(base + s for s in reversed(range(sides))))
+    top = base + (n - 1) * sides
+    faces.append(tuple(top + s for s in range(sides)))
+
+
 def faceted_blob(verts, faces, centre, radii, axis, rng, rings=((0.55, 6), (0.0, 7)), jitter=0.12, phase=0.0, bottom=True):
     """A low-poly closed dome/ball: an apex, a few uneven rings (height share along `axis` from
     -1..1, vertex count) and a bottom point. Each ring has its own count and a random turn, so the
@@ -389,10 +420,9 @@ def build_stem(F, o, coll, mat, name, receptacle):
     verts, faces = [], []
     kink = Vector((o["kink"] * F["stemRadius"], o["kink_at"] * S, 0.0))
     top = Vector((0.0, S - o["receptacle_below"] * F["leafZone"], 0.0))
-    prism(verts, faces, [(Vector((0, 0, 0)), sr), (kink, sr * 0.95), (top, sr * 0.9)], n, cap_top=False)
-    y0 = top.y - 0.5 * sr
     y1, r1 = receptacle
-    prism(verts, faces, [(Vector((0, y0, 0)), sr * 0.9), (Vector((0, (y0 + y1) / 2, 0)), 0.55 * r1 + 0.45 * sr), (Vector((0, y1, 0)), r1)], n)
+    pts = [Vector((0, 0, 0)), kink, top, Vector((0, (top.y + y1) / 2, 0)), Vector((0, y1, 0))]
+    stem_tube(verts, faces, pts, [sr, sr * 0.95, sr * 0.9, 0.55 * r1 + 0.45 * sr, r1], n)
     obj = mesh_object(name, coll, verts, faces, mat)
     finish(obj)
     return obj
@@ -403,7 +433,7 @@ def leaf_blades(F, o, rng):
     one share of stemLength each): a spine up and out (curving further out in its upper half),
     turned to face the front, folded along the midrib. Faceted: the base, two edge points and a
     midrib point at the widest and again further up, the tip: 8 triangles."""
-    S, H = F["stemLength"], F["headHeight"]
+    S, H = F["stemLength"], F.get("leafHeadHeight", F["headHeight"])
     sr = o["stem_radius"] * F["stemRadius"]
     ja, jw = o["leaf_jitter"]
     verts, faces = [], []
@@ -454,7 +484,7 @@ def build_leaves(F, o, coll, mat, name, extra=None):
         verts += ev
         faces += [tuple(i + off for i in f) for f in ef]
     obj = mesh_object(name, coll, verts, faces, mat)
-    solidify(obj, o["leaf_thickness"] * F["headRadius"])
+    solidify(obj, o["leaf_thickness"] * F.get("leafHeadRadius", F["headRadius"]))
     finish(obj)
     return obj
 
@@ -596,10 +626,11 @@ def validate_common(F, o, parts, check, materials, head_keys=("petals",), width_
         groups = leaf_tip_groups(F, o, parts["leaves"])
         blades = [p for g in groups for p in g]
         reach = max(math.hypot(p.x, p.z) for p in blades)
-        check(reach <= o["leaf_reach_max"] * R, f"leaves reach {reach / R:.2f} × headRadius from the stem axis (<= {o['leaf_reach_max']})")
+        LR, LH = F.get("leafHeadRadius", R), F.get("leafHeadHeight", H)  # the shared sizes
+        check(reach <= o["leaf_reach_max"] * LR, f"leaves reach {reach / LR:.2f} × headRadius from the stem axis (<= {o['leaf_reach_max']})")
         tips = [max(p.y for p in pts) for pts in groups]
         for side, tip in zip(("left", "right"), tips):
-            check(tip - S <= o["leaf_tip_max"] * H, f"{side} leaf tip {(tip - S) * 1000:.0f} mm over the head base (<= {o['leaf_tip_max'] * H * 1000:.0f})")
+            check(tip - S <= o["leaf_tip_max"] * LH, f"{side} leaf tip {(tip - S) * 1000:.0f} mm over the head base (<= {o['leaf_tip_max'] * LH * 1000:.0f})")
         # Leaves off the petals: no leaf vertex inside or touching the petal shells.
         tree = bvh_of(parts["petals"])
         near = min(
@@ -613,7 +644,7 @@ def leaf_tip_groups(F, o, leaves_obj):
     """The two blades' vertices, split by side (left blade at -x, right at +x), away from the stem
     axis and under the head (so sepals or bracts round the head base do not count as tips)."""
     S = F["stemLength"]
-    pts = [p for p in layout_points(leaves_obj) if p.y < S + o["leaf_tip_max"] * F["headHeight"] + 0.03 and math.hypot(p.x, p.z) > 1.2 * F["stemRadius"]]
+    pts = [p for p in layout_points(leaves_obj) if p.y < S + o["leaf_tip_max"] * F.get("leafHeadHeight", F["headHeight"]) + 0.03 and math.hypot(p.x, p.z) > 1.2 * F["stemRadius"]]
     left = [p for p in pts if p.x < 0 and p.y < S + 0.04]
     right = [p for p in pts if p.x >= 0 and p.y < S + 0.04]
     return [g for g in (left, right) if g]

@@ -64,15 +64,15 @@ from flower_kit import TAU, polar, lerp_table, head_frame, mesh_object, solidify
 # Model versions: the file name carries it (cache busting). Keep in step with AVAILABLE_MODELS in
 # apps/web/components/builder/scene/models/available-models.ts.
 VERSIONS = {
-    "tulip": 1,
+    "tulip": 2,
     "rose": 1,
     "peony": 1,
-    "daisy": 1,
-    "hydrangea": 1,
+    "daisy": 2,
+    "hydrangea": 2,
     "lily": 1,
     "sunflower": 1,
     "carnation": 1,
-    "gypsophila": 1,
+    "gypsophila": 2,
 }
 
 # Petal is recoloured on the web, so its colour only matters in Blender (seedPalette.flowers.tulip).
@@ -83,7 +83,7 @@ TULIP_COLOURS = {
 
 OPTS = {
     "tulip": {
-        "tri_budget": 2000,
+        "tri_budget": 3000,
         # --- head: 3 outer + 3 inner petals, each a folded diamond (the faceted style, DESIGN.md
         # §7): a fan of big uneven triangles round one centre vertex pushed out, so the fold lines
         # run base → tip and across the widest (tulip-note-facets.png). Heights are along the
@@ -278,7 +278,14 @@ def build_tulip(F, coll, key="tulip"):
 
 def build(key):
     layout = kit.load_layout()
-    F = layout["flower"]
+    F = dict(layout["flower"])
+    # A kind drawn bigger than the shared head guide (bouquet-layout.ts HEAD_SCALE): its guide
+    # sphere and height grow; in_bouquet() below still checks it against the real paper.
+    # The leaves keep the shared sizes (leafHeadRadius / leafHeadHeight).
+    s = F.get("headScale", {}).get(key, 1.0)
+    F["leafHeadRadius"], F["leafHeadHeight"] = F["headRadius"], F["headHeight"]
+    F["headRadius"] *= s
+    F["headHeight"] *= s
     # Earlier names of this flower's collection (unversioned, or an older version).
     stale = [c.name for c in bpy.data.collections if c.name == f"flower_{key}" or c.name.startswith(f"flower_{key}.v")]
     for name in stale:
