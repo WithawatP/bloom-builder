@@ -199,7 +199,7 @@ Figma = https://www.figma.com/design/IFzOmejMR0I1MOiXVewFsl
 ### ฟอร์ม (checkout / ที่อยู่ / โปรไฟล์)
 - ช่องกรอก: พื้น `cloud` ขอบ `1px line` มุม 16px สูง 48px · focus: ขอบ `olive` + ring เดียวกับปุ่ม
 - label อยู่เหนือช่อง (14/500 `ink`) · ข้อความ error ใต้ช่อง (13 `danger`) พร้อมไอคอน
-- dropdown จังหวัด/เขต/แขวง ใช้หน้าตาเดียวกับช่องกรอก · **ทุก dropdown ในเว็บ (ฝั่งลูกค้าและ admin) คือ `Select` / `Menu` จาก `components/ui/Dropdown.tsx` ตัวเดียว** (M5.4 polish; ไม่ใช้ `<select>` ของเบราว์เซอร์): รายการเป็นแผง `cloud` มุม 16px `shadow-lg` แถวสูง ≥ 44px แถวที่ชี้/เลือกด้วยคีย์บอร์ดมีพื้น `cloud-2` ที่เลื่อนตาม · ค่าที่เลือกมีเครื่องหมาย ✓ `olive` + weight 500 · ไม่ล้นจอ (ขอบจอ 8px) และเปิดขึ้นบนเองถ้าด้านล่างไม่พอ
+- dropdown จังหวัด/เขต/แขวง ใช้หน้าตาเดียวกับช่องกรอก · **ทุก dropdown ในเว็บ (ฝั่งลูกค้าและ admin) คือ `Select` (`components/ui/Dropdown.tsx`) / `Menu` (`Menu.tsx`) ที่ใช้แผง ตำแหน่ง และ motion เดียวกันจาก `components/ui/popup.tsx`** (M5.4 polish; ไม่ใช้ `<select>` ของเบราว์เซอร์): รายการเป็นแผง `cloud` มุม 16px `shadow-lg` แถวสูง ≥ 44px แถวที่ชี้/เลือกด้วยคีย์บอร์ดมีพื้น `cloud-2` ที่เลื่อนตาม · ค่าที่เลือกมีเครื่องหมาย ✓ `olive` + weight 500 · ไม่ล้นจอ (ขอบจอ 8px) และเปิดขึ้นบนเองถ้าด้านล่างไม่พอ
 
 ### อื่น ๆ
 - toast: pill `ink` ตัวอักษร `cloud` ลอยล่างกลาง หายใน 3 วิ

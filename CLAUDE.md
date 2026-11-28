@@ -27,8 +27,11 @@ pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin); screens-m52|screens-m54|screens-polish for those milestones
+SCREENS=1 TAG=before pnpm --filter web e2e screens-m53 --project=desktop   # every page at 375/1440 with recorded api answers; TAG=after replays them, then:
+node apps/web/scripts/compare-shots.mjs docs/review/<branch>/m53/before docs/review/<branch>/m53/after   # pixel diff + diff images
 pnpm shots -- --m65                       # 3D review pack: every flower kind, mixed, roses, carnation+rose, desktop + 375px → docs/review/<branch>/
 pnpm --filter web hero:stills             # redraw public/hero/*.webp after a model or hero bouquet changes (needs pnpm dev)
+pnpm --filter web scene:time -- 5         # empty-builder time to first full draw on a phone profile (production build running)
 pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds answers 404 and is not bundled
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
@@ -58,6 +61,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`). After the demo catalog changes, `pnpm --filter api seed -- --reset-catalog` replaces the seed-owned flowers/lots/options (admin-created rows stay). Seed lots are dated from the day it runs; to top up an older dev/test database use `pnpm --filter api restock` (optional `-- --until=YYYY-MM-DD --qty=N`, default today + 7 and 30 stems; refuses production; re-running adds nothing while stock is enough).
 - Soft delete for flowers (`deletedAt`). Customers: admins disable (`isDisabled`); only the owner deletes an account for real (`DELETE /admin/customers/:id`, M5.2) — personal data goes in one transaction, orders stay. Code that resolves an order's user must handle a missing one (`DELETED_PERSON` in `apps/api/src/admin/admin-order.mapper.ts`; the web shows "deleted customer").
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
+- Shared UI lives in `apps/web/components/ui` (Button, Chip, Field/Input, Panel, Modal, ConfirmModal, PageTitle/SectionTitle, ErrorText, SkipLink, Select/Menu…); reuse it instead of repeating class strings. Back office pieces: `components/admin/ui`.
 - 3D: every shop flower has a Blender model (M6.5): `flower_<kind>.v<n>.glb`, built by `assets/blender/scripts/build_flower.py` + `flower_<kind>.py`; colour variants share a model (`FLOWER_MODEL_ALIASES`) and only `Petal` is recoloured from `flower.colorHex`. A changed model gets a new version (`build_flower.py` `VERSIONS` = `FLOWER_MODEL_VERSIONS`). Unknown modelKeys and models still loading show one generic stand-in. Wrap and cloud fall back to procedural meshes while loading.
 
 ## Workflow
