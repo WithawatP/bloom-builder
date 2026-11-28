@@ -18,6 +18,8 @@ export interface TileProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>,
   count?: number;
   /** Bump to shake the card twice (a drop on a full bouquet, M4.3); never under reduced motion. */
   shakeNonce?: number;
+  /** Called once when the card first scrolls into view (M6.5: fetch its flower's 3D model). */
+  onFirstVisible?: () => void;
 }
 
 /** The stem counter's shake (globals.css `shake`): ±4px, 200ms, twice. */
@@ -41,11 +43,33 @@ export function Tile({
   detailTone = 'ink',
   count,
   shakeNonce = 0,
+  onFirstVisible,
   className,
   type = 'button',
   ...rest
 }: TileProps) {
   const root = useRef<HTMLDivElement>(null);
+  const firstVisible = useRef(onFirstVisible);
+  useEffect(() => {
+    firstVisible.current = onFirstVisible;
+  });
+  const watchVisible = onFirstVisible !== undefined;
+  useEffect(() => {
+    const el = root.current;
+    if (!watchVisible || !el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      firstVisible.current?.();
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        observer.disconnect();
+        firstVisible.current?.();
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [watchVisible]);
   useEffect(() => {
     if (shakeNonce === 0 || !root.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

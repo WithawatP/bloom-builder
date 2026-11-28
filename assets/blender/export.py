@@ -5,7 +5,9 @@ binary of the same name; `_guides*` and anything else is left out. Then run `pnp
 `pnpm models:check`.
 
 Materials named `<Role>.<suffix>` where `<suffix>` ends the collection's name (fillers.blend:
-`Leaf.fern` in `filler_fern`) are exported as plain `<Role>`, the name the scene looks for.
+`Leaf.fern` in `filler_fern`; flowers.blend: `Petal.rose` in `flower_rose.v1`, the `.v<n>` version
+left out) are exported as plain `<Role>`, the name the scene looks for. A versioned collection
+(`flower_rose.v1`) is written as `flower_rose.v1.glb` (build_flower.py VERSIONS).
 
 Run inside Blender (the MCP's execute-code tool, with BB_ROOT set), or headless:
 
@@ -54,7 +56,8 @@ def export_all():
         lc = layer_collection(coll.name)
         hidden = (lc.exclude, lc.hide_viewport)
         lc.exclude, lc.hide_viewport = False, False
-        suffix = "." + coll.name.split("_", 1)[1] if "_" in coll.name else None
+        # flower_rose.v1 → materials Petal.rose / Center.rose (the version is not in the suffix)
+        suffix = "." + coll.name.split("_", 1)[1].split(".v")[0] if "_" in coll.name else None
         renamed = []
         for ob in coll.all_objects:
             for slot in ob.material_slots:

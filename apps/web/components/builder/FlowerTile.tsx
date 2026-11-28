@@ -3,6 +3,7 @@
 import type { CatalogFlower, Locale } from '@bloom-builder/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MouseEvent, PointerEvent } from 'react';
+import { wantFlowerModel } from '@/lib/builder/model-prefetch';
 import { tileStock } from '@/lib/builder/stock';
 import { formatBaht } from '@/lib/money';
 import { FlowerThumb } from './FlowerThumb';
@@ -63,6 +64,8 @@ export function FlowerTile({
       detailTone={stock.soldOut ? 'danger' : stock.showRemaining ? 'muted' : 'ink'}
       count={inBouquet}
       shakeNonce={shakeNonce}
+      // A card in view: its flower's model loads in the background (scene/models/FlowerModelPrefetch).
+      onFirstVisible={stock.soldOut ? undefined : () => wantFlowerModel(flower.modelKey)}
       aria-label={label}
       // Picking a flower chimes (BuilderView) instead of the button pop.
       data-sound="none"

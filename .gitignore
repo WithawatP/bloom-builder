@@ -30,6 +30,8 @@ Thumbs.db
 
 # blender autosaves
 *.blend1
+# Blender imports the flower scripts as modules (assets/blender/scripts)
+__pycache__/
 
 # taste-skill working files (its gate/checker are not used here; see CLAUDE.md Design authority)
 .taste-skill/

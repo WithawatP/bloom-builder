@@ -10,13 +10,18 @@ import { useGLTF } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { AVAILABLE_MODELS } from './available-models';
 import { cloneWithMaterials } from './clone-model';
 import { ProceduralFlower } from './ProceduralFlower';
-import { modelUrl, proceduralVariant, resolveFlowerModel } from './registry';
+import { proceduralVariant, resolveFlowerModel } from './registry';
 
-// Fetch every flower model up front, so a flower flying in shows its model, not the placeholder.
-for (const key of AVAILABLE_MODELS) useGLTF.preload(modelUrl(key));
+/**
+ * Start fetching one flower's model (M6.5: models load only for flowers in the bouquet or on a
+ * card in view, never all of them when the page opens). Safe to call often: useGLTF caches by URL.
+ */
+export function preloadFlowerModel(modelKey: string): void {
+  const source = resolveFlowerModel({ modelKey });
+  if (source.kind === 'gltf') useGLTF.preload(source.url);
+}
 
 function GltfFlower({ url, colorHex }: { url: string; colorHex: string }) {
   const { scene } = useGLTF(url);

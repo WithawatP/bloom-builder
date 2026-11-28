@@ -4,16 +4,16 @@ import { proceduralVariant, resolveFlowerModel, resolveWrapModel } from './regis
 
 describe('flower model registry', () => {
   it('uses the procedural placeholder while no .glb exists', () => {
-    expect(resolveFlowerModel({ modelKey: 'rose_red' })).toEqual({
+    expect(resolveFlowerModel({ modelKey: 'rose_red' }, new Set())).toEqual({
       kind: 'procedural',
       variant: 'rose',
     });
   });
 
-  it('loads /models/flower_<modelKey>.glb once the model is available', () => {
-    expect(resolveFlowerModel({ modelKey: 'rose_red' }, new Set(['rose_red']))).toEqual({
+  it('loads /models/flower_<modelKey>.v<version>.glb once the model is available', () => {
+    expect(resolveFlowerModel({ modelKey: 'peony' }, new Set(['peony']))).toEqual({
       kind: 'gltf',
-      url: '/models/flower_rose_red.glb',
+      url: '/models/flower_peony.v1.glb',
     });
   });
 
@@ -21,11 +21,11 @@ describe('flower model registry', () => {
     const available = new Set(['tulip']);
     expect(resolveFlowerModel({ modelKey: 'tulip_white' }, available)).toEqual({
       kind: 'gltf',
-      url: '/models/flower_tulip.glb',
+      url: '/models/flower_tulip.v1.glb',
     });
     expect(resolveFlowerModel({ modelKey: 'tulip' }, available)).toEqual({
       kind: 'gltf',
-      url: '/models/flower_tulip.glb',
+      url: '/models/flower_tulip.v1.glb',
     });
     // Without the shared model, the alias still gets its own placeholder shape.
     expect(resolveFlowerModel({ modelKey: 'tulip_white' }, new Set())).toEqual({

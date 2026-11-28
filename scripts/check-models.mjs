@@ -7,8 +7,9 @@
 // - every primitive has COLOR_0 (the baked AO the scene multiplies in);
 // - wrap_*: materials Paper, PaperInner and Ribbon (the scene recolours them by name), optionally
 //   Stems (fixed colour), nothing else;
-// - flower_*: materials Petal (recoloured from flower.colorHex) and Stem, optionally Leaf and
-//   Center (fixed colours), nothing else;
+// - flower_*: named flower_<kind>.v<version>.glb (M6.5: the version busts caches after a deploy);
+//   materials Petal (recoloured from flower.colorHex) and Stem, optionally Leaf and Center (fixed
+//   colours), nothing else;
 // - filler_*: materials Leaf and Stem (fixed colours, set from sceneColors.filler), nothing else;
 // - cloud: material Cloud (recoloured from sceneColors.pedestalTop), at most 1,500 triangles and
 //   80 KB.
@@ -43,8 +44,13 @@ if (files.length === 0) console.log('no models in apps/web/public/models');
 
 for (const name of files) {
   const path = join(dir, name);
-  const key = name.replace(/\.glb$/, '');
+  const file = name.replace(/\.glb$/, '');
+  // flower_rose.v1 → flower_rose (the rules below go by the name without its version)
+  const key = file.replace(/\.v\d+$/, '');
   const problems = [];
+  if (key.startsWith('flower_') && key === file) {
+    problems.push('flower models carry a version: flower_<kind>.v<n>.glb');
+  }
   const bytes = statSync(path).size;
   const doc = await io.read(path);
   const root = doc.getRoot();

@@ -1,9 +1,9 @@
 // Model registry: which 3D model a flower (and the bouquet wrap) uses. A flower whose modelKey has
-// a Blender export loads /models/flower_<modelKey>.glb (SPEC §7 naming); any other flower gets a
-// procedural low-poly placeholder shaped by its kind. The scene only talks to <FlowerModel>, so
+// a Blender export loads /models/flower_<modelKey>.v<version>.glb (SPEC §7 naming, M6.5 version);
+// any other flower gets a procedural low-poly placeholder shaped by its kind. The scene only talks to <FlowerModel>, so
 // swapping placeholders for real models is a data change (AVAILABLE_MODELS), not a scene change.
 import type { BouquetSize } from '@/lib/builder/slots';
-import { AVAILABLE_MODELS, AVAILABLE_WRAP_MODELS } from './available-models';
+import { AVAILABLE_MODELS, AVAILABLE_WRAP_MODELS, FLOWER_MODEL_VERSIONS } from './available-models';
 
 export type ProceduralVariant =
   'rose' | 'peony' | 'tulip' | 'daisy' | 'lily' | 'hydrangea' | 'generic';
@@ -25,8 +25,9 @@ export function fillerModelUrl(kind: string): string {
   return `/models/filler_${kind}.glb`;
 }
 
+/** /models/flower_<key>.v<version>.glb (the version from FLOWER_MODEL_VERSIONS, else 1). */
 export function modelUrl(modelKey: string): string {
-  return `/models/flower_${modelKey}.glb`;
+  return `/models/flower_${modelKey}.v${FLOWER_MODEL_VERSIONS[modelKey] ?? 1}.glb`;
 }
 
 /**
@@ -35,6 +36,9 @@ export function modelUrl(modelKey: string): string {
  */
 export const FLOWER_MODEL_ALIASES: Readonly<Record<string, string>> = {
   tulip_white: 'tulip',
+  rose_pink: 'rose',
+  rose_red: 'rose',
+  rose_white: 'rose',
 };
 
 /** The model file key a flower uses: its alias target, or its own modelKey. */
