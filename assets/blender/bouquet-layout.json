@@ -14,7 +14,8 @@
     "modelLeafBase": [0.4, 0.5],
     "stemRadius": 0.006,
     "headScale": {
-      "sunflower": 1.15
+      "sunflower": 1.15,
+      "lily": 1.1
     }
   },
   "filler": {

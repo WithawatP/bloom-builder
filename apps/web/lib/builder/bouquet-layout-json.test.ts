@@ -14,9 +14,10 @@ describe('assets/blender/bouquet-layout.json', () => {
     expect(json).toEqual(layoutReference());
   });
 
-  it('carries the per-kind head scale (sunflower a little bigger, nothing huge)', () => {
+  it('carries the per-kind head scale (sunflower and lily a little bigger, nothing huge)', () => {
     expect(layoutReference().flower.headScale).toEqual(HEAD_SCALE);
     expect(HEAD_SCALE.sunflower).toBe(1.15);
+    expect(HEAD_SCALE.lily).toBe(1.1);
     for (const scale of Object.values(HEAD_SCALE)) {
       expect(scale).toBeGreaterThan(0.8);
       expect(scale).toBeLessThanOrEqual(1.2);
