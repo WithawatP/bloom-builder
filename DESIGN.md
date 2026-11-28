@@ -225,7 +225,7 @@ Figma = https://www.figma.com/design/IFzOmejMR0I1MOiXVewFsl
 **โบว์:** เขียว `#6fb07a` (เขียวใบไม้อ่อน ค่าเริ่มต้น แทนโอลีฟใน M6.4 — ไม่กลืนกับใบไม้ `#7d8f6e`/ใบแซม บนกระดาษขาว ชมพู และดำ เลือกจาก 3 เฉดใน review pack) · แซลมอน `#e9a593` · ฟ้า `#8eaedb` · ครีม `#efe4cf` · โกโก้ `#7d6455` · ขาว `#f6f2ea` · ดำ `#3f3631` · แดง `#a3484a` · ชมพู `#dc98ad`
 (ค่าเหล่านี้คือค่าเริ่มต้นใน seed — admin เปลี่ยนได้)
 
-**Thumbnail ในการ์ด:** render ดอกเดี่ยวมุมเดียวกันทุกดอก พื้นโปร่งใส ขนาด 256×256 · ระหว่างยังไม่มีโมเดลจริงใช้ SVG low-poly ชั่วคราว
+**Thumbnail ในการ์ด:** render ดอกเดี่ยวมุมเดียวกันทุกดอก พื้นโปร่งใส ขนาด 256×256 · (M6.5) render จากโมเดลจริงด้วย `assets/blender/scripts/render_flowers.py` (หัวดอกจากหน้า-บนเล็กน้อย, WebP `public/thumbnails/flower_<modelKey>.v<n>.webp` ต่อ modelKey ตามสีใน catalog) · modelKey ที่ไม่มีรูปใช้ SVG low-poly (`LowPolyFlower`)
 
 ---
 

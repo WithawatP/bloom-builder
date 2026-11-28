@@ -30,6 +30,8 @@ pnpm --filter api migrate:email-verified  # M5.2: accounts from before email con
 SCREENS=1 pnpm --filter web e2e screens-m52   # M5.2 review pack (auth pages, invite, /admin/team, emails th/en) → docs/review/<branch>/
 SCREENS=1 pnpm --filter web e2e screens-m54   # M5.4 review pack (header brand, drop ring, dashboard charts 4 sizes, emails th/en, petals mid-fall, sound lab) → docs/review/<branch>/m54/
 SCREENS=1 pnpm --filter web e2e screens-polish   # M5.4 polish review pack (dropdowns mid-open customer/admin desktop/phone, buttons hover/press/release, modal/sheet open-close, sliding tabs) → docs/review/<branch>/m54-polish/
+pnpm shots -- --m65                       # M6.5 bouquets (each kind ×6, mixed, small, 3 roses) desktop + 375px → docs/review/<branch>/
+pnpm --filter web hero:stills             # redraw public/hero/*.webp after a model or hero bouquet changes (needs pnpm dev)
 pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds (page.dev.tsx, next dev only) answers 404 and is not bundled
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
 stripe listen --forward-to localhost:4000/webhooks/stripe
@@ -59,7 +61,7 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`). After the demo catalog changes, `pnpm --filter api seed -- --reset-catalog` replaces the seed-owned flowers/lots/options (admin-created rows stay). Seed lots are dated from the day it runs; to top up an older dev/test database use `pnpm --filter api restock` (optional `-- --until=YYYY-MM-DD --qty=N`, default today + 7 and 30 stems; refuses production; re-running adds nothing while stock is enough).
 - Soft delete for flowers (`deletedAt`). Customers: admins disable (`isDisabled`); only the owner deletes an account for real (`DELETE /admin/customers/:id`, M5.2) — personal data goes in one transaction, orders stay. Code that resolves an order's user must handle a missing one (`DELETED_PERSON` in `apps/api/src/admin/admin-order.mapper.ts`; the web shows "deleted customer").
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
-- 3D: until real `.glb` models exist, use placeholder primitives colored by `flower.colorHex`. Wrapping paper and ribbon are procedural meshes (color change = material color change).
+- 3D: every shop flower has a Blender model (M6.5): `flower_<kind>.v<n>.glb`, built by `assets/blender/scripts/build_flower.py` + `flower_<kind>.py`; colour variants share a model (`FLOWER_MODEL_ALIASES`) and only `Petal` is recoloured from `flower.colorHex`. A changed model gets a new version (`build_flower.py` `VERSIONS` = `FLOWER_MODEL_VERSIONS`). Unknown modelKeys and models still loading show one generic stand-in. Wrap and cloud fall back to procedural meshes while loading.
 - Commit messages: Conventional Commits (`feat(api): ...`).
 
 ## Theme
