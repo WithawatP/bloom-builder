@@ -69,7 +69,7 @@ VERSIONS = {
     "peony": 2,
     "daisy": 2,
     "hydrangea": 2,
-    "lily": 3,
+    "lily": 4,
     "sunflower": 2,
     "carnation": 2,
     "gypsophila": 2,
