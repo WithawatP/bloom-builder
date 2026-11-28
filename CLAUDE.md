@@ -26,14 +26,10 @@ pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 
 pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of orders (back office); other DBs need --confirm-dev-database
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
-pnpm --filter api migrate:email-verified  # M5.2: accounts from before email confirmation count as confirmed (idempotent)
-SCREENS=1 pnpm --filter web e2e screens-m52   # M5.2 review pack (auth pages, invite, /admin/team, emails th/en) → docs/review/<branch>/
-SCREENS=1 pnpm --filter web e2e screens-m54   # M5.4 review pack (header brand, drop ring, dashboard charts 4 sizes, emails th/en, petals mid-fall, sound lab) → docs/review/<branch>/m54/
-SCREENS=1 pnpm --filter web e2e screens-polish   # M5.4 polish review pack (dropdowns mid-open customer/admin desktop/phone, buttons hover/press/release, modal/sheet open-close, sliding tabs) → docs/review/<branch>/m54-polish/
-pnpm shots -- --m65                       # M6.5 bouquets (each kind ×6, mixed, small, 3 roses) desktop + 375px → docs/review/<branch>/
+SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin); screens-m52|screens-m54|screens-polish for those milestones
+pnpm shots -- --m65                       # 3D review pack: every flower kind, mixed, roses, carnation+rose, desktop + 375px → docs/review/<branch>/
 pnpm --filter web hero:stills             # redraw public/hero/*.webp after a model or hero bouquet changes (needs pnpm dev)
-pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds (page.dev.tsx, next dev only) answers 404 and is not bundled
-SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin)
+pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds answers 404 and is not bundled
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
 
