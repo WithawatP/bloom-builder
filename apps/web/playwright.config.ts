@@ -41,6 +41,9 @@ export default defineConfig({
         NODE_ENV: 'test',
         RATE_LIMITS: 'off',
         OWNER_EMAIL: seedAdmin().email,
+        // Every checkout writes a bouquet snapshot; inside the workspace each one set off a dev
+        // server rebuild under the running tests (#5).
+        SNAPSHOT_DIR: join(tmpdir(), 'bloom-builder-e2e-snapshots'),
       },
       reuseExistingServer: false,
       timeout: 180_000,
