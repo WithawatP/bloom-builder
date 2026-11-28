@@ -69,6 +69,7 @@ VERSIONS = {
     "peony": 1,
     "daisy": 1,
     "hydrangea": 1,
+    "lily": 1,
 }
 
 # Petal is recoloured on the web, so its colour only matters in Blender (seedPalette.flowers.tulip).
