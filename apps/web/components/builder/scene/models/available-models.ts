@@ -17,6 +17,7 @@ export const FLOWER_MODEL_VERSIONS: Readonly<Record<string, number>> = {
   daisy: 1,
   hydrangea: 1,
   lily: 1,
+  sunflower: 1,
 };
 
 /** modelKeys with a Blender model (aliases in registry.ts share them). */
