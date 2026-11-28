@@ -10,6 +10,7 @@ argument-hint: <the brief>
    - one commit per item of the brief (Conventional Commits; `Closes #<n>` when it finishes a GitHub issue);
    - before reporting, check each item against what it asked, run `pnpm lint && pnpm typecheck && pnpm test` and the checks the brief lists, fix what fails;
    - never merge to `main` until the user says it passed.
+   - push the branch to `origin` after every task (`git push -u origin <branch>`, never `--force`); after merging into `main` (only when the user says so), push `main` too. The repo is public: never commit `.env` files or real keys.
 4. Write the report to `docs/reports/<branch>.md` (branch name as is, `/` making folders), in Thai, with these headings: `สิ่งที่ทำต่อข้อ` · `ต่างจากที่สั่ง` · `ปัญหาค้าง` · `สิ่งที่ผู้ใช้ต้องทำ` · `review pack` (paths under `docs/review/<branch>/`). Add the commit list and measured numbers. Then answer in chat in a few lines: where the report is and anything urgent.
 
 Brief:
