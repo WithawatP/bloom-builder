@@ -1,5 +1,7 @@
-"""Rose (M6.5): petals wrapped in a spiral — a tight bud in the middle, each layer out opening
-further with its rim rolled back — five sepals, a few thorns. One model for the pink, red and white
+"""Rose (M6.5, round 2: docs/design/refs/flowers/rose.png): a half-open bud — one spiral of curved
+petals, each a little further out and more open than the one before it (the golden angle apart),
+so from above the rims wind round a tight cone in the middle; the inner rims level, only the outer
+few open a little with their rims rolled back — five sepals, a few thorns. One model for the pink, red and white
 roses (rose_pink / rose_red / rose_white share it; Petal is recoloured on the web).
 
 Built by build_flower.py (on flower_kit.py and flower_parts.py); the model contract is in its
@@ -18,6 +20,8 @@ from flower_parts import (
     opts,
     rlayer,
     revolved_petals,
+    tilted_axis,
+    floor_cone,
     fit_to_guide,
     shell_object,
     stem_and_neck,
@@ -33,23 +37,43 @@ from flower_parts import (
 # fixed and exported.
 COLOURS = {"Petal": hx("#e2a49c")}  # seedPalette.flowers.rosePink (the web also draws roseRed, roseWhite)
 
-ROSE_OUTLINE = ((0.25, 0.55), (0.6, 0.92), (0.86, 1.0), (1.0, 0.62))  # obovate: widest high up
-ROSE_TIP = (0.97, 0.0)  # a broad top, its corners rolled back (cup)
+# A petal: a curved sheet on a surface of revolution round the axis (flower_parts.rlayer), spanning
+# ~130-160° — its sides go up to the corners, then the rim (left corner, a point between, the
+# middle at the top), so the rim stays round in plan.
+ROSE_OUTLINE = ((0.08, 0.62), (0.4, 0.92), (0.8, 1.0), (1.0, 0.55))  # wide from the foot: a round cup
+ROSE_TIP = (1.0, 0.0)
+
+
+def spiral(n, r=(0.03, 0.2), h=(0.36, 0.0), top=(1.2, 1.06), base_curl=(0.05, 1.1), mid_curl=(-0.04, 0.1), top_curl=(-0.08, 0.62), span=(0.46, 0.42), roll=(0.0, 0.26)):
+    """n petals in one spiral, innermost first: petal k at share f = k / (n − 1) starts at radius
+    r and height h (× R from the head's bottom point), its rim at height `top` (the inner ones level,
+    the outer a little lower); its lean (radians from the axis) runs base_curl at the foot,
+    mid_curl halfway, top_curl at the rim: the inner petals stand straight and lean in, the outer
+    swell out at the foot, come back in at the waist and open a little at the rim (a goblet), spans `span` × 2π, and its
+    rim rolls back by `roll` (× R). Each petal is its own rlayer of one, so the layers' turn (the
+    golden angle) sets the spiral."""
+    out = []
+    for k in range(n):
+        f = k / (n - 1)
+        g = f ** 1.6  # the outer petals open, the inner stay closed
+        lerp = lambda pair, t=f: pair[0] + (pair[1] - pair[0]) * t  # noqa: E731
+        c0, cm, c1 = lerp(base_curl, g), lerp(mid_curl, g), lerp(top_curl, g)
+        h0 = lerp(h)
+        length = (lerp(top) - h0) / max(0.3, (math.cos(c0) + 2 * math.cos(cm) + math.cos(c1)) / 4)
+        cover = lerp(span)  # rlayer: half-width = cover × π / count; span is the full share of 2π
+        out.append(rlayer(1, lerp(r), h0, length, cover, ((0, c0), (0.5, cm), (1, c1)), ((0, 0.0), (0.7, 0.0), (1, lerp(roll, g))), ROSE_OUTLINE, tip=ROSE_TIP, bulge=0.03, tuck=0.06))
+    return tuple(out)
+
 
 OPTS = opts(
     seed=11,
-    head_bottom=-0.62,  # the petals' bottom point on the axis, × R from the guide centre
-    scale=1.3,  # the layers below are drawn × this (then fit to the guide)
-    layer_turn=2.4,  # each layer turns by about the golden angle: a spiral
-    layers=(
-        # the bud: three petals wrapped tight round the middle, leaning in
-        rlayer(3, 0.03, 0.3, 0.48, 1.6, ((0, -0.02), (1, -0.08)), ((0, 0.0), (1, 0.06)), ROSE_OUTLINE, tip=ROSE_TIP, tuck=0.15),
-        rlayer(4, 0.07, 0.22, 0.52, 1.55, ((0, 0.15), (1, 0.5)), ((0, 0.0), (0.6, 0.02), (1, 0.22)), ROSE_OUTLINE, tip=ROSE_TIP, tuck=0.12),
-        # each layer out opens further, its rim lower and rolled back: bands round a low cup
-        rlayer(5, 0.12, 0.14, 0.62, 1.5, ((0, 0.35), (0.6, 0.55), (1, 0.95)), ((0, 0.0), (0.6, 0.02), (1, 0.28)), ROSE_OUTLINE, tip=ROSE_TIP, tuck=0.1),
-        rlayer(5, 0.16, 0.06, 0.7, 1.45, ((0, 0.6), (0.6, 0.8), (1, 1.25)), ((0, 0.0), (0.6, 0.02), (1, 0.28)), ROSE_OUTLINE, tip=ROSE_TIP, bulge=0.05, tuck=0.1),
-        rlayer(5, 0.2, 0.0, 0.7, 1.45, ((0, 0.85), (0.6, 1.05), (1, 1.45)), ((0, 0.0), (0.6, 0.02), (1, 0.28)), ROSE_OUTLINE, tip=ROSE_TIP, bulge=0.05, tuck=0.1, phase=0.6),
-    ),
+    head_bottom=-0.86,  # the petals' bottom point on the axis, × R from the guide centre
+    scale=1.1,  # drawn × this (then fit to the guide)
+    layer_turn=2.4,  # radians between one petal and the next: the golden angle, a spiral
+    tilt=0.32,  # the head leans this far toward the front (radians), so the spiral shows from the bouquet camera
+    layers=spiral(12),
+    jitter=(0.03, 0.02, 0.03),
+    floor=(0.22, 0.2),  # flower_parts.floor_cone in the middle (radius, rise × R): no green from above
     sepals=5,
     sepal_length=0.55,  # × R
     thorns=((0.22, 0.5), (0.62, 2.7), (0.8, 4.4)),  # (share of stemLength, azimuth)
@@ -68,7 +92,8 @@ def build(F, coll, kind="rose"):
     c, R = head_frame(F)
     axis = Vector((0.0, 1.0, 0.0))
     bottom = c + axis * (o["head_bottom"] * R)
-    pieces = revolved_petals(F, o, rng, bottom, o["layers"], turn=o["layer_turn"])
+    pieces = revolved_petals(F, o, rng, bottom, o["layers"], turn=o["layer_turn"], tilt=o["tilt"])
+    pieces.append(floor_cone(bottom, tilted_axis(o["tilt"]), o["floor"][0] * R, o["floor"][1] * R, rng))
     fit_to_guide(F, [pieces], o["fit_margin"])
     y0 = head_bottom_y(pieces)
     mats = mats_for(kind, COLOURS)
@@ -88,4 +113,4 @@ def build(F, coll, kind="rose"):
     stem = stem_and_neck(F, o, coll, mats["Stem"], f"{kind}_stem", attach - Vector((0, 0.12 * R, 0)), 0.17 * R, extra=thorns + [hip])
     sepals = shell_object(f"{kind}_sepals", coll, mats["Leaf"], sepal_pieces(F, o, rng, axis, Vector((0.0, y0 + 0.01 * R, 0.0)), 0.16 * R, o["sepals"], o["sepal_length"]), o["leaf_thickness"] * R)
     parts = {"petals": petals, "stem": stem, "sepals": sepals, "leaves": leaves(F, o, coll, mats, kind)}
-    return parts, o, validator(F, o, parts, trees, kind, (0.8, 1.0))
+    return parts, o, validator(F, o, parts, trees, kind, (0.75, 1.0))
