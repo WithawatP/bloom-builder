@@ -64,8 +64,9 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 - 3D: every shop flower has a Blender model (M6.5): `flower_<kind>.v<n>.glb`, built by `assets/blender/scripts/build_flower.py` + `flower_<kind>.py`; colour variants share a model (`FLOWER_MODEL_ALIASES`) and only `Petal` is recoloured from `flower.colorHex`. A changed model gets a new version (`build_flower.py` `VERSIONS` = `FLOWER_MODEL_VERSIONS`). Unknown modelKeys and models still loading show one generic stand-in. Wrap and cloud fall back to procedural meshes while loading.
 
 ## Workflow
-- Start tasks with `/start <brief>` (`.claude/commands/start.md`). Branch per milestone (`feat/<milestone>`), one commit per brief item (Conventional Commits), never merge to `main` until the user says it passed.
-- Report in `docs/reports/<branch>.md` (Thai, gitignored); chat gets only its path. After merging a branch, delete its `docs/reports/<branch>.md` and `docs/review/<branch>/`.
+- Start tasks with `/start <brief>` (`.claude/commands/start.md`). Branch per milestone (`feat/<milestone>`), one commit per brief item (Conventional Commits, `Closes #<n>` for a GitHub issue), never merge to `main` until the user says it passed.
+- Report in `docs/reports/<branch>.md` (Thai, gitignored); chat gets only its path. After merging a branch, delete its `docs/reports/<branch>.md` and `docs/review/<branch>/`, and close its issues.
+- Open work and known problems are GitHub issues (`gh`, repo `WithawatP/bloom-builder`, labels `milestone` `bug` `tech-debt` `design`).
 
 ## Theme
 **`DESIGN.md` ("Cloud Cream") is the source of every colour, font, shadow, radius and motion value** — read it before any UI work. Values are not repeated here.
