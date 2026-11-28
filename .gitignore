@@ -36,8 +36,9 @@ __pycache__/
 # taste-skill working files (its gate/checker are not used here; see CLAUDE.md Design authority)
 .taste-skill/
 
-# review pack screenshots (pnpm shots)
+# review pack screenshots (pnpm shots) and task reports (/start)
 docs/review/
+docs/reports/
 
 # Local bouquet snapshots (api, non-production)
 apps/api/storage/
