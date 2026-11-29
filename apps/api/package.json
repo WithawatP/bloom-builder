@@ -9,6 +9,7 @@
     "dev": "nest start --watch",
     "start": "nest start",
     "start:prod": "node dist/main",
+    "smoke:serverless": "node scripts/smoke-serverless.mjs",
     "seed": "ts-node --transpile-only src/seed/main.ts",
     "seed:prod": "ts-node --transpile-only src/seed/production.main.ts",
     "cleanup:e2e": "ts-node --transpile-only src/scripts/cleanup-e2e.main.ts",
