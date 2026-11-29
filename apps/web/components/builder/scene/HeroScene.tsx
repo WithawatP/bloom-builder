@@ -20,6 +20,7 @@ import { heroBouquet, type HeroKey } from '@/lib/hero/bouquets';
 import { BASE_POLAR, CAMERA_FOV, type CameraMode } from './camera-config';
 import { fitDistance, TARGET } from './CameraRig';
 import { Cloud, FootShadow, GroundShadow } from './CloudModel';
+import { ContextLossWatcher } from './context-loss';
 import { Fillers } from './Fillers';
 import { FlowerModel } from './models/FlowerModel';
 import { poseFor } from './poses';
@@ -185,8 +186,10 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
 }
 
 /**
- * Development only: `window.__bbHeroCapture(size)` renders the front view (the same one the scene
- * opens with) as a WebP data URL, for scripts/hero-stills.mjs.
+ * Development only: `window.__bbHeroCapture(width, height = width)` renders the front view (the
+ * same one the scene opens with) as a WebP data URL, for scripts/hero-stills.mjs. The camera keeps
+ * the distance that fits the bouquet to the height, so a wider picture only shows more of the
+ * (transparent) sides — the desktop stage cuts them off again (#11).
  */
 function StillCapture() {
   const gl = useThree((s) => s.gl);
@@ -194,9 +197,9 @@ function StillCapture() {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     if (process.env.NODE_ENV === 'production') return;
-    const w = window as { __bbHeroCapture?: (size: number) => string };
-    w.__bbHeroCapture = (px: number) => {
-      const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.05, 20);
+    const w = window as { __bbHeroCapture?: (width: number, height?: number) => string };
+    w.__bbHeroCapture = (px: number, height = px) => {
+      const camera = new THREE.PerspectiveCamera(CAMERA_FOV, px / height, 0.05, 20);
       camera.position.setFromSpherical(new THREE.Spherical(fitDistance(1), BASE_POLAR, 0));
       camera.position.add(TARGET);
       camera.lookAt(TARGET);
@@ -205,7 +208,7 @@ function StillCapture() {
       const ratio = gl.getPixelRatio();
       try {
         gl.setPixelRatio(1);
-        gl.setSize(px, px, false);
+        gl.setSize(px, height, false);
         // Transparent background: a lossy page colour would show as a faint square on the page.
         gl.setClearAlpha(0);
         gl.render(scene, camera);
@@ -231,6 +234,7 @@ export default function HeroScene({
   reducedMotion,
   mode,
   onReady,
+  onContextLost,
 }: {
   bouquetKey: HeroKey;
   /** Accessible name of the canvas. */
@@ -241,6 +245,8 @@ export default function HeroScene({
   /** Shadow map size: 'compact' on phones. */
   mode: CameraMode;
   onReady: () => void;
+  /** The WebGL context was lost for good: the page mounts a new scene (context-loss.tsx). */
+  onContextLost: () => void;
 }) {
   const [dragging, setDragging] = useState(false);
   const resume = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -310,6 +316,7 @@ export default function HeroScene({
         turning={turning && !dragging}
       />
       <ReadySignal onReady={onReady} />
+      <ContextLossWatcher onLost={onContextLost} />
       <StillCapture />
     </Canvas>
   );

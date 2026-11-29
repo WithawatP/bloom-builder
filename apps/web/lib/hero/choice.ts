@@ -9,12 +9,12 @@ import { HERO_STORAGE_KEY, type HeroKey, isHeroKey, nextHeroKey } from './bouque
 
 /**
  * Inline script right after the still <img data-hero="<server pick>">: a visit that already has a
- * bouquet points the image at it before the first paint; a new visit keeps the server's pick.
- * Mirrors `readChoice`.
+ * bouquet points the image (and the desktop <source> before it, #11) at it before the first paint;
+ * a new visit keeps the server's pick. Mirrors `readChoice`.
  */
 export function heroChoiceScript(imageId: string): string {
   const storageKey = JSON.stringify(HERO_STORAGE_KEY);
-  return `(function(){var i=document.getElementById(${JSON.stringify(imageId)});if(!i)return;var p=i.getAttribute('data-hero'),s=${storageKey},v;try{v=sessionStorage.getItem(s)}catch(e){}if(v&&v!==p&&/^[a-z-]+$/.test(v)){i.src='/hero/'+v+'.webp'}else{try{sessionStorage.setItem(s,p)}catch(e){}}})()`;
+  return `(function(){var i=document.getElementById(${JSON.stringify(imageId)});if(!i)return;var p=i.getAttribute('data-hero'),s=${storageKey},v;try{v=sessionStorage.getItem(s)}catch(e){}if(v&&v!==p&&/^[a-z-]+$/.test(v)){var w=i.parentNode&&i.parentNode.querySelector('source');if(w)w.srcset='/hero/'+v+'.wide.webp';i.src='/hero/'+v+'.webp'}else{try{sessionStorage.setItem(s,p)}catch(e){}}})()`;
 }
 
 /**

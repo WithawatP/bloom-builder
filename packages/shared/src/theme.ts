@@ -95,6 +95,10 @@ export const themeMotion = {
     petals: 2200,
     'count-up': 900,
     chart: 700,
+    /** (#11) The desktop hero's curly arrow drawing itself (ease-out). */
+    'arrow-draw': 1800,
+    /** (#11) One beat of the arrow tip's nudge (forward and back, then still). */
+    'arrow-nudge': 2800,
   },
   pressScale: 0.96,
   /** The drop ring grows to this scale and back once per `ring-breathe`. */
@@ -107,6 +111,8 @@ export const themeMotion = {
   petalCount: { phone: 20, desktop: 36, phoneWidth: 375, desktopWidth: 1280 },
   /** Delay between bars of a chart. */
   chartStaggerMs: 12,
+  /** How far the hero arrow's tip nudges forward (px). */
+  arrowNudgePx: 4,
 } as const;
 export type MotionToken = keyof typeof themeMotion.durationMs;
 

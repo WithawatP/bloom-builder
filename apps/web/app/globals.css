@@ -110,6 +110,8 @@
   --motion-petals: 2200ms;
   --motion-count-up: 900ms;
   --motion-chart: 700ms;
+  --motion-arrow-draw: 1800ms;
+  --motion-arrow-nudge: 2800ms;
   --press-scale: 0.96;
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
