@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
 
@@ -52,7 +52,7 @@ test('desktop hero: the arrow drawing itself', async ({ browser }, info) => {
   mkdirSync(frames, { recursive: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    recordVideo: { dir: frames, size: { width: 1440, height: 900 } },
+    recordVideo: { dir: join(frames, 'raw'), size: { width: 1440, height: 900 } },
   });
   await context.addInitScript((k) => sessionStorage.setItem('bb_hero_bouquet', k), HERO);
   const page = await context.newPage();
@@ -74,7 +74,10 @@ test('desktop hero: the arrow drawing itself', async ({ browser }, info) => {
   await page.waitForTimeout(3000); // a nudge or two of the tip, for the video
   const video = page.video();
   await context.close();
-  if (video) copyFileSync(await video.path(), join(frames, 'arrow.webm'));
+  if (video) {
+    await video.saveAs(join(frames, 'arrow.webm'));
+    await video.delete();
+  }
 });
 
 test('desktop hero: reduced motion shows the arrow still', async ({ browser }, info) => {
