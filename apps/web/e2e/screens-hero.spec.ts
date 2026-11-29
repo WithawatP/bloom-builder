@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 // Desktop hero review pack (#11): the hero at 1024 / 1280 / 1440 / 1920 as a still (before the
 // first interaction) and as the live 3D scene, the curly arrow drawing itself in five frames (and
 // as a video), reduced motion, and the arrow laid over the green line of the reference sketch
-// (docs/design/refs/hero-arrow-sketch.png): where it was drawn, and moved and scaled onto the new
+// (docs/design/refs/hero-arrow-sketch-2.png, round 3): where it was drawn, and moved and scaled onto the new
 // arrow's start and tip to compare the shape.
 //   SCREENS=1 pnpm --filter web e2e screens-hero --project=desktop
 const repo = join(__dirname, '..', '..', '..');
@@ -122,7 +122,7 @@ test('desktop hero: the arrow over the sketch', async ({ browser }, info) => {
   });
   const shot = (await page.screenshot()).toString('base64');
   const sketch = readFileSync(
-    join(repo, 'docs', 'design', 'refs', 'hero-arrow-sketch.png'),
+    join(repo, 'docs', 'design', 'refs', 'hero-arrow-sketch-2.png'),
   ).toString('base64');
   const overlays = await page.evaluate(
     async ({ shot, sketch, ends }) => {
