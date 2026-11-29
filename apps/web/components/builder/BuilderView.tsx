@@ -21,7 +21,7 @@ import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { playSound } from '@/lib/sound/engine';
 import { usePathname, useRouter } from '@/i18n/navigation';
-import { rehydrateBouquet, useBuilderStore } from '@/stores/builder-store';
+import { rehydrateBouquet, useBouquetRestored, useBuilderStore } from '@/stores/builder-store';
 import { isGuestAction, type ScreenPoint, useBuilderUiStore } from '@/stores/builder-ui-store';
 import { BuilderHeader } from './BuilderHeader';
 import { GuestGate } from './GuestGate';
@@ -45,11 +45,7 @@ export function BuilderView() {
   const { data: catalog, isPending, isError, refetch, isRefetching } = useCatalog();
   const syncCatalog = useBuilderStore((s) => s.syncCatalog);
   // The bouquet in progress is kept in sessionStorage: restore it, then match it to the catalog.
-  const [restored, setRestored] = useState(false);
-
-  useEffect(() => {
-    void Promise.resolve(rehydrateBouquet()).then(() => setRestored(true));
-  }, []);
+  const restored = useBouquetRestored();
 
   useEffect(() => {
     if (catalog && restored) syncCatalog(catalog);
@@ -65,7 +61,14 @@ export function BuilderView() {
         aria-label={t('loading')}
         className="grid min-h-0 flex-1 place-items-center"
       >
-        <SceneSkeleton />
+        <SceneSkeleton
+          // Still loading after a while (LOADING_STUCK_MS): ask for the catalog again and restore
+          // the bouquet again, rather than make the visitor leave the page and come back.
+          onRetry={() => {
+            void refetch();
+            if (!restored) void rehydrateBouquet();
+          }}
+        />
       </div>
     );
   } else if (isError) {

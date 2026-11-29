@@ -9,6 +9,7 @@ import { BrandMark } from '@/components/ui/BrandMark';
 import { Link } from '@/i18n/navigation';
 import { routes } from '@/lib/routes';
 import { SavePresetControl } from './presets/SavePresetControl';
+import { SkipLink } from '@/components/ui/SkipLink';
 
 /**
  * The builder's own compact header (Figma builder frames): logo mark box + "ห้องจัดช่อ" on the left,
@@ -20,12 +21,7 @@ export function BuilderHeader() {
 
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2.5 pb-1 md:px-6 md:pt-3 md:pb-2 desk:px-11 desk:pt-7 desk:pb-3 short:pt-2 short:pb-1">
-      <a
-        href="#builder-main"
-        className="sr-only rounded-full bg-ink px-4 py-2 text-cloud focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
-      >
-        {tNav('skipToContent')}
-      </a>
+      <SkipLink href="#builder-main">{tNav('skipToContent')}</SkipLink>
       <div className="flex min-w-0 items-center gap-2.5 desk:gap-3">
         {/* Mobile layout: ← home (the bouquet waits in sessionStorage); desktop: the logo box. */}
         <BackButton to={routes.home} className="desk:hidden" />

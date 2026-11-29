@@ -6,6 +6,7 @@ import {
   type Flower,
   flowerSlugSchema,
   modelKeySchema,
+  seedPalette,
 } from '@bloom-builder/shared';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
@@ -24,7 +25,8 @@ import { isApiRequestError } from '@/lib/api';
 import { useErrorText } from '@/lib/errors';
 import { bahtFromSatang, satangFromBaht } from '@/lib/money';
 import { useCreateFlower, useDeleteFlower, useUpdateFlower } from '@/lib/queries/admin';
-import { BahtInput, ConfirmModal } from '../ui';
+import { BahtInput } from '../ui';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 /**
  * modelKeys to choose from: the Blender exports (AVAILABLE_MODELS + their colour aliases) and the
@@ -77,7 +79,7 @@ export function FlowerFormModal({
   const [nameEn, setNameEn] = useState(flower?.name.en ?? '');
   const [slug, setSlug] = useState(flower?.slug ?? '');
   const [slugTouched, setSlugTouched] = useState(false);
-  const [color, setColor] = useState(flower?.colorHex ?? '#e2a49c');
+  const [color, setColor] = useState(flower?.colorHex ?? seedPalette.flowers.rosePink);
   const [price, setPrice] = useState(flower ? bahtFromSatang(flower.pricePerStemSatang) : '');
   const [modelKey, setModelKey] = useState(flower?.modelKey ?? 'tulip');
   const [isActive, setIsActive] = useState(flower?.isActive ?? true);

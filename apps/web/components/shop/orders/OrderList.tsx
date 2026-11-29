@@ -24,6 +24,7 @@ import { useOrders } from '@/lib/queries/orders';
 import { orderPath, routes } from '@/lib/routes';
 import { BouquetSnapshot } from './BouquetSnapshot';
 import { OrderStatusChip } from './order-ui';
+import { SectionTitle } from '@/components/ui/Heading';
 
 function isOrderSort(value: string | null): value is OrderSort {
   return (ORDER_SORTS as readonly (string | null)[]).includes(value);
@@ -158,9 +159,7 @@ export function OrderList() {
     <section aria-labelledby="orders-heading">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="orders-heading" className="text-h2-sm font-medium md:text-xl">
-            {t('title')}
-          </h2>
+          <SectionTitle id="orders-heading">{t('title')}</SectionTitle>
           {hasOrders && (
             <p className="text-xs text-muted">{t('count', { count: orders.data.length })}</p>
           )}

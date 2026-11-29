@@ -36,7 +36,14 @@ test('home, builder, checkout and a mock payment never request Stripe.js', async
   expect(stripeRequests, 'home').toEqual([]);
 
   // Builder.
-  await signUpAndArrange(page, request, api, `stripejs-${info.project.name}`, mobile ? 5 : 4);
+  await signUpAndArrange(
+    page,
+    request,
+    api,
+    `stripejs-${info.project.name}`,
+    'shared',
+    info.project.name,
+  );
   await page.waitForLoadState('networkidle');
   expect(stripeRequests, 'builder').toEqual([]);
 
@@ -52,7 +59,14 @@ test('a Stripe order whose Stripe.js fails to load shows a translated error', as
   api,
 }, info) => {
   const mobile = info.project.name === 'mobile';
-  await signUpAndArrange(page, request, api, `stripefail-${info.project.name}`, mobile ? 5 : 4);
+  await signUpAndArrange(
+    page,
+    request,
+    api,
+    `stripefail-${info.project.name}`,
+    'shared',
+    info.project.name,
+  );
   const orderId = await orderAndPay(page, null, mobile);
 
   // Turn the pending order's payment into a Stripe one (what /checkout stores when the api runs

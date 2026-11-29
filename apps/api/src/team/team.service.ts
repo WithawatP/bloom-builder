@@ -89,8 +89,6 @@ export class TeamService {
     private readonly owner: OwnerService,
   ) {}
 
-  // ---------- back office ----------
-
   async getTeam(now = new Date()): Promise<Team> {
     const [members, invites, events] = await Promise.all([
       this.users.find({ role: 'admin' }).sort({ adminSince: 1, createdAt: 1 }).lean<LeanUser[]>(),
@@ -260,8 +258,6 @@ export class TeamService {
     });
   }
 
-  // ---------- the invitation link (public / signed in) ----------
-
   async inspect(rawToken: string): Promise<InviteInfo> {
     const invite = await this.findByToken(rawToken);
     const problem = inviteProblem(invite);
@@ -375,8 +371,6 @@ export class TeamService {
     if (!user) throw notFound('User');
     return this.auth.signIn(user, userAgent);
   }
-
-  // ---------- helpers ----------
 
   private findByToken(rawToken: string): Promise<LeanInvite | null> {
     return this.invites.findOne({ tokenHash: hashLinkToken(rawToken) }).lean<LeanInvite>();

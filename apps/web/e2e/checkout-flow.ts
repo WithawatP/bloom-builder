@@ -2,6 +2,7 @@ import type { CatalogResponse } from '@bloom-builder/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { expect, type Page } from './fixtures';
 import { signUp } from './accounts';
+import { type Lane, laneFlower } from './lanes';
 import { chooseOption } from './select';
 
 // The checkout flow shared by checkout.spec.ts and stripe-js.spec.ts (a helper module, not a spec,
@@ -30,16 +31,14 @@ const pathumAddress = {
   postcode: '12120',
 };
 
-/**
- * `lane` picks which in-stock flower to arrange, so specs running in parallel workers never touch
- * the same stock figure: checkout.spec uses 0–3, stripe-js.spec 4–5.
- */
+/** `lane` (lanes.ts) picks the flower to arrange, so parallel tests never share a stock figure. */
 export async function signUpAndArrange(
   page: Page,
   request: APIRequestContext,
   api: string,
   tag: string,
-  lane: number,
+  lane: Lane,
+  project: string,
   /** `defaultProvince: 'pathum_thani'`: the default address ("Condo") is there, plus "Home" in Bangkok. */
   options: { defaultProvince?: 'bangkok' | 'pathum_thani' } = {},
 ): Promise<{ flowerId: string; catalog: CatalogResponse }> {
@@ -57,8 +56,7 @@ export async function signUpAndArrange(
     .post(`${api}/me/addresses`, { headers, data: address })
     .then((res) => expect(res.status()).toBe(201));
   const catalog = (await (await request.get(`${api}/catalog`)).json()) as CatalogResponse;
-  const flower = catalog.flowers.filter((f) => f.sellableStock >= 4)[lane];
-  expect(flower, 'enough flowers in stock in the test database').toBeDefined();
+  const flower = laneFlower(catalog, lane, project);
 
   await page.goto('/en/login?next=/builder');
   await page.getByLabel('Email').fill(email);
@@ -66,11 +64,11 @@ export async function signUpAndArrange(
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/en\/builder/);
 
-  const add = page.getByRole('button', { name: new RegExp(`^Add ${flower!.name.en},`) });
+  const add = page.getByRole('button', { name: new RegExp(`^Add ${flower.name.en},`) });
   await add.click();
   await add.click();
   await expect(page.getByLabel(/2 of 6 stems/).first()).toBeVisible();
-  return { flowerId: flower!.id, catalog };
+  return { flowerId: flower.id, catalog };
 }
 
 /**

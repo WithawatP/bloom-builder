@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { LOCALES, type Locale } from '@bloom-builder/shared';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 /**
  * A back-office invitation (M5.2): valid ADMIN_INVITE_TTL_DAYS, once. Only the token's SHA-256 is
@@ -40,7 +40,6 @@ export class AdminInvite {
   updatedAt: Date;
 }
 
-export type AdminInviteDocument = HydratedDocument<AdminInvite>;
 export const AdminInviteSchema = SchemaFactory.createForClass(AdminInvite);
 
 /** Open = not accepted, not cancelled (it may still have expired). */

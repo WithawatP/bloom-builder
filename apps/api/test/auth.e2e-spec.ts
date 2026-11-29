@@ -157,13 +157,24 @@ describe('auth (e2e)', () => {
       await http().post('/auth/refresh').set('Cookie', rotated!).expect(200);
     });
 
-    it('treats reuse of an old refresh token as theft and revokes the session', async () => {
+    /** Ends the grace window of the session's previous refresh token (as if 10 s went by). */
+    async function endGrace(userId: string): Promise<void> {
+      await ctx.connection
+        .collection('refreshSessions')
+        .updateMany(
+          { userId: new Types.ObjectId(userId) },
+          { $set: { previousUntil: new Date(Date.now() - 1000) } },
+        );
+    }
+
+    it('treats reuse of an old refresh token after the grace window as theft and revokes the session', async () => {
       const user = await registerUser(ctx);
       const first = await http()
         .post('/auth/refresh')
         .set('Cookie', user.refreshCookie)
         .expect(200);
       const rotated = refreshCookieOf(first)!;
+      await endGrace(user.userId);
 
       const replay = await http()
         .post('/auth/refresh')
@@ -177,6 +188,72 @@ describe('auth (e2e)', () => {
         .get('/me')
         .set(bearer((first.body as AuthResponse).accessToken))
         .expect(401);
+    });
+
+    it('accepts the previous token once within the grace window: a reload that lost the rotation stays signed in (#4)', async () => {
+      const user = await registerUser(ctx);
+      // The reload cuts this answer off: the browser never stores its cookie.
+      const lost = await http().post('/auth/refresh').set('Cookie', user.refreshCookie).expect(200);
+      // The reloaded page sends the old cookie again and gets the same new token back.
+      const again = await http()
+        .post('/auth/refresh')
+        .set('Cookie', user.refreshCookie)
+        .expect(200);
+      expect(refreshCookieOf(again)).toBeDefined();
+      const jtiOf = (cookie: string) =>
+        (
+          JSON.parse(Buffer.from(cookie.split('=')[1]!.split('.')[1]!, 'base64url').toString()) as {
+            jti: string;
+          }
+        ).jti;
+      expect(jtiOf(refreshCookieOf(again)!)).toBe(jtiOf(refreshCookieOf(lost)!));
+      await http()
+        .get('/me')
+        .set(bearer((again.body as AuthResponse).accessToken))
+        .expect(200);
+      // The session carries on.
+      const next = await http()
+        .post('/auth/refresh')
+        .set('Cookie', refreshCookieOf(again)!)
+        .expect(200);
+      await http().post('/auth/refresh').set('Cookie', refreshCookieOf(next)!).expect(200);
+    });
+
+    it('answers two refreshes racing with the same cookie with the same token (#4)', async () => {
+      const user = await registerUser(ctx);
+      const [a, b] = await Promise.all([
+        http().post('/auth/refresh').set('Cookie', user.refreshCookie),
+        http().post('/auth/refresh').set('Cookie', user.refreshCookie),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(refreshCookieOf(a)).toBeDefined();
+      // Whichever answer the browser keeps, its cookie works.
+      await http().post('/auth/refresh').set('Cookie', refreshCookieOf(b)!).expect(200);
+    });
+
+    it('accepts the previous token only once: a second reuse inside the window revokes the session', async () => {
+      const user = await registerUser(ctx);
+      const first = await http()
+        .post('/auth/refresh')
+        .set('Cookie', user.refreshCookie)
+        .expect(200);
+      await http().post('/auth/refresh').set('Cookie', user.refreshCookie).expect(200);
+      await http().post('/auth/refresh').set('Cookie', user.refreshCookie).expect(401);
+      await http().post('/auth/refresh').set('Cookie', refreshCookieOf(first)!).expect(401);
+    });
+
+    it('does not accept a token two rotations old, even within the window', async () => {
+      const user = await registerUser(ctx);
+      const first = await http()
+        .post('/auth/refresh')
+        .set('Cookie', user.refreshCookie)
+        .expect(200);
+      const second = await http()
+        .post('/auth/refresh')
+        .set('Cookie', refreshCookieOf(first)!)
+        .expect(200);
+      await http().post('/auth/refresh').set('Cookie', user.refreshCookie).expect(401);
+      await http().post('/auth/refresh').set('Cookie', refreshCookieOf(second)!).expect(401);
     });
 
     it('rejects a missing or tampered cookie', async () => {

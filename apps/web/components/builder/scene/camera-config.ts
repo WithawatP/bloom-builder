@@ -87,8 +87,6 @@ export function resetAzimuth(current: number): number {
   return current - wrapAngle(current);
 }
 
-// ---- Floating bouquet
-
 /** Slow up-and-down drift of the cloud with the bouquet on it (desktop only). */
 export const BOB = {
   amplitude: 0.006,

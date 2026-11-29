@@ -56,8 +56,6 @@ export type AuthProviderName = (typeof AUTH_PROVIDERS)[number];
 export const OPTION_TYPES = ['paper', 'ribbon'] as const;
 export type OptionType = (typeof OPTION_TYPES)[number];
 
-// ---- back office (M5, docs/SPEC.md §8 admin) ----
-
 /** A lot "expires soon" when its last fresh day is within this many days from today. */
 export const LOT_EXPIRING_SOON_DAYS = 2;
 /** A flower is "low on stock" when fewer stems than this are sellable tomorrow. */
@@ -74,8 +72,6 @@ export const MAX_ADDRESSES_PER_USER = 10;
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
-
-// ---- email links (M5.2, docs/SPEC.md §2 `emailTokens` / `adminInvites`) ----
 
 /** A sign-up must be confirmed from its email link before the account can sign in. */
 export const EMAIL_VERIFY_TTL_HOURS = 24;

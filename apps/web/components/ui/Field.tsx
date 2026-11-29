@@ -1,8 +1,8 @@
 'use client';
 
-import { CircleAlert } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { cn } from '@/lib/cn';
+import { ErrorText } from './ErrorText';
 
 export interface FieldControlProps {
   id: string;
@@ -46,10 +46,9 @@ export function Field({ label, error, hint, required, className, children }: Fie
         </p>
       )}
       {error && (
-        <p id={errorId} className="flex items-start gap-1.5 text-[13px] text-danger">
-          <CircleAlert aria-hidden strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
+        <ErrorText id={errorId}>
           <span>{error}</span>
-        </p>
+        </ErrorText>
       )}
     </div>
   );

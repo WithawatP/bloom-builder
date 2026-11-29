@@ -31,6 +31,13 @@ type CheckoutInput = z.output<typeof checkoutRequestSchema>;
 const badRequest = (code: ErrorCode, message: string, details?: ValidationIssue[]) =>
   new ApiException(HttpStatus.BAD_REQUEST, code, message, details);
 
+const accountGone = () =>
+  new ApiException(
+    HttpStatus.UNAUTHORIZED,
+    ErrorCode.AUTH_UNAUTHORIZED,
+    'This account was deleted',
+  );
+
 /**
  * POST /checkout (docs/SPEC.md §5). Re-validates the bouquet and delivery, recomputes the price
  * with the shared pricing function (the server's figure is the one charged), takes the stems FIFO
@@ -61,7 +68,6 @@ export class CheckoutService {
     input: CheckoutInput,
     now = new Date(),
   ): Promise<CheckoutResponse> {
-    // ---- validate everything before reserving anything ----
     const user = await this.users
       .findById(userId, { email: 1, addresses: 1 })
       .lean<Pick<User, 'email' | 'addresses'>>();
@@ -114,7 +120,6 @@ export class CheckoutService {
     const stemFlowers = input.stems.map((s) => flowers.get(s.flowerId)!);
     const pricing = priceBouquet({ stems: stemFlowers, paper, ribbon, deliveryZone: zone });
 
-    // ---- reserve ----
     const orderId = new Types.ObjectId();
     const orderNo = await this.orderNumbers.next(now);
     const snapshotKey = await this.snapshots.savePending(
@@ -127,6 +132,13 @@ export class CheckoutService {
 
     try {
       await this.connection.transaction(async (session) => {
+        // Conflicts with an account deletion running at the same time (User.lastCheckoutAt).
+        const customer = await this.users.updateOne(
+          { _id: new Types.ObjectId(userId) },
+          { $set: { lastCheckoutAt: now } },
+          { session, timestamps: false },
+        );
+        if (customer.matchedCount === 0) throw accountGone();
         const lotAllocations = await this.allocator.allocate(needs, input.deliveryDate, session);
         await this.orders.create(
           [
@@ -183,7 +195,6 @@ export class CheckoutService {
       throw err;
     }
 
-    // ---- pay ----
     try {
       const payment = await this.provider.createPayment({
         orderId: orderId.toHexString(),

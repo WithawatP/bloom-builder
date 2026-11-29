@@ -24,11 +24,12 @@ import { formatDateTime, formatMediumDate } from '@/lib/format-date';
 import { formatBaht } from '@/lib/money';
 import { useAdminFlower, useAdminFlowers, useDeleteLot, useLots } from '@/lib/queries/admin';
 import { adminRoutes } from '@/lib/routes';
-import { AdminPageHeader, ConfirmModal, DataTable, LoadError, TableSkeleton, Td, Th } from '../ui';
+import { AdminPageHeader, DataTable, LoadError, TableSkeleton, Td, Th } from '../ui';
 import { FlowerFormModal } from './FlowerFormModal';
 import { AdjustLotModal, ReceiveLotModal } from './LotModals';
 import { StockExplainer } from './StockExplainer';
 import { useLingering } from '@/lib/motion/use-lingering';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 function Figure({
   label,

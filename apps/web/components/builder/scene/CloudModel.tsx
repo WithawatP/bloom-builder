@@ -15,6 +15,7 @@ import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { forwardRef, type RefObject, Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { scenePartShown } from '@/lib/builder/scene-drawn';
 import type { BouquetSize } from '@/lib/builder/slots';
 import { BOB } from './camera-config';
 import { cloneWithMaterials } from './models/clone-model';
@@ -59,6 +60,7 @@ function GltfCloud() {
     },
     [model],
   );
+  useEffect(() => scenePartShown('cloud'), []);
   return <primitive object={model} position={[0, CLOUD_TOP_Y, 0]} />;
 }
 

@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { SlotIndex } from '@bloom-builder/shared';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 /** One stem of a saved bouquet: a flower in a slot of the large bouquet (docs/SPEC.md §6). */
 @Schema({ _id: false })
@@ -35,7 +35,6 @@ export class Preset {
   updatedAt: Date;
 }
 
-export type PresetDocument = HydratedDocument<Preset>;
 export type LeanPreset = Preset & { _id: Types.ObjectId };
 export const PresetSchema = SchemaFactory.createForClass(Preset);
 PresetSchema.index({ userId: 1, updatedAt: -1 });

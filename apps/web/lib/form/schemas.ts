@@ -32,8 +32,6 @@ function optionalText<T extends z.ZodType<unknown, string>>(schema: T) {
     .pipe(schema.optional());
 }
 
-// ---------- auth ----------
-
 export const loginFormSchema = loginRequestSchema;
 export type LoginFormValues = z.input<typeof loginFormSchema>;
 
@@ -58,8 +56,6 @@ export function toRegisterRequest(
   const { confirmPassword: _confirm, ...request } = values;
   return { ...request, locale };
 }
-
-// ---------- email links (M5.2) ----------
 
 export const forgotPasswordFormSchema = forgotPasswordRequestSchema;
 export type ForgotPasswordFormValues = z.input<typeof forgotPasswordFormSchema>;
@@ -97,8 +93,6 @@ export function toInviteRegisterRequest(
   return { ...rest, token, locale };
 }
 
-// ---------- profile ----------
-
 export const profileFormSchema = z.strictObject({
   name: userNameSchema,
   /** Empty clears the phone (`phone: null`). */
@@ -125,8 +119,6 @@ export function toChangePasswordRequest(
 ): ChangePasswordRequest {
   return { currentPassword: values.currentPassword, newPassword: values.newPassword };
 }
-
-// ---------- addresses ----------
 
 export const addressFormSchema = createAddressRequestSchema.extend({
   note: optionalText(createAddressRequestSchema.shape.note.unwrap()),

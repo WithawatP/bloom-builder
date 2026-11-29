@@ -76,6 +76,4 @@ export function createBuilderActions(bouquet: Store<BuilderState>, ui: Store<Bui
   };
 }
 
-export type BuilderActions = ReturnType<typeof createBuilderActions>;
-
 export const builderActions = createBuilderActions(useBuilderStore, useBuilderUiStore);

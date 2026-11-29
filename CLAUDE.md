@@ -19,7 +19,7 @@ pnpm dev                      # web :3000, api :4000
 pnpm dev:lan                  # the same, reachable from a phone on the Wi-Fi (prints the URL)
 pnpm preview:lan              # production build of web + api for a phone on the Wi-Fi (real speed)
 pnpm test                     # all unit tests (api: in-memory MongoDB, no network)
-pnpm --filter web e2e         # Playwright (own api on :4200 + the Atlas test database)
+pnpm --filter web e2e         # Playwright, parallel workers (own api on :4200 + the Atlas test database; see e2e/lanes.ts)
 pnpm lint && pnpm typecheck
 pnpm format                   # prettier (format:check in CI)
 pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 (--until=, --qty=)
@@ -27,15 +27,18 @@ pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin); screens-m52|screens-m54|screens-polish for those milestones
+SCREENS=1 TAG=before pnpm --filter web e2e screens-m53 --project=desktop   # every page at 375/1440 with recorded api answers; TAG=after replays them, then:
+node apps/web/scripts/compare-shots.mjs docs/review/<branch>/m53/before docs/review/<branch>/m53/after   # pixel diff + diff images
 pnpm shots -- --m65                       # 3D review pack: every flower kind, mixed, roses, carnation+rose, desktop + 375px → docs/review/<branch>/
 pnpm --filter web hero:stills             # redraw public/hero/*.webp after a model or hero bouquet changes (needs pnpm dev)
+pnpm --filter web scene:time -- 5         # empty-builder time to first full draw on a phone profile (production build running)
 pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds answers 404 and is not bundled
 stripe listen --forward-to localhost:4000/webhooks/stripe
 ```
 
-**Email (M5.2):** Brevo sends every email in development and production; the api refuses to start without `BREVO_API_KEY` and `EMAIL_FROM`. Only `NODE_ENV=test` (jest, Playwright) swaps in the in-memory `TestOutbox` and registers `GET /dev/outbox?to=` (Playwright reads links there; api tests use `outbox(ctx)` / `registerUser` in `test/utils/test-app.ts`, which confirms the email). Accounts must confirm their email before signing in. **Owner:** `OWNER_EMAIL` (required outside tests) is always an active, confirmed admin; removing, disabling or inviting it answers `403 OWNER_PROTECTED`. Rate limits live in MongoDB (`RATE_LIMITS` in shared; `RATE_LIMITS=off` only in tests).
+**Email (M5.2):** Brevo sends every email in development and production; the api refuses to start without `BREVO_API_KEY` and `EMAIL_FROM` (the seed does not need them: it boots only `SeedModule`). Only `NODE_ENV=test` (jest, Playwright) swaps in the in-memory `TestOutbox` and registers `GET /dev/outbox?to=` (Playwright reads links there; api tests use `outbox(ctx)` / `registerUser` in `test/utils/test-app.ts`, which confirms the email). Accounts must confirm their email before signing in. **Owner:** `OWNER_EMAIL` (required outside tests) is always an active, confirmed admin; removing, disabling or inviting it answers `403 OWNER_PROTECTED`. Rate limits live in MongoDB (`RATE_LIMITS` in shared; `RATE_LIMITS=off` only in tests).
 
-**Database:** MongoDB Atlas for dev and production — no Docker. One cluster, one database per environment: `bloom-builder-dev` (`pnpm dev`, seed), `bloom-builder-test` (Playwright), `bloom-builder-prod` (production). Set `MONGODB_URI` in `apps/api/.env`; Atlas is a replica set, so transactions work as-is. Playwright derives the test database from the dev URI (`-dev` → `-test`, see `apps/web/e2e/e2e-env.ts`) and refuses to run on the dev database. Jest api tests use `mongodb-memory-server`.
+**Database:** MongoDB Atlas for dev and production — no Docker. One cluster, one database per environment: `bloom-builder-dev` (`pnpm dev`, seed), `bloom-builder-test` (Playwright), `bloom-builder-prod` (production). Set `MONGODB_URI` in `apps/api/.env`; Atlas is a replica set, so transactions work as-is. Playwright derives the test database from the dev URI (`-dev` → `-test`, see `apps/web/e2e/e2e-env.ts`) and refuses to run on the dev database. Its api seeds and runs `restock` first; a test that buys stems and checks a stock figure owns its seed flower (`e2e/lanes.ts`), never a position in a filtered list. Artifacts (traces) go to `<os tmpdir>/bloom-builder-e2e`, outside the workspace `next dev` watches; do not edit files while the suite runs (each edit rebuilds the dev server under the tests). Jest api tests use `mongodb-memory-server`.
 
 ## Non-negotiable rules
 1. **Money is integer satang everywhere** (100 THB = 10000). Never use floats for money.
@@ -53,11 +56,12 @@ stripe listen --forward-to localhost:4000/webhooks/stripe
 ## Conventions
 - TypeScript strict. No `any` without a comment explaining why.
 - API DTOs/types are defined once in `packages/shared` and imported by both apps. In the api, use `@ZodBody(schema)` / `@ZodQuery(schema)` / `@ApiZodResponse(...)` from `apps/api/src/common/zod-openapi.ts` — they validate and document from the same schema. A field-level domain error is a zod custom issue with `params: { code }` (see `addressProvinceInputSchema`); the pipe responds with that code instead of `VALIDATION_ERROR`.
-- Auth: `@Auth()` (signed in) / `@Auth('admin')` from `apps/api/src/auth/auth.decorator.ts` on any controller. Access token = `Authorization: Bearer`; refresh token = httpOnly cookie `bb_refresh` (path `/auth`), rotated on every refresh, reuse revokes the session. The strategy re-reads user + session per request, so disable/role change/logout apply immediately.
+- Auth: `@Auth()` (signed in) / `@Auth('admin')` from `apps/api/src/auth/auth.decorator.ts` on any controller. Access token = `Authorization: Bearer`; refresh token = httpOnly cookie `bb_refresh` (path `/auth`), rotated on every refresh, reuse revokes the session (except the token just replaced, once, within `REFRESH_REUSE_GRACE_SECONDS` — a reload can lose the rotation answer). The strategy re-reads user + session per request, so disable/role change/logout apply immediately.
 - Calendar dates (lot `expiresAt`, delivery date) are `YYYY-MM-DD` in Asia/Bangkok; use the helpers in `packages/shared/src/dates.ts`. Sellable stock = `SellableStockService` (`apps/api/src/stock`).
 - Seed: `pnpm --filter api seed` (idempotent; needs `SEED_*` vars from `.env.example`). After the demo catalog changes, `pnpm --filter api seed -- --reset-catalog` replaces the seed-owned flowers/lots/options (admin-created rows stay). Seed lots are dated from the day it runs; to top up an older dev/test database use `pnpm --filter api restock` (optional `-- --until=YYYY-MM-DD --qty=N`, default today + 7 and 30 stems; refuses production; re-running adds nothing while stock is enough).
 - Soft delete for flowers (`deletedAt`). Customers: admins disable (`isDisabled`); only the owner deletes an account for real (`DELETE /admin/customers/:id`, M5.2) — personal data goes in one transaction, orders stay. Code that resolves an order's user must handle a missing one (`DELETED_PERSON` in `apps/api/src/admin/admin-order.mapper.ts`; the web shows "deleted customer").
 - Admin routes: `/admin/*` (web) and `/admin/*` (api) guarded by `role === 'admin'`.
+- Shared UI lives in `apps/web/components/ui` (Button, Chip, Field/Input, Panel, Modal, ConfirmModal, PageTitle/SectionTitle, ErrorText, SkipLink, Select/Menu…); reuse it instead of repeating class strings. Back office pieces: `components/admin/ui`.
 - 3D: every shop flower has a Blender model (M6.5): `flower_<kind>.v<n>.glb`, built by `assets/blender/scripts/build_flower.py` + `flower_<kind>.py`; colour variants share a model (`FLOWER_MODEL_ALIASES`) and only `Petal` is recoloured from `flower.colorHex`. A changed model gets a new version (`build_flower.py` `VERSIONS` = `FLOWER_MODEL_VERSIONS`). Unknown modelKeys and models still loading show one generic stand-in. Wrap and cloud fall back to procedural meshes while loading.
 
 ## Workflow

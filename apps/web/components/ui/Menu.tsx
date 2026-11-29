@@ -20,7 +20,7 @@ import {
   useHighlight,
   usePopup,
   useTypeahead,
-} from './Dropdown';
+} from './popup';
 import { iconButtonClasses } from './IconButton';
 
 export interface MenuItem {

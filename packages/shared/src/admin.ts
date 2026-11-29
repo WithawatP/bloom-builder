@@ -28,8 +28,6 @@ import {
 import { presetNameSchema, presetSchema, slotIndexSchema } from './preset';
 import { localeSchema, userNameSchema, userRoleSchema } from './user';
 
-// ---------- paging ----------
-
 const pageQuerySchema = z.coerce.number().int().min(1).max(10_000).default(1);
 /** Free-text search box: order number, email, name, phone… */
 const searchQuerySchema = z.string().trim().max(100).optional();
@@ -62,8 +60,6 @@ export const adminPersonSchema = z.object({
   deleted: z.boolean(),
 });
 export type AdminPerson = z.infer<typeof adminPersonSchema>;
-
-// ---------- orders ----------
 
 /**
  * Sort of the orders list. `delivery_nearest` (default): upcoming deliveries first, soonest first,
@@ -209,8 +205,6 @@ export const markOrderRefundedRequestSchema = z.strictObject({
 });
 export type MarkOrderRefundedRequest = z.input<typeof markOrderRefundedRequestSchema>;
 
-// ---------- flowers (list with stock figures) ----------
-
 export const adminFlowerStockSchema = z.object({
   /** Sellable stock for a delivery tomorrow (docs/SPEC.md §3) — what the builder shows. */
   sellableTomorrow: z.int().nonnegative(),
@@ -228,16 +222,12 @@ export type AdminFlowerStock = z.infer<typeof adminFlowerStockSchema>;
 export const adminFlowerRowSchema = flowerSchema.extend({ stock: adminFlowerStockSchema });
 export type AdminFlowerRow = z.infer<typeof adminFlowerRowSchema>;
 
-// ---------- options ----------
-
 /** POST /admin/options/reorder — every option of `type`, in the new order (sortOrder = index). */
 export const reorderOptionsRequestSchema = z.strictObject({
   type: optionTypeSchema,
   ids: z.array(objectIdSchema).min(1).max(200),
 });
 export type ReorderOptionsRequest = z.input<typeof reorderOptionsRequestSchema>;
-
-// ---------- customers ----------
 
 export const ADMIN_CUSTOMER_SORTS = ['newest', 'oldest', 'spent_desc', 'orders_desc'] as const;
 export type AdminCustomerSort = (typeof ADMIN_CUSTOMER_SORTS)[number];
@@ -328,8 +318,6 @@ export const updateCustomerRequestSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 export type UpdateCustomerRequest = z.input<typeof updateCustomerRequestSchema>;
 
-// ---------- presets ----------
-
 /** GET /admin/presets — every customer's presets, most recently changed first. */
 export const adminPresetListQuerySchema = z.object({
   customerId: objectIdSchema.optional(),
@@ -364,8 +352,6 @@ export type AdminPresetPage = z.infer<typeof adminPresetPageSchema>;
 /** PATCH /admin/presets/:id — admins only rename (the bouquet is the customer's). */
 export const updateAdminPresetRequestSchema = z.strictObject({ name: presetNameSchema });
 export type UpdateAdminPresetRequest = z.input<typeof updateAdminPresetRequestSchema>;
-
-// ---------- dashboard ----------
 
 const salesFigureSchema = z.object({
   totalSatang: satangSchema,

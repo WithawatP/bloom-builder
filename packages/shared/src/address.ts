@@ -43,8 +43,6 @@ const addressFields = {
   note: z.string().trim().max(300).optional(),
 };
 
-// ---------- responses ----------
-
 export const addressSchema = z.object({
   id: objectIdSchema,
   label: z.string(),
@@ -63,8 +61,6 @@ export type Address = z.infer<typeof addressSchema>;
 
 /** GET /me/addresses and every address mutation return the full list (default first). */
 export const addressListSchema = z.array(addressSchema);
-
-// ---------- requests ----------
 
 /**
  * POST /me/addresses. The first address always becomes the default;

@@ -90,8 +90,14 @@ test.describe('celebrations', () => {
     api,
   }, info) => {
     const mobile = info.project.name === 'mobile';
-    // Lane 6 (checkout-flow.ts): this test checks no stock figures, so both projects share it.
-    await signUpAndArrange(page, request, api, `party-${info.project.name}`, 6);
+    await signUpAndArrange(
+      page,
+      request,
+      api,
+      `party-${info.project.name}`,
+      'sharedB',
+      info.project.name,
+    );
     await orderAndPay(page, null, mobile);
     // The api created the order: celebrated as the payment page opens.
     await expect.poll(async () => (await seen(page)).celebrations).toEqual(['ordered']);
@@ -123,8 +129,15 @@ test.describe('celebrations', () => {
 
   test('an order the api refuses does not celebrate', async ({ page, request, api }, info) => {
     const mobile = info.project.name === 'mobile';
-    // The refused order never reaches the api, so no stock moves: any lane will do.
-    await signUpAndArrange(page, request, api, `refused-${info.project.name}`, 0);
+    // The refused order never reaches the api, so no stock moves.
+    await signUpAndArrange(
+      page,
+      request,
+      api,
+      `refused-${info.project.name}`,
+      'sharedC',
+      info.project.name,
+    );
     // The api answers the order with an error.
     await page.route(`${DEV_API_URL}/checkout`, (route) =>
       route.request().method() === 'POST'

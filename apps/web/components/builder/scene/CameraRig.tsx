@@ -123,8 +123,6 @@ export function CameraRig({ mode, reducedMotion }: { mode: CameraMode; reducedMo
     tween.current?.kill();
     place(new THREE.Spherical(distance, BASE_POLAR, 0));
   }, [mode, distance, place]);
-
-  // Rotate / reset buttons.
   useEffect(() => {
     // Only a new button press moves the camera (not a resize re-running this effect).
     if (!command || command.nonce === handledNonce.current) return;

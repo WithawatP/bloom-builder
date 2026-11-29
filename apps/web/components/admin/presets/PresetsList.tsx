@@ -25,7 +25,6 @@ import { useAdminPresets, useDeleteAdminPreset, useRenameAdminPreset } from '@/l
 import { adminCustomerPath } from '@/lib/routes';
 import {
   AdminPageHeader,
-  ConfirmModal,
   DataTable,
   LoadError,
   Pagination,
@@ -38,6 +37,7 @@ import {
 import { useUrlState } from '../use-url-state';
 import { PresetBadges } from '@/components/builder/presets/PresetBadges';
 import { useLingering } from '@/lib/motion/use-lingering';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 function RenameModal({
   preset,

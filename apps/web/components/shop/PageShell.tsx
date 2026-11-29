@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { PageTitle } from '@/components/ui/Heading';
 
 /**
  * Single column, max 720px, on the page background (DESIGN.md §9 checkout / account / orders).
@@ -37,7 +38,7 @@ export function PageShell({
           compact ? 'md:mb-4' : 'md:mb-6',
         )}
       >
-        <h1 className="text-xl font-medium text-ink md:text-2xl">{title}</h1>
+        <PageTitle>{title}</PageTitle>
         {actions}
       </div>
       {children}

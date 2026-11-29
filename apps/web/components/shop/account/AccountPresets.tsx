@@ -11,6 +11,7 @@ import { useCatalog } from '@/lib/queries/catalog';
 import { usePresets } from '@/lib/queries/presets';
 import { routes } from '@/lib/routes';
 import { rehydrateBouquet } from '@/stores/builder-store';
+import { SectionTitle } from '@/components/ui/Heading';
 
 /**
  * The customer's presets on the account page: the same cards and actions as the builder's
@@ -31,9 +32,7 @@ export function AccountPresets() {
     <section aria-labelledby="presets-heading">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="presets-heading" className="text-h2-sm font-medium md:text-xl">
-            {t('title')}
-          </h2>
+          <SectionTitle id="presets-heading">{t('title')}</SectionTitle>
           {presets.data && presets.data.length > 0 && (
             <p className="text-xs text-muted">
               {t('count', { count: presets.data.length, max: MAX_PRESETS_PER_USER })}

@@ -2,6 +2,7 @@
 // history. UI-only state (open tab, selection, camera) lives in builder-ui-store.ts.
 // The app's store keeps the bouquet in sessionStorage (stems, paper, ribbon — not the undo
 // history), so it survives a reload or a trip to the login page and back (M3.4).
+import { useEffect, useSyncExternalStore } from 'react';
 import { type StateCreator, type StoreApi, type UseBoundStore, create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { type AddStemBlock, canAddStem } from '@/lib/builder/rules';
@@ -215,10 +216,38 @@ export const BOUQUET_STORAGE_KEY = 'bb_bouquet';
 /** The app's bouquet. */
 export const useBuilderStore = createBuilderStore({ persistKey: BOUQUET_STORAGE_KEY });
 
+interface PersistApi {
+  rehydrate: () => Promise<void> | void;
+  hasHydrated: () => boolean;
+  onFinishHydration: (listener: () => void) => () => void;
+}
+
+function persistApi(): PersistApi | undefined {
+  return (useBuilderStore as unknown as { persist?: PersistApi }).persist;
+}
+
 /** Restore the bouquet kept in sessionStorage (call once on the client, e.g. on mount). */
 export function rehydrateBouquet(): Promise<void> | void {
-  const store = useBuilderStore as unknown as {
-    persist?: { rehydrate: () => Promise<void> | void };
-  };
-  return store.persist?.rehydrate();
+  return persistApi()?.rehydrate();
+}
+
+const subscribeHydration = (listener: () => void) =>
+  persistApi()?.onFinishHydration(listener) ?? (() => {});
+
+/**
+ * True once the bouquet kept in sessionStorage is in the store (restored on first use). Read from
+ * the store itself rather than from a rehydrate() promise held by the component: a dev-server
+ * rebuild in the middle of mounting could leave that promise with a store or a component that is
+ * gone, and the builder waited on its loading screen for good (#5).
+ */
+export function useBouquetRestored(): boolean {
+  const restored = useSyncExternalStore(
+    subscribeHydration,
+    () => persistApi()?.hasHydrated() ?? true,
+    () => false,
+  );
+  useEffect(() => {
+    if (!persistApi()?.hasHydrated()) void rehydrateBouquet();
+  }, []);
+  return restored;
 }

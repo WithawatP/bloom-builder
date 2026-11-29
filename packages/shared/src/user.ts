@@ -18,8 +18,6 @@ export const userNameSchema = z.string().trim().min(1).max(100);
 export const userRoleSchema = z.enum(USER_ROLES);
 export const localeSchema = z.enum(LOCALES);
 
-// ---------- responses ----------
-
 /** The signed-in user as returned by the api (never includes passwordHash). */
 export const userProfileSchema = z.object({
   id: objectIdSchema,
@@ -49,8 +47,6 @@ export const authResponseSchema = z.object({
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
-// ---------- where to carry on after an email link (M5.2) ----------
-
 /**
  * A same-site path to open after confirming the email (`/builder?resume=order`): starts with one
  * `/`, no backslash, no locale prefix needed. The web validates it again before navigating.
@@ -70,8 +66,6 @@ export const pendingBouquetSchema = z.strictObject({
   ribbonId: objectIdSchema.nullable(),
 });
 export type PendingBouquet = z.output<typeof pendingBouquetSchema>;
-
-// ---------- requests ----------
 
 /**
  * POST /auth/register (M5.2): creates the account and emails a confirmation link; no session

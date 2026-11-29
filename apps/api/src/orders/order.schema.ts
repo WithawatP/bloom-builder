@@ -16,7 +16,7 @@ import {
   STATUS_ENTRY_TYPES,
   type StatusEntryType,
 } from '@bloom-builder/shared';
-import { type HydratedDocument, Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { LocalizedTextProp, LocalizedTextPropSchema } from '../common/localized-text.schema';
 
 // docs/SPEC.md §2 `orders`. Everything a customer bought is copied in (a snapshot): later catalog
@@ -217,7 +217,6 @@ export class Order {
   updatedAt: Date;
 }
 
-export type OrderDocument = HydratedDocument<Order>;
 export type LeanOrder = Order & { _id: Types.ObjectId };
 export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ userId: 1, createdAt: -1 });

@@ -50,7 +50,7 @@ export function AccountControls({
   const { status, user } = useSession();
   const pathname = usePathname();
 
-  if (status === 'loading') return <Skeleton className="size-11 rounded-full" />;
+  if (status === 'loading') return <AccountPlaceholder loginTextOnPhones={loginTextOnPhones} />;
 
   if (status === 'anonymous') {
     const next = pathname === routes.home ? undefined : { next: pathname };
@@ -101,6 +101,42 @@ export function AccountControls({
   );
 }
 
+const accountTriggerClassName = cn(
+  'relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-cloud text-sm font-medium text-ink md:px-4',
+  'pressable depth hover:-translate-y-px active:translate-y-px aria-expanded:after:opacity-100',
+);
+
+/**
+ * While the session loads: a skeleton exactly as wide as the button that will replace it, so the
+ * header does not shift (#7) — the account button when this browser has signed in before
+ * (`html[data-session]`, lib/auth/session-hint.ts), the sign-in button otherwise.
+ */
+function AccountPlaceholder({ loginTextOnPhones }: { loginTextOnPhones: boolean }) {
+  const t = useTranslations('Nav');
+  const login = buttonClasses({ variant: 'secondary', size: 'sm' });
+  return (
+    <span aria-hidden className="relative inline-flex">
+      <span className="invisible inline-flex [html[data-session]_&]:hidden">
+        {loginTextOnPhones ? (
+          <span className={cn(login, 'whitespace-nowrap max-md:px-3.5')}>{t('login')}</span>
+        ) : (
+          <>
+            <span className={iconButtonClasses({ className: 'md:hidden' })} />
+            <span className={cn(login, 'max-md:hidden')}>{t('login')}</span>
+          </>
+        )}
+      </span>
+      <span className="invisible hidden [html[data-session]_&]:inline-flex">
+        <span className={accountTriggerClassName}>
+          <User aria-hidden strokeWidth={1.8} className="size-5" />
+          <span className="max-md:hidden">{t('account')}</span>
+        </span>
+      </span>
+      <Skeleton className="absolute inset-0 rounded-full" />
+    </span>
+  );
+}
+
 function AccountMenu({ name, email, isAdmin }: { name: string; email: string; isAdmin: boolean }) {
   const t = useTranslations('Nav');
   const pathname = usePathname();
@@ -110,10 +146,6 @@ function AccountMenu({ name, email, isAdmin }: { name: string; email: string; is
   const { logout, pending } = useLogout();
   const links = isAdmin ? [...ACCOUNT_LINKS, ADMIN_LINK] : ACCOUNT_LINKS;
 
-  const triggerClassName = cn(
-    'relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-cloud text-sm font-medium text-ink md:px-4',
-    'pressable depth hover:-translate-y-px active:translate-y-px aria-expanded:after:opacity-100',
-  );
   const triggerContent = (
     <>
       <User aria-hidden strokeWidth={1.8} className="size-5" />
@@ -127,7 +159,7 @@ function AccountMenu({ name, email, isAdmin }: { name: string; email: string; is
       <Menu
         label={t('account')}
         trigger={triggerContent}
-        triggerClassName={triggerClassName}
+        triggerClassName={accountTriggerClassName}
         header={
           <>
             <p className="truncate font-medium text-ink">{name}</p>
@@ -166,7 +198,7 @@ function AccountMenu({ name, email, isAdmin }: { name: string; email: string; is
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className={triggerClassName}
+        className={accountTriggerClassName}
       >
         {triggerContent}
       </button>

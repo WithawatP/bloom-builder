@@ -1,4 +1,3 @@
-// Environment validation.
 import { resolve } from 'node:path';
 import type { PaymentProviderName } from '@bloom-builder/shared';
 
@@ -78,20 +77,38 @@ function intInRange(
   return value;
 }
 
+function nodeEnvOf(raw: Record<string, unknown>, errors: string[]): NodeEnv {
+  const value = str(raw, 'NODE_ENV') || 'development';
+  if (!['development', 'test', 'production'].includes(value)) {
+    errors.push(`NODE_ENV must be development, test or production, got "${value}"`);
+  }
+  return value as NodeEnv;
+}
+
+function mongoUriOf(raw: Record<string, unknown>, errors: string[]): string {
+  const value = str(raw, 'MONGODB_URI');
+  if (!/^mongodb(\+srv)?:\/\//.test(value)) {
+    errors.push('MONGODB_URI must be a mongodb:// or mongodb+srv:// connection string');
+  }
+  return value;
+}
+
+export type DatabaseEnv = Pick<Env, 'NODE_ENV' | 'MONGODB_URI'>;
+
+/** Scripts that only talk to the database (the seed, #6): no email, owner or payment settings. */
+export function validateDatabaseEnv(raw: Record<string, unknown>): DatabaseEnv {
+  const errors: string[] = [];
+  const env = { NODE_ENV: nodeEnvOf(raw, errors), MONGODB_URI: mongoUriOf(raw, errors) };
+  if (errors.length > 0) throw new Error(`Invalid environment:\n  - ${errors.join('\n  - ')}`);
+  return env;
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const errors: string[] = [];
 
-  const nodeEnvRaw = str(raw, 'NODE_ENV') || 'development';
-  if (!['development', 'test', 'production'].includes(nodeEnvRaw)) {
-    errors.push(`NODE_ENV must be development, test or production, got "${nodeEnvRaw}"`);
-  }
-  const nodeEnv = nodeEnvRaw as NodeEnv;
+  const nodeEnv = nodeEnvOf(raw, errors);
   const isProduction = nodeEnv === 'production';
-
-  const mongoUri = str(raw, 'MONGODB_URI');
-  if (!/^mongodb(\+srv)?:\/\//.test(mongoUri)) {
-    errors.push('MONGODB_URI must be a mongodb:// or mongodb+srv:// connection string');
-  }
+  const mongoUri = mongoUriOf(raw, errors);
 
   const port = intInRange(raw, 'PORT', 4000, 1, 65_535, errors);
   const webOrigin = str(raw, 'WEB_ORIGIN') || 'http://localhost:3000';

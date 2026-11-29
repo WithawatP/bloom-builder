@@ -12,8 +12,6 @@ import { OPTION_TYPES } from './constants';
 
 export const optionTypeSchema = z.enum(OPTION_TYPES);
 
-// ---------- responses ----------
-
 export const optionSchema = z.object({
   id: objectIdSchema,
   type: optionTypeSchema,
@@ -26,8 +24,6 @@ export const optionSchema = z.object({
   updatedAt: isoDateTimeSchema,
 });
 export type Option = z.infer<typeof optionSchema>;
-
-// ---------- requests ----------
 
 /** POST /admin/options */
 export const createOptionRequestSchema = z.strictObject({

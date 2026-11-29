@@ -23,6 +23,7 @@ import { BouquetStems } from './BouquetStems';
 import { CAMERA_FOV, type CameraMode, cameraModeFor } from './camera-config';
 import { CameraRig, fitDistance } from './CameraRig';
 import { Cloud, FootShadow, GroundShadow } from './CloudModel';
+import { ContextLossWatcher } from './context-loss';
 import {
   DEBUG_ENABLED,
   debugToneMapping,
@@ -150,10 +151,13 @@ function Bouquet({
 export default function BuilderScene({
   catalog,
   label,
+  onContextLost,
 }: {
   catalog: CatalogResponse;
   /** Accessible name of the canvas. */
   label: string;
+  /** The WebGL context was lost for good: mount a new scene (context-loss.tsx). */
+  onContextLost: () => void;
 }) {
   const reducedMotion = useReducedMotion();
   const mode: CameraMode = cameraModeFor(useLayoutMode());
@@ -185,6 +189,7 @@ export default function BuilderScene({
       <Bouquet catalog={catalog} mode={mode} reducedMotion={reducedMotion} hidden={lightTest} />
       <SnapshotCapture />
       <FlowerModelPrefetch />
+      <ContextLossWatcher onLost={onContextLost} />
       {lightTest && <LightTestSpheres />}
       {DEBUG_ENABLED && <SceneDebug />}
     </Canvas>

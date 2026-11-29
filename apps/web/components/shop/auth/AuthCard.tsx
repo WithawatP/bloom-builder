@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Panel } from '@/components/ui/Panel';
+import { PageTitle } from '@/components/ui/Heading';
 
 /** Narrow centred card for /login, /register and the email-link pages (M5.2). */
 export function AuthCard({
@@ -16,7 +17,7 @@ export function AuthCard({
   return (
     <div className="mx-auto w-full max-w-md px-4 pt-4 pb-16 md:pt-10">
       <Panel>
-        <h1 className="text-xl font-medium text-ink md:text-2xl">{title}</h1>
+        <PageTitle>{title}</PageTitle>
         {lead ? <p className="mt-1 mb-6 text-sm text-muted">{lead}</p> : <div className="mb-5" />}
         {children}
       </Panel>

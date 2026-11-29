@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { SessionHintScript } from '@/components/providers/SessionHintScript';
 import { CelebrationLayer } from '@/components/ui/CelebrationLayer';
 import { ToastProvider } from '@/components/ui/Toast';
 import { TouchPress } from '@/components/ui/TouchPress';
@@ -44,8 +45,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={fontVariables}>
+    // suppressHydrationWarning: SESSION_HINT_SCRIPT may add data-session before React hydrates.
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col antialiased">
+        <SessionHintScript />
         <TouchPress />
         <NextIntlClientProvider>
           <QueryProvider>

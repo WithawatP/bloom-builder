@@ -112,6 +112,7 @@
     "loading": "Getting the studio ready",
     "loadError": "Couldn't load the flowers",
     "retry": "Try again",
+    "stuck": "This is taking longer than usual. Try loading it again.",
     "emptyCatalog": "There are no flowers to choose from right now",
     "categories": {
       "label": "Categories",

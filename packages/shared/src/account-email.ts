@@ -68,8 +68,6 @@ export const resetPasswordRequestSchema = z.strictObject({
 });
 export type ResetPasswordRequest = z.input<typeof resetPasswordRequestSchema>;
 
-// ---------- invitations (public side) ----------
-
 export const INVITE_INVALID_REASONS = ['expired', 'used', 'revoked', 'unknown'] as const;
 export type InviteInvalidReason = (typeof INVITE_INVALID_REASONS)[number];
 
@@ -98,8 +96,6 @@ export const inviteRegisterRequestSchema = z.strictObject({
   locale: localeSchema.optional(),
 });
 export type InviteRegisterRequest = z.input<typeof inviteRegisterRequestSchema>;
-
-// ---------- team (back office, @Auth('admin')) ----------
 
 export const personRefSchema = z.object({ id: objectIdSchema, name: z.string() });
 export type PersonRef = z.infer<typeof personRefSchema>;
