@@ -26,6 +26,7 @@ import {
 } from './utils/test-app';
 
 const CRON_SECRET = 'cron-secret-for-e2e-0123456789-abcdef';
+const SLOTS = [0, 1, 2, 3, 4, 5] as const;
 
 /**
  * M7: Vercel Hobby has no per-minute cron. Overdue reservations come back lazily — before stock is
@@ -90,7 +91,7 @@ describe('releasing expired reservations without a cron (e2e)', () => {
 
   function checkout(user: SignedIn, flowerId: string, stems: number) {
     const body: CheckoutRequest = {
-      stems: Array.from({ length: stems }, (_, slot) => ({ flowerId, slot })),
+      stems: Array.from({ length: stems }, (_, i) => ({ flowerId, slot: SLOTS[i]! })),
       paperId: catalog.papers[0]!.id,
       ribbonId: catalog.ribbons[0]!.id,
       addressId: addressOf.get(user)!,
