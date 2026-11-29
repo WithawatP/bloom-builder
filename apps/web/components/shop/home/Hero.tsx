@@ -22,6 +22,7 @@ import { heroCaptionScript, heroChoiceScript, shuffleHero, useHeroChoice } from 
 import { routes } from '@/lib/routes';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { HeroArrow } from './HeroArrow';
 
 // three.js is heavy: its own chunk, fetched only after the visitor's first interaction (below).
 const HeroScene = dynamic(() => import('@/components/builder/scene/HeroScene'), {
@@ -119,7 +120,10 @@ export function Hero({ initial }: { initial: HeroKey }) {
   const key = useHeroChoice(initial);
   const reducedMotion = useReducedMotion();
   const phone = useMediaQuery('(max-width: 767.98px)');
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const [section, setSection] = useState<HTMLElement | null>(null);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const [continueLink, setContinueLink] = useState<HTMLAnchorElement | null>(null);
   // A lost WebGL context the browser does not give back: the still shows again under a new canvas.
   const [sceneGeneration, setSceneGeneration] = useState(0);
   const load = useLoadSceneOnInteraction(stage);
@@ -161,6 +165,7 @@ export function Hero({ initial }: { initial: HeroKey }) {
     // the text on the left, centred top to bottom; the bouquet on the right as tall as the hero,
     // its caption under it.
     <section
+      ref={setSection}
       className={cn(
         'relative mx-auto flex h-[max(560px,calc(100svh-4rem))] w-full max-w-3xl flex-col items-center px-4 pt-1 pb-4 text-center md:h-[max(600px,calc(100svh-72px))] md:px-6 md:pt-4 md:pb-6',
         "lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-11 lg:text-left lg:[grid-template-areas:'._stage'_'title_stage'_'lead_stage'_'cta_stage'_'rules_stage'_'._stage'] xl:gap-x-11 xl:px-11",
@@ -285,6 +290,7 @@ export function Hero({ initial }: { initial: HeroKey }) {
           {t('cta')}
         </StartArrangingLink>
         <StartArrangingLink
+          ref={setContinueLink}
           href={`${routes.builder}?hero=${key}`}
           className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'px-8' })}
         >
@@ -306,6 +312,8 @@ export function Hero({ initial }: { initial: HeroKey }) {
           </li>
         ))}
       </ul>
+
+      {desktop && <HeroArrow container={section} from={continueLink} to={stage} />}
     </section>
   );
 }
