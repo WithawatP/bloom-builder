@@ -17,13 +17,13 @@ const bezier = (e: readonly number[]) => `cubic-bezier(${e.join(',')})`;
 const HEAD_AT = 0.86;
 /** Narrower than this between the button and the bouquet: no arrow (DESIGN.md §9). */
 const MIN_RUN_PX = 140;
-/** Text and buttons the arrow keeps clear of, marked in Hero.tsx. */
+/** Text, buttons and chips the arrow keeps clear of, marked in Hero.tsx. */
 const TEXT_SELECTOR = '[data-hero-text]';
 
 /**
  * Where the arrow runs, in `container` pixels: from the right of the button to just left of the
- * bouquet (its outline in the stills, lib/hero/silhouette.ts), the loop placed clear of every
- * line of text and every button (each line's own box, so a short last line leaves room).
+ * bouquet's top flowers (its outline in the stills, lib/hero/silhouette.ts), the loop placed clear of
+ * every line of text, button and chip (each line's own box, so a short last line leaves room).
  */
 function measure(container: HTMLElement, from: HTMLElement, to: HTMLElement): ArrowPlan | null {
   const box = container.getBoundingClientRect();
@@ -47,8 +47,8 @@ function measure(container: HTMLElement, from: HTMLElement, to: HTMLElement): Ar
 }
 
 /**
- * Desktop hero (#11, DESIGN.md §8–9): a hand-drawn curly arrow from "continue from this bouquet" to
- * the bouquet. It draws itself (stroke-dashoffset, `arrow-draw`), the head springs in at the end,
+ * Desktop hero (#11, DESIGN.md §8–9): a smooth curly arrow (a dip, one round loop, a vertical S)
+ * from "continue from this bouquet" to the bouquet. It draws itself (stroke-dashoffset, `arrow-draw`), the head springs in at the end,
  * then the tip nudges forward now and then (`arrow-nudge`). Hovering or focusing the button draws it
  * again. It follows the button and the stage when the window changes size. Decoration only:
  * aria-hidden, no pointer events. Reduced motion: drawn, still.
@@ -171,7 +171,9 @@ export function HeroArrow({
       strokeLinejoin="round"
     >
       <path ref={line} d={arrow.line} pathLength={1} strokeDasharray="1 1" />
-      <g transform={`translate(${arrow.tip.x} ${arrow.tip.y}) rotate(${arrow.angle})`}>
+      <g
+        transform={`translate(${arrow.tip.x} ${arrow.tip.y}) rotate(${arrow.angle}) scale(${arrow.headScale})`}
+      >
         <g ref={head}>
           <g ref={tip}>
             <path d={ARROW_HEAD[0]} />

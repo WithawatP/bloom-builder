@@ -34,74 +34,130 @@ function crossings(points: readonly Point[]): Point[] {
   return found;
 }
 
-// The hero at 1440px: the button, and the bouquet's flowers up and to the right of it.
-const button: Rect = { left: 350, top: 523, right: 537, bottom: 579 };
-const tip = { x: 836, y: 406 };
+/** The biggest change of heading (degrees) from one short step of the line to the next. */
+function sharpestTurn(points: readonly Point[]): number {
+  let worst = 0;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const [a, b, c] = [points[i - 1]!, points[i]!, points[i + 1]!];
+    const turn = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x);
+    const wrapped = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+    worst = Math.max(worst, (wrapped * 180) / Math.PI);
+  }
+  return worst;
+}
 
-describe('curly arrow (#11)', () => {
+/** The points within half a pixel of the circle. */
+function onCircle(points: readonly Point[], { cx, cy, r }: { cx: number; cy: number; r: number }) {
+  return points.filter((p) => Math.abs(Math.hypot(p.x - cx, p.y - cy) - r) < 0.5);
+}
+
+// The hero at 1920px (Thai): the button, and the flowers on top of the bouquet up to the right.
+const button: Rect = { left: 206, top: 445, right: 393, bottom: 501 };
+const tip = { x: 781, y: 272 };
+const height = button.bottom - button.top;
+
+describe('curly arrow (#11, round 3)', () => {
   const plan = planArrow({ button, tip, obstacles: [] })!;
   const arrow = curlyArrow(plan);
-  const points = pointsOf(arrow.line);
+  const { points } = arrow;
+  const { cx, cy, r } = plan.loop;
 
-  it('starts right of the button, a little below its middle, and ends at the tip', () => {
-    expect(points[0]!.x).toBeGreaterThan(button.right + CLEARANCE_PX);
-    expect(points[0]!.y).toBeGreaterThan((button.top + button.bottom) / 2);
-    expect(points[0]!.y).toBeLessThan(button.bottom);
-    expect(arrow.tip).toEqual(tip);
-    // Leaving the button it rises to the right.
-    const early = points[8]!;
-    expect(early.x).toBeGreaterThan(points[0]!.x);
-    expect(early.y).toBeLessThan(points[0]!.y);
+  it('is smooth Béziers all the way: cubic segments, no corner anywhere', () => {
+    expect(arrow.line).toMatch(/^M[\d. -]+( C[\d. -]+)+$/);
+    expect(sharpestTurn(points)).toBeLessThan(12);
   });
 
-  it('has one tall loop, 1.5–2 times the button, that the line crosses on its way out', () => {
-    const height = button.bottom - button.top;
-    const loopTop = Math.min(...points.map((p) => p.y));
-    const loopBottom = plan.loop.cy + plan.loop.ry;
-    expect((loopBottom - loopTop) / height).toBeGreaterThan(1.5);
-    expect((loopBottom - loopTop) / height).toBeLessThan(2);
+  it('leaves the button at its middle, dips a little below it, then curves up to the right', () => {
+    expect(points[0]!.x).toBeGreaterThan(button.right + CLEARANCE_PX);
+    expect(points[0]!.y).toBeCloseTo((button.top + button.bottom) / 2, 5);
+    const lowest = Math.max(...points.map((p) => p.y));
+    expect(lowest).toBeGreaterThan(button.bottom);
+    expect(lowest).toBeLessThan(button.bottom + 0.3 * height);
+    const low = points.find((p) => p.y === lowest)!;
+    expect(low.x).toBeGreaterThan(points[0]!.x);
+    expect(low.x).toBeLessThan(cx - r);
+  });
+
+  it('one round loop, anticlockwise, about the lead (above the button)', () => {
+    expect(plan.scale).toBeGreaterThanOrEqual(1);
+    expect(r).toBeCloseTo(0.8 * height * plan.scale, 5);
+    expect(cy).toBeLessThan(button.top);
+    // A circle, not an oval: most of a full turn lies exactly r from its centre.
+    expect(onCircle(points, plan.loop).length * 3).toBeGreaterThan(2 * Math.PI * r * 0.8);
+    // Anticlockwise on screen: up its right side, over the top, down its left side.
+    const right = points.findIndex((p) => p.x > cx + r - 0.5 && Math.abs(p.y - cy) < 2);
+    const top = points.findIndex((p) => p.y < cy - r + 0.5);
+    const left = points.findIndex((p, i) => i > top && p.x < cx - r + 0.5);
+    expect(right).toBeGreaterThan(0);
+    expect(top).toBeGreaterThan(right);
+    expect(left).toBeGreaterThan(top);
+  });
+
+  it('the way out of the loop crosses the way in, once, under the loop', () => {
     const crossed = crossings(points);
     expect(crossed).toHaveLength(1);
-    // At the bottom of the loop, about half way along.
-    expect(crossed[0]!.y).toBeGreaterThan(plan.loop.cy);
-    const along = (crossed[0]!.x - points[0]!.x) / (tip.x - points[0]!.x);
-    expect(along).toBeGreaterThan(0.35);
-    expect(along).toBeLessThan(0.7);
+    expect(crossed[0]!.y).toBeGreaterThan(cy);
+    expect(crossed[0]!.x).toBeGreaterThan(cx);
+    expect(crossed[0]!.x).toBeLessThan(cx + r);
   });
 
-  it('after the loop, runs on almost level to the tip and points at the bouquet', () => {
-    const exit = points.filter((p) => p.x > plan.loop.cx + plan.loop.rx * 2);
-    expect(exit.length).toBeGreaterThan(20);
-    for (const p of exit) expect(Math.abs(p.y - tip.y)).toBeLessThan(12);
-    expect(Math.abs(arrow.angle)).toBeLessThan(10);
+  it('after the loop, a vertical S up and to the right, into the tip pointing at the bouquet', () => {
+    const bottom = points.findIndex(
+      (p, i) => i > points.length / 2 && Math.abs(p.x - cx) < 1.5 && p.y > cy,
+    );
+    expect(bottom).toBeGreaterThan(0);
+    const after = points.slice(bottom);
+    // Never back to the left, never back down.
+    for (let i = 1; i < after.length; i += 1) {
+      expect(after[i]!.x).toBeGreaterThanOrEqual(after[i - 1]!.x - 0.01);
+      expect(after[i]!.y).toBeLessThanOrEqual(after[i - 1]!.y + 0.01);
+    }
+    // Its middle runs straight up at the upright, and it is taller than it is wide there.
+    expect(after.filter((p) => Math.abs(p.x - plan.riseX) < 1).length).toBeGreaterThan(2);
+    expect(after[0]!.y - tip.y).toBeGreaterThan(tip.x - plan.riseX);
+    expect(arrow.tip).toEqual(tip);
+    expect(arrow.angle).toBeLessThan(0);
+    expect(arrow.angle).toBeGreaterThan(-20);
   });
 
-  it('the head is an open V of two strokes, swept back either side', () => {
+  it('the head is an open V of two strokes, swept back either side, sized to the line', () => {
     const [a, b] = ARROW_HEAD.map(pointsOf);
     for (const stroke of [a!, b!]) {
       expect(stroke[0]).toEqual({ x: 0, y: 0 });
-      expect(Math.hypot(stroke[1]!.x, stroke[1]!.y)).toBeGreaterThanOrEqual(20);
-      expect(stroke[1]!.x).toBeLessThan(-15);
+      const length = Math.hypot(stroke[1]!.x, stroke[1]!.y);
+      expect(length).toBeGreaterThanOrEqual(14);
+      expect(length).toBeLessThanOrEqual(20);
+      expect(stroke[1]!.x).toBeLessThan(-10);
     }
     expect(a![1]!.y).toBeCloseTo(-b![1]!.y, 5);
+    expect(arrow.headScale).toBe(1);
+  });
+
+  it('closer to the bouquet: the whole drawing smaller, the same shape', () => {
+    const near = { x: button.right + 230, y: tip.y };
+    const small = planArrow({ button, tip: near, obstacles: [] })!;
+    expect(small.scale).toBeLessThan(0.8);
+    expect(small.loop.r / small.scale).toBeCloseTo(r / plan.scale, 5);
+    const drawn = curlyArrow(small);
+    expect(drawn.tip).toEqual(near);
+    expect(crossings(drawn.points)).toHaveLength(1);
+    expect(sharpestTurn(drawn.points)).toBeLessThan(15);
+    expect(onCircle(drawn.points, small.loop).length * 3).toBeGreaterThan(
+      2 * Math.PI * small.loop.r * 0.8,
+    );
   });
 
   it('moves the loop off text it would touch', () => {
     // A line of text right where the loop goes by default.
-    const text: Rect = {
-      left: plan.loop.cx - 30,
-      top: plan.loop.cy - 20,
-      right: plan.loop.cx + 4,
-      bottom: plan.loop.cy + 10,
-    };
-    expect(hits(arrow.points, [text]).length).toBeGreaterThan(0);
+    const text: Rect = { left: cx - 30, top: cy - 20, right: cx + 4, bottom: cy + 10 };
+    expect(hits(points, [text]).length).toBeGreaterThan(0);
     const moved = planArrow({ button, tip, obstacles: [text, button] })!;
-    expect(moved.loop.cx).not.toBe(plan.loop.cx);
+    expect(moved.loop.cx).not.toBe(cx);
     expect(hits(curlyArrow(moved).points, [text, button])).toEqual([]);
   });
 
-  it('no arrow without room for the loop', () => {
-    expect(planArrow({ button, tip: { x: button.right + 60, y: 406 }, obstacles: [] })).toBeNull();
+  it('no arrow without room for it', () => {
+    expect(planArrow({ button, tip: { x: button.right + 100, y: 272 }, obstacles: [] })).toBeNull();
   });
 });
 
@@ -119,11 +175,11 @@ describe('bouquet outline in the desktop stills (#11)', () => {
     expect(HERO_CLOUD_RIGHT).toBeLessThan(0.3);
   });
 
-  it('the tip is left of the bouquet, at the flowers (upper half of the stage)', () => {
+  it('the tip is left of the bouquet, at the flowers on top (upper part of the stage)', () => {
     const at = heroArrowTip(stage);
     expect(at.x).toBeLessThan(325 - 0.08 * 600);
     expect(at.x).toBeGreaterThan(325 - 0.25 * 600);
-    expect(at.y).toBeGreaterThan(50 + 0.3 * 600);
-    expect(at.y).toBeLessThan(50 + 0.5 * 600);
+    expect(at.y).toBeGreaterThan(50 + 0.2 * 600);
+    expect(at.y).toBeLessThan(50 + 0.4 * 600);
   });
 });

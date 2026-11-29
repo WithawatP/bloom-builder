@@ -3,8 +3,8 @@
 // the scene's first view) and writes lib/hero/silhouette.json, in still pixels:
 //   - cloudRight: the right edge of the cloud, which the desktop layout puts on the content's
 //     right edge (DESIGN.md §9);
-//   - tip: where the curly arrow points, just left of the bouquet at the flowers and the mouth of
-//     the paper (TIP_Y of the still's height).
+//   - tip: where the curly arrow points, just left of the bouquet at
+//     the flowers on top of the bouquet (TIP_Y of the still's height).
 // Every bouquet shares the paper and the cloud, so their outlines match; the script fails if one
 // differs by more than a few pixels (then the arrow would need a point per bouquet).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,8 +14,8 @@ import { chromium } from 'playwright';
 
 const webDir = fileURLToPath(new URL('..', import.meta.url));
 const KEYS = ['peach-tulips', 'tulips-and-roses', 'white-garden', 'sky-blue', 'red-tulips'];
-/** The arrow's height on the bouquet, as a fraction of the still (the flowers / paper's mouth). */
-const TIP_Y = 0.42;
+/** The arrow's height on the bouquet, as a fraction of the still (the flowers on top). */
+const TIP_Y = 0.3;
 /** Opaque enough to be the bouquet or the cloud, not the soft shadow under them. */
 const ALPHA = 128;
 const TOLERANCE_PX = 6;

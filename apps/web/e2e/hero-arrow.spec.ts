@@ -58,7 +58,7 @@ test('the curly arrow: desktop only, out of the way, redrawn on hover, follows a
 });
 
 // The arrow keeps clear of every line of text and every button, at every desktop width, in both
-// languages, and its tip stops just left of the bouquet at the flowers (upper half of the stage).
+// languages, and its tip stops just left of the bouquet at the flowers on top (upper 40% of the stage).
 for (const locale of ['th', 'en'] as const) {
   test(`the curly arrow never touches the text (${locale})`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'sets its own viewports');
@@ -75,7 +75,12 @@ for (const locale of ['th', 'en'] as const) {
       await page.evaluate(() => document.fonts.ready);
       const measure = () =>
         page.evaluate(() => {
-          const path = document.querySelector<SVGPathElement>('[data-hero-arrow] path')!;
+          const drawn = document.querySelector<SVGPathElement>('[data-hero-arrow] path')!;
+          // Measure a fresh copy: after its `d` changes, Chrome sometimes answers geometry queries
+          // (getPointAtLength, getBoundingClientRect) on the old element from its previous shape,
+          // though it paints the new one.
+          const path = drawn.cloneNode() as SVGPathElement;
+          drawn.after(path);
           const lines: DOMRect[] = [];
           const range = document.createRange();
           for (const el of document.querySelectorAll('[data-hero-text]')) {
@@ -91,28 +96,34 @@ for (const locale of ['th', 'en'] as const) {
           const touching = points.filter((p) =>
             lines.some((r) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom),
           ).length;
+          path.remove();
           const stage = document.querySelector('[data-hero-scene]')!.getBoundingClientRect();
           return {
             touching,
             tip: points.at(-1)!,
             stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
+            // What the page looks like now: the line and every line of text.
+            layout: JSON.stringify([
+              drawn.getAttribute('d'),
+              lines.map((r) => [r.x, r.y, r.width]),
+            ]),
           };
         });
-      // The arrow follows the new size (and the text's new lines) a frame or two later.
+      // The arrow follows the new size (and the text's new lines) a frame or two later: wait until
+      // the page holds still (the same line and text twice running), then check that state.
+      let result = await measure();
       await expect
         .poll(async () => {
-          const { touching, tip, stage } = await measure();
-          return (
-            touching === 0 && Math.abs(tip.x - (stage.left + stage.width / 2)) < 0.3 * stage.height
-          );
+          const before = result.layout;
+          result = await measure();
+          return result.layout === before;
         })
         .toBe(true);
-      const result = await measure();
       expect(result.touching, `${width}px`).toBe(0);
       const middle = result.stage.left + result.stage.width / 2;
       expect(result.tip.x, `${width}px`).toBeLessThan(middle);
       expect(result.tip.x, `${width}px`).toBeGreaterThan(middle - 0.3 * result.stage.height);
-      expect(result.tip.y, `${width}px`).toBeLessThan(result.stage.top + 0.5 * result.stage.height);
+      expect(result.tip.y, `${width}px`).toBeLessThan(result.stage.top + 0.4 * result.stage.height);
     }
   });
 }
