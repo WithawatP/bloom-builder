@@ -59,6 +59,9 @@ test('the curly arrow: desktop only, out of the way, redrawn on hover, follows a
 
 // The arrow keeps clear of every line of text and every button, at every desktop width, in both
 // languages, and its tip stops just left of the bouquet at the flowers on top (upper 40% of the stage).
+// Its shape follows the room right of the button: the long English button leaves little room at
+// 1440 and 1920 (the arc over the lead), the Thai one plenty at 1920 (the dip under the button).
+const SHAPES: Record<string, string> = { 'th-1920': 'dip', 'en-1440': 'arc', 'en-1920': 'arc' };
 for (const locale of ['th', 'en'] as const) {
   test(`the curly arrow never touches the text (${locale})`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'sets its own viewports');
@@ -120,6 +123,10 @@ for (const locale of ['th', 'en'] as const) {
         })
         .toBe(true);
       expect(result.touching, `${width}px`).toBe(0);
+      const shape = await page.locator('[data-hero-arrow]').getAttribute('data-hero-arrow');
+      console.log(`${locale} ${width}: ${shape}`);
+      if (SHAPES[`${locale}-${width}`])
+        expect(shape, `${width}px`).toBe(SHAPES[`${locale}-${width}`]);
       const middle = result.stage.left + result.stage.width / 2;
       expect(result.tip.x, `${width}px`).toBeLessThan(middle);
       expect(result.tip.x, `${width}px`).toBeGreaterThan(middle - 0.3 * result.stage.height);

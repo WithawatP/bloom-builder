@@ -21,8 +21,8 @@ const MIN_RUN_PX = 140;
 const TEXT_SELECTOR = '[data-hero-text]';
 
 /**
- * Where the arrow runs, in `container` pixels: from the right of the button to just left of the
- * bouquet's top flowers (its outline in the stills, lib/hero/silhouette.ts), the loop placed clear of
+ * Where the arrow runs, in `container` pixels: from the button to just left of the bouquet's top
+ * flowers (its outline in the stills, lib/hero/silhouette.ts), the loop placed clear of
  * every line of text, button and chip (each line's own box, so a short last line leaves room).
  */
 function measure(container: HTMLElement, from: HTMLElement, to: HTMLElement): ArrowPlan | null {
@@ -47,8 +47,10 @@ function measure(container: HTMLElement, from: HTMLElement, to: HTMLElement): Ar
 }
 
 /**
- * Desktop hero (#11, DESIGN.md §8–9): a smooth curly arrow (a dip, one round loop, a vertical S)
- * from "continue from this bouquet" to the bouquet. It draws itself (stroke-dashoffset, `arrow-draw`), the head springs in at the end,
+ * Desktop hero (#11, DESIGN.md §8–9): a smooth curly arrow from "continue from this bouquet" to the
+ * bouquet, its shape picked from the room right of the button (a U, a loop and an S when there is
+ * room; a wide arc over the lead and a loop when there is not: lib/hero/curly-arrow.ts). It draws
+ * itself (stroke-dashoffset, `arrow-draw`), the head springs in at the end,
  * then the tip nudges forward now and then (`arrow-nudge`). Hovering or focusing the button draws it
  * again. It follows the button and the stage when the window changes size. Decoration only:
  * aria-hidden, no pointer events. Reduced motion: drawn, still.
@@ -162,7 +164,7 @@ export function HeroArrow({
   return (
     <svg
       aria-hidden
-      data-hero-arrow
+      data-hero-arrow={plan.shape}
       className="pointer-events-none absolute inset-0 size-full overflow-visible text-muted"
       fill="none"
       stroke="currentColor"
