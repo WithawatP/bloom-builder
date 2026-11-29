@@ -17,13 +17,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let status = sessionStore.get().status;
     let userId = sessionStore.get().user?.id ?? null;
     return sessionStore.subscribe(() => {
-      const next = sessionStore.get().user?.id ?? null;
-      if (next !== userId) {
-        userId = next;
-        queryClient.removeQueries();
-      }
+      const next = sessionStore.get();
+      const nextId = next.user?.id ?? null;
+      const restoring = status === 'loading';
+      status = next.status;
+      if (nextId === userId) return;
+      userId = nextId;
+      // The first answer of this page load (the session restored from the refresh cookie, or
+      // none): nothing cached belongs to someone else — requests that need the user waited for it.
+      if (restoring) return;
+      // Reset, never remove: removing a query that a mounted page is still fetching cancels it
+      // silently, and that page waits on "loading" for good (the builder after a reload). A reset
+      // drops the previous user's data and fetches again for whoever is on screen.
+      void queryClient.resetQueries();
     });
   }, [queryClient]);
 
