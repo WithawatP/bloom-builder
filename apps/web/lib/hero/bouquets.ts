@@ -145,6 +145,17 @@ export function heroStillUrl(key: HeroKey): string {
   return `/hero/${key}.webp`;
 }
 
+/**
+ * Size of the desktop stills (#11): 3:2, wider than the desktop stage ever is, so drawn with
+ * `object-cover` it is cut at its (transparent) sides only and the bouquet matches the scene.
+ */
+export const HERO_WIDE_STILL = { width: 1800, height: 1200 } as const;
+
+/** The desktop (≥ 1024px) still of a bouquet: same camera, 3:2 (scripts/hero-stills.mjs). */
+export function heroWideStillUrl(key: HeroKey): string {
+  return `/hero/${key}.wide.webp`;
+}
+
 /** sessionStorage key of the bouquet this visit shows (a reload keeps it). */
 export const HERO_STORAGE_KEY = 'bb_hero_bouquet';
 
