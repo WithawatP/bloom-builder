@@ -162,7 +162,7 @@ export interface PlanInput {
 }
 
 /**
- * Where the loop goes. It is 1.7 times as tall as the button and its bottom is level with the
+ * Where the loop goes. It is 1.6 times as tall as the button and its bottom is level with the
  * tip, so after it the line runs on almost level; it sits half way along, or as near to that as
  * it can be without touching the text (further right first, then a smaller loop). Null when there
  * is no room for it.
@@ -172,7 +172,7 @@ export function planArrow({ button, tip, obstacles }: PlanInput): ArrowPlan | nu
   const start = { x: button.right + CLEARANCE_PX + 2, y: button.top + height * 0.6 };
   const run = tip.x - start.x;
   let best: { plan: ArrowPlan; count: number } | null = null;
-  for (const size of [0.85, 0.78, 0.72]) {
+  for (const size of [0.8, 0.76, 0.72]) {
     const ry = height * size;
     const rx = ry * 0.6;
     if (run < rx * 6) continue;

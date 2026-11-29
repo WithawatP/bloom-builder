@@ -5,7 +5,7 @@ import { Dices } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { preload } from 'react-dom';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { isWebGLAvailable } from '@/components/builder/scene/webgl';
 import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -19,6 +19,7 @@ import {
   nextHeroKey,
 } from '@/lib/hero/bouquets';
 import { heroCaptionScript, heroChoiceScript, shuffleHero, useHeroChoice } from '@/lib/hero/choice';
+import { HERO_CLOUD_RIGHT } from '@/lib/hero/silhouette';
 import { routes } from '@/lib/routes';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -161,28 +162,35 @@ export function Hero({ initial }: { initial: HeroKey }) {
     // phones and laptops (M4.4): the section is the viewport under the site header (64 / 72px),
     // the text keeps its size and the bouquet takes what is left — a square as big as the
     // remaining height and width allow (container query units), at most 400 / 460px.
-    // Desktop (≥ 1024px, #11, DESIGN.md §9): the header's width and edges, two columns, 4 : 5 —
-    // the text on the left, centred top to bottom; the bouquet on the right as tall as the hero,
-    // its caption under it.
+    // Desktop (≥ 1024px, #11, DESIGN.md §9): the header's width and edges, two columns — the text
+    // on the left, centred top to bottom, taking all the room the bouquet leaves; the bouquet on
+    // the right as tall as the hero (at most 760px), its cloud's right edge on the content's right
+    // edge (under the header's last button), its caption under it. The stage is a 3:4 frame
+    // centred on the bouquet, so its empty right part runs past the content edge (clipped; only
+    // the page colour is there) and the column holds what is left of it.
     <section
       ref={setSection}
+      style={{ '--hero-cloud': HERO_CLOUD_RIGHT } as CSSProperties}
       className={cn(
         'relative mx-auto flex h-[max(560px,calc(100svh-4rem))] w-full max-w-3xl flex-col items-center px-4 pt-1 pb-4 text-center md:h-[max(600px,calc(100svh-72px))] md:px-6 md:pt-4 md:pb-6',
-        "lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-11 lg:text-left lg:[grid-template-areas:'._stage'_'title_stage'_'lead_stage'_'cta_stage'_'rules_stage'_'._stage'] xl:gap-x-11 xl:px-11",
+        "lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_calc((0.375+var(--hero-cloud))*var(--hero-stage-h))] lg:grid-rows-[1fr_auto_auto_auto_auto_1.5fr] lg:items-start lg:gap-x-8 lg:overflow-x-clip lg:px-11 lg:text-left lg:[--hero-stage-h:min(calc(max(600px,100svh-72px)-80px),760px)] lg:[grid-template-areas:'._stage'_'title_stage'_'lead_stage'_'cta_stage'_'rules_stage'_'._stage'] xl:gap-x-11 xl:px-11",
       )}
     >
       {/* Thai has no spaces between words: the title breaks only between its two phrases. The
-          size follows the width and the height of the screen (28px on phones, up to 44px; on
-          desktop up to 38px, so the longer phrase fits the text column and never runs under the
-          scene). */}
-      <h1
-        data-hero-text
-        className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink lg:text-[clamp(28px,min(1.9vw+12px,5.2vh),38px)] lg:[grid-area:title]"
-      >
-        {t.rich('title', {
-          nb: (chunk) => <span className="whitespace-nowrap">{chunk}</span>,
-        })}
-      </h1>
+          size follows the width and the height of the screen (28px on phones, up to 44px). On
+          desktop it follows the text column (a container), up to 48px (DESIGN.md §9 landing
+          h1): the longer Thai phrase is about 11.5em wide, so it always fits and never runs
+          under the scene. */}
+      <div className="contents lg:block lg:@container lg:[grid-area:title]">
+        <h1
+          data-hero-text
+          className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink lg:text-[clamp(30px,min(8.6cqw,6.2vh),48px)]"
+        >
+          {t.rich('title', {
+            nb: (chunk) => <span className="whitespace-nowrap">{chunk}</span>,
+          })}
+        </h1>
+      </div>
       <p
         data-hero-text
         className="mt-2 max-w-md text-[15px] text-pretty text-muted md:text-lg lg:mt-4 lg:[grid-area:lead]"
@@ -192,16 +200,17 @@ export function Hero({ initial }: { initial: HeroKey }) {
 
       {/* The bouquet on its cloud: the focal point, in the space the text leaves (the right column
           on desktop; `contents` keeps phones and tablets laid out exactly as before). */}
-      <div className="contents lg:flex lg:h-full lg:min-h-0 lg:w-full lg:flex-col lg:items-center lg:[grid-area:stage]">
-        <div className="mt-1 flex min-h-[200px] w-full flex-1 items-center justify-center @container-[size]">
+      <div className="contents lg:flex lg:h-full lg:min-h-0 lg:w-full lg:flex-col lg:items-end lg:justify-center lg:[grid-area:stage]">
+        <div className="mt-1 flex min-h-[200px] w-full flex-1 items-center justify-center @container-[size] lg:h-(--hero-stage-h) lg:flex-none lg:justify-end">
           <div
             ref={setStage}
             role="img"
             aria-label={t('sceneLabel', { name })}
             data-hero-scene={ready ? 'ready' : 'still'}
-            // Desktop: as wide as the column and as tall as the hero, between 3:4 and 3:2 — the
-            // camera fits the bouquet to the height, so it stands whole at any of them.
-            className="relative aspect-square w-[min(100cqw,100cqh,400px)] md:w-[min(100cqw,100cqh,460px)] lg:aspect-auto lg:h-[min(100cqh,133.33cqw)] lg:w-[min(100cqw,150cqh)]"
+            // Desktop: 3:4, as tall as the hero allows — the camera fits the bouquet to the height
+            // (from 0.714 wide), so it stands whole — moved right until the cloud's right edge is
+            // on the column's (and the content's) right edge.
+            className="relative aspect-square w-[min(100cqw,100cqh,400px)] md:w-[min(100cqw,100cqh,460px)] lg:mr-[calc((var(--hero-cloud)-0.375)*var(--hero-stage-h))] lg:aspect-auto lg:h-full lg:w-[calc(0.75*var(--hero-stage-h))] lg:shrink-0"
           >
             <picture>
               {/* Desktop: a 3:2 still, centred and cut to the frame (its sides are transparent). */}
@@ -262,7 +271,9 @@ export function Hero({ initial }: { initial: HeroKey }) {
             )}
           </div>
         </div>
-        <div className="-mt-2 flex min-h-11 items-center gap-2">
+        {/* Desktop: centred under the bouquet (its right edge half its width past the bouquet's
+            middle). */}
+        <div className="-mt-2 flex min-h-11 items-center gap-2 lg:mr-[calc(var(--hero-cloud)*var(--hero-stage-h))] lg:translate-x-1/2 lg:whitespace-nowrap">
           <span id={CAPTION_ID} suppressHydrationWarning className="text-sm text-muted">
             {t('sample', { name })}
           </span>

@@ -73,30 +73,41 @@ for (const locale of ['th', 'en'] as const) {
       await page.setViewportSize({ width, height });
       await expect(page.locator('[data-hero-arrow]')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      const result = await page.evaluate(() => {
-        const path = document.querySelector<SVGPathElement>('[data-hero-arrow] path')!;
-        const lines: DOMRect[] = [];
-        const range = document.createRange();
-        for (const el of document.querySelectorAll('[data-hero-text]')) {
-          range.selectNodeContents(el);
-          for (const r of range.getClientRects()) if (r.width && r.height) lines.push(r);
-        }
-        const matrix = path.getScreenCTM()!;
-        const length = path.getTotalLength();
-        const points = Array.from({ length: 301 }, (_, i) => {
-          const { x, y } = path.getPointAtLength((length * i) / 300).matrixTransform(matrix);
-          return { x, y };
+      const measure = () =>
+        page.evaluate(() => {
+          const path = document.querySelector<SVGPathElement>('[data-hero-arrow] path')!;
+          const lines: DOMRect[] = [];
+          const range = document.createRange();
+          for (const el of document.querySelectorAll('[data-hero-text]')) {
+            range.selectNodeContents(el);
+            for (const r of range.getClientRects()) if (r.width && r.height) lines.push(r);
+          }
+          const matrix = path.getScreenCTM()!;
+          const length = path.getTotalLength();
+          const points = Array.from({ length: 301 }, (_, i) => {
+            const { x, y } = path.getPointAtLength((length * i) / 300).matrixTransform(matrix);
+            return { x, y };
+          });
+          const touching = points.filter((p) =>
+            lines.some((r) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom),
+          ).length;
+          const stage = document.querySelector('[data-hero-scene]')!.getBoundingClientRect();
+          return {
+            touching,
+            tip: points.at(-1)!,
+            stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
+          };
         });
-        const touching = points.filter((p) =>
-          lines.some((r) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom),
-        ).length;
-        const stage = document.querySelector('[data-hero-scene]')!.getBoundingClientRect();
-        return {
-          touching,
-          tip: points.at(-1)!,
-          stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
-        };
-      });
+      // The arrow follows the new size (and the text's new lines) a frame or two later.
+      await expect
+        .poll(async () => {
+          const { touching, tip, stage } = await measure();
+          return (
+            touching === 0 && Math.abs(tip.x - (stage.left + stage.width / 2)) < 0.3 * stage.height
+          );
+        })
+        .toBe(true);
+      const result = await measure();
       expect(result.touching, `${width}px`).toBe(0);
       const middle = result.stage.left + result.stage.width / 2;
       expect(result.tip.x, `${width}px`).toBeLessThan(middle);
