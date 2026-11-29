@@ -4,6 +4,7 @@ import { DELIVERY_PROVINCES, MAX_STEMS_PER_BOUQUET } from '@bloom-builder/shared
 import { Dices } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import { preload } from 'react-dom';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { isWebGLAvailable } from '@/components/builder/scene/webgl';
 import { StartArrangingLink } from '@/components/shop/StartArrangingLink';
@@ -119,6 +120,10 @@ export function Hero({ initial }: { initial: HeroKey }) {
     () => false,
   );
   const [announcement, setAnnouncement] = useState('');
+
+  // In <head>, ahead of the stylesheets: the still is the largest paint, and the inline scripts in
+  // <body> (they wait for the stylesheets) must not hold up finding it.
+  preload(heroStillUrl(initial), { as: 'image', fetchPriority: 'high' });
 
   const name = t(`bouquets.${key}`);
   const provinces = DELIVERY_PROVINCES.map((p) => tProvince(p)).join('/');
