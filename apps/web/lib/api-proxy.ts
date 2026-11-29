@@ -35,6 +35,8 @@ export function apiProxyTarget(
   target.search = url.search;
 
   const headers = new Headers(requestHeaders);
+  // The api project is reached by its own host name: the web's Host would route back to the web.
+  headers.delete('host');
   // Never pass on what a client sent itself under these names.
   headers.delete(PROXY_CLIENT_IP_HEADER);
   headers.delete(PROXY_SECRET_HEADER);

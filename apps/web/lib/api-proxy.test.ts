@@ -29,6 +29,14 @@ describe('apiProxyTarget', () => {
     expect(target.headers.get('cookie')).toBe('bb_refresh=abc');
   });
 
+  it('does not send the web host name on to the api', () => {
+    const headers = new Headers({ host: 'shop.example.com', origin: 'https://shop.example.com' });
+    const target = apiProxyTarget(page('/api/auth/refresh'), headers, env)!;
+    expect(target.headers.has('host')).toBe(false);
+    // The Origin stays: the api picks the email link origin from it (WEB_ORIGIN).
+    expect(target.headers.get('origin')).toBe('https://shop.example.com');
+  });
+
   it('drops client-sent proxy headers, and sends none without PROXY_SECRET', () => {
     const forged = new Headers({
       'x-forwarded-for': '203.0.113.7',
