@@ -35,7 +35,7 @@ pnpm --filter web hero:stills             # redraw public/hero/*.webp after a mo
 pnpm --filter web scene:time -- 5         # empty-builder time to first full draw on a phone profile (production build running)
 pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds answers 404 and is not bundled
 stripe listen --forward-to localhost:4000/webhooks/stripe
-pnpm --filter api smoke:serverless       # the Vercel function (ESM bundle) under --no-experimental-require-module: /health 200 (also in pnpm test)
+pnpm --filter api smoke:serverless       # the Vercel function as deployed: nft-traced copy outside the repo, Vercel's ESM→CJS rewrite, Node 22 + --no-experimental-require-module: /health 200 (also in pnpm test)
 ```
 
 **Phones on `next dev`:** two quick reloads on an iPhone can leave a page un-hydrated (stuck skeleton or a white screen); one more reload clears it. This is the dev server, not the app — production (`pnpm preview:lan`) does not do it. Do not fix it; reproduce on `preview:lan` before treating a phone symptom as a bug.
