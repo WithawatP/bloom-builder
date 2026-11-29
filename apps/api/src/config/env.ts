@@ -118,6 +118,84 @@ export function validateDatabaseEnv(raw: Record<string, unknown>): DatabaseEnv {
   return env;
 }
 
+/** The database name in a MongoDB URI (`…/bloom-builder-prod?…` → `bloom-builder-prod`). */
+export function databaseNameOf(uri: string): string {
+  return /^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]*)/.exec(uri)?.[1] ?? '';
+}
+
+/** A random secret has many different characters; `aaaa…`, `abcabc…` or a word repeated do not. */
+const MIN_DISTINCT_SECRET_CHARS = 12;
+const PLACEHOLDER_SECRET = /change-?me|dev-only|example|placeholder|secret/i;
+
+/**
+ * (M7) What production needs beyond the checks every environment gets (validateEnv already refuses
+ * a missing BREVO_API_KEY / EMAIL_FROM / OWNER_EMAIL / BLOB_READ_WRITE_TOKEN / JWT secret, the mock
+ * payment provider without Stripe keys and RATE_LIMITS=off). docs/DEPLOY.md lists every variable.
+ */
+function productionErrors(
+  raw: Record<string, unknown>,
+  values: {
+    mongoUri: string;
+    webOrigin: string;
+    secrets: Record<
+      'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET' | 'CRON_SECRET' | 'PROXY_SECRET',
+      string
+    >;
+    brevoKey: string;
+    proxyPath: string;
+  },
+): string[] {
+  const errors: string[] = [];
+  const database = databaseNameOf(values.mongoUri);
+  if (!/-prod$/.test(database)) {
+    errors.push(
+      `MONGODB_URI must name the production database (ending in -prod), got "${database}"`,
+    );
+  }
+  const origins = webOrigins(values.webOrigin);
+  if (origins.length === 0) {
+    errors.push('WEB_ORIGIN is required in production (the web URL, https://…)');
+  } else if (origins.some((o) => !/^https:\/\/[^/\s]+$/.test(o))) {
+    errors.push(`WEB_ORIGIN must be https:// origins in production, got "${values.webOrigin}"`);
+  }
+
+  const dev = new Set([DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET]);
+  for (const [key, value] of Object.entries(values.secrets)) {
+    if (value === '') {
+      // The JWT secrets already report themselves as missing.
+      if (key === 'CRON_SECRET' || key === 'PROXY_SECRET') {
+        errors.push(`${key} is required in production (see docs/DEPLOY.md)`);
+      }
+      continue;
+    }
+    if (dev.has(value) || PLACEHOLDER_SECRET.test(value)) {
+      errors.push(`${key} is a development or placeholder value; generate a random one`);
+    } else if (new Set(value).size < MIN_DISTINCT_SECRET_CHARS) {
+      errors.push(`${key} does not look random; generate one (docs/DEPLOY.md)`);
+    }
+  }
+  const filled = Object.entries(values.secrets).filter(([, v]) => v !== '');
+  for (const [i, [key, value]] of filled.entries()) {
+    const twin = filled.slice(i + 1).find(([, other]) => other === value);
+    if (twin && !(key === 'JWT_ACCESS_SECRET' && twin[0] === 'JWT_REFRESH_SECRET')) {
+      errors.push(`${key} and ${twin[0]} must differ`);
+    }
+  }
+
+  if (values.brevoKey !== '' && !values.brevoKey.startsWith('xkeysib-')) {
+    errors.push('BREVO_API_KEY must be a Brevo API key (xkeysib-…)');
+  }
+  if (values.proxyPath === '') {
+    errors.push('WEB_PROXY_PATH is required in production (/api: the web proxies the api)');
+  }
+  // Vercel's Node helpers read the request body before Express does, so the Stripe webhook
+  // would lose its raw body (signature check). NODEJS_HELPERS=0 turns them off.
+  if (str(raw, 'VERCEL') === '1' && str(raw, 'NODEJS_HELPERS') !== '0') {
+    errors.push('NODEJS_HELPERS=0 is required on Vercel (the Stripe webhook needs the raw body)');
+  }
+  return errors;
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const errors: string[] = [];
 
@@ -223,6 +301,23 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const proxySecret = str(raw, 'PROXY_SECRET');
   if (proxySecret !== '' && proxySecret.length < MIN_SECRET_LENGTH) {
     errors.push(`PROXY_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
+  }
+
+  if (isProduction) {
+    errors.push(
+      ...productionErrors(raw, {
+        mongoUri,
+        webOrigin: str(raw, 'WEB_ORIGIN'),
+        secrets: {
+          JWT_ACCESS_SECRET: str(raw, 'JWT_ACCESS_SECRET'),
+          JWT_REFRESH_SECRET: str(raw, 'JWT_REFRESH_SECRET'),
+          CRON_SECRET: cronSecret,
+          PROXY_SECRET: proxySecret,
+        },
+        brevoKey,
+        proxyPath,
+      }),
+    );
   }
 
   if (errors.length > 0) {

@@ -1,4 +1,10 @@
-import { DEV_JWT_ACCESS_SECRET, DEV_JWT_REFRESH_SECRET, validateEnv, webOrigins } from './env';
+import {
+  databaseNameOf,
+  DEV_JWT_ACCESS_SECRET,
+  DEV_JWT_REFRESH_SECRET,
+  validateEnv,
+  webOrigins,
+} from './env';
 
 describe('webOrigins', () => {
   it('reads one origin or a comma-separated list (pnpm dev:lan)', () => {
@@ -20,7 +26,29 @@ describe('validateEnv', () => {
     EMAIL_FROM: 'bloom.builder.shop@gmail.com',
   };
   const accessSecret = 'a'.repeat(32);
-  const refreshSecret = 'r'.repeat(32);
+  const prodUri = uri.replace('bloom-builder-dev', 'bloom-builder-prod');
+  // Random-looking stand-ins (production refuses repeated characters and placeholders).
+  const random = (seed: string) =>
+    Array.from(
+      { length: 48 },
+      (_, i) => 'Ab3Cd5Ef7Gh9JkLmNpQrStUvWxYz-_'[(i * 7 + seed.charCodeAt(i % seed.length)) % 30],
+    ).join('');
+  /** Everything production needs (M7, docs/DEPLOY.md). */
+  const production = {
+    ...required,
+    NODE_ENV: 'production',
+    MONGODB_URI: prodUri,
+    WEB_ORIGIN: 'https://manydokk.vercel.app',
+    WEB_PROXY_PATH: '/api',
+    JWT_ACCESS_SECRET: random('access'),
+    JWT_REFRESH_SECRET: random('refresh'),
+    CRON_SECRET: random('cron'),
+    PROXY_SECRET: random('proxy'),
+    PAYMENT_PROVIDER: 'stripe',
+    STRIPE_SECRET_KEY: 'sk_test_abc123',
+    STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+    BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
+  };
 
   it('applies defaults outside production', () => {
     expect(validateEnv({ ...required, MONGODB_URI: uri })).toEqual({
@@ -92,17 +120,7 @@ describe('validateEnv', () => {
     });
 
     it('allows RATE_LIMITS=off outside production only', () => {
-      const prod = {
-        ...required,
-        MONGODB_URI: uri,
-        NODE_ENV: 'production',
-        JWT_ACCESS_SECRET: accessSecret,
-        JWT_REFRESH_SECRET: refreshSecret,
-        PAYMENT_PROVIDER: 'stripe',
-        STRIPE_SECRET_KEY: 'sk_test_abc123',
-        STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
-        BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
-      };
+      const prod = production;
       expect(validateEnv(prod).RATE_LIMITS_ENABLED).toBe(true);
       expect(() => validateEnv({ ...prod, RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
       expect(
@@ -112,13 +130,13 @@ describe('validateEnv', () => {
   });
 
   describe('payments and snapshots', () => {
-    const prod = {
-      ...required,
-      MONGODB_URI: uri,
-      NODE_ENV: 'production',
-      JWT_ACCESS_SECRET: accessSecret,
-      JWT_REFRESH_SECRET: refreshSecret,
-    };
+    const {
+      PAYMENT_PROVIDER: _p,
+      STRIPE_SECRET_KEY: _k,
+      STRIPE_WEBHOOK_SECRET: _w,
+      BLOB_READ_WRITE_TOKEN: _b,
+      ...prod
+    } = production;
     const stripe = {
       PAYMENT_PROVIDER: 'stripe',
       STRIPE_SECRET_KEY: 'sk_test_abc123',
@@ -194,22 +212,102 @@ describe('validateEnv', () => {
   });
 
   it('requires JWT secrets in production', () => {
-    expect(() => validateEnv({ ...required, MONGODB_URI: uri, NODE_ENV: 'production' })).toThrow(
-      /JWT_ACCESS_SECRET is required/,
-    );
-    expect(
-      validateEnv({
-        ...required,
-        MONGODB_URI: uri,
+    const { JWT_ACCESS_SECRET: _a, ...withoutAccess } = production;
+    expect(() => validateEnv(withoutAccess)).toThrow(/JWT_ACCESS_SECRET is required/);
+    expect(validateEnv(production).JWT_ACCESS_SECRET).toBe(production.JWT_ACCESS_SECRET);
+  });
+
+  describe('production (M7)', () => {
+    const without = (...keys: (keyof typeof production)[]) =>
+      Object.fromEntries(Object.entries(production).filter(([k]) => !keys.includes(k as never)));
+
+    it('accepts the complete production environment', () => {
+      expect(validateEnv(production)).toMatchObject({
         NODE_ENV: 'production',
-        JWT_ACCESS_SECRET: accessSecret,
-        JWT_REFRESH_SECRET: refreshSecret,
+        WEB_PROXY_PATH: '/api',
+        CRON_SECRET: production.CRON_SECRET,
+        PROXY_SECRET: production.PROXY_SECRET,
         PAYMENT_PROVIDER: 'stripe',
-        STRIPE_SECRET_KEY: 'sk_test_abc123',
-        STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
-        BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store123_secret456',
-      }).JWT_ACCESS_SECRET,
-    ).toBe(accessSecret);
+      });
+    });
+
+    it('names every missing value at once', () => {
+      const keys = [
+        'CRON_SECRET',
+        'PROXY_SECRET',
+        'WEB_PROXY_PATH',
+        'WEB_ORIGIN',
+        'BLOB_READ_WRITE_TOKEN',
+        'BREVO_API_KEY',
+        'EMAIL_FROM',
+        'OWNER_EMAIL',
+        'JWT_REFRESH_SECRET',
+      ] as const;
+      let message = '';
+      try {
+        validateEnv(without(...keys));
+      } catch (err) {
+        message = (err as Error).message;
+      }
+      for (const key of keys) expect(message).toContain(key);
+    });
+
+    it('still refuses the mock payment provider and RATE_LIMITS=off', () => {
+      expect(() => validateEnv({ ...production, PAYMENT_PROVIDER: 'mock' })).toThrow(
+        /PAYMENT_PROVIDER=mock/,
+      );
+      expect(() => validateEnv(without('PAYMENT_PROVIDER'))).toThrow(/PAYMENT_PROVIDER=mock/);
+      expect(() => validateEnv({ ...production, RATE_LIMITS: 'off' })).toThrow(/RATE_LIMITS/);
+    });
+
+    it('refuses short, development, placeholder or repeated JWT secrets', () => {
+      const cases: [string, RegExp][] = [
+        ['short-but-random-Xy7', /at least 32/],
+        [DEV_JWT_ACCESS_SECRET, /development or placeholder/],
+        ['change-me-to-something-long-and-random-1234', /development or placeholder/],
+        ['a'.repeat(48), /does not look random/],
+        ['abcabcabcabcabcabcabcabcabcabcabcabc', /does not look random/],
+      ];
+      for (const [value, error] of cases) {
+        expect(() => validateEnv({ ...production, JWT_ACCESS_SECRET: value })).toThrow(error);
+      }
+      expect(() =>
+        validateEnv({ ...production, JWT_REFRESH_SECRET: DEV_JWT_REFRESH_SECRET }),
+      ).toThrow(/JWT_REFRESH_SECRET is a development/);
+    });
+
+    it('refuses the same secret for two purposes', () => {
+      expect(() => validateEnv({ ...production, PROXY_SECRET: production.CRON_SECRET })).toThrow(
+        /CRON_SECRET and PROXY_SECRET must differ/,
+      );
+      expect(() =>
+        validateEnv({ ...production, CRON_SECRET: production.JWT_ACCESS_SECRET }),
+      ).toThrow(/JWT_ACCESS_SECRET and CRON_SECRET must differ/);
+    });
+
+    it('needs the production database and https origins', () => {
+      expect(() => validateEnv({ ...production, MONGODB_URI: uri })).toThrow(
+        /production database \(ending in -prod\), got "bloom-builder-dev"/,
+      );
+      expect(() => validateEnv({ ...production, WEB_ORIGIN: 'http://localhost:3000' })).toThrow(
+        /https:\/\/ origins/,
+      );
+    });
+
+    it('checks the Brevo key format', () => {
+      expect(() => validateEnv({ ...production, BREVO_API_KEY: 'abc' })).toThrow(/xkeysib-/);
+    });
+
+    it('needs NODEJS_HELPERS=0 on Vercel (raw body for the Stripe webhook)', () => {
+      expect(() => validateEnv({ ...production, VERCEL: '1' })).toThrow(/NODEJS_HELPERS=0/);
+      expect(validateEnv({ ...production, VERCEL: '1', NODEJS_HELPERS: '0' })).toBeTruthy();
+    });
+  });
+
+  it('reads the database name of a URI', () => {
+    expect(databaseNameOf(prodUri)).toBe('bloom-builder-prod');
+    expect(databaseNameOf('mongodb://localhost:27017/shop')).toBe('shop');
+    expect(databaseNameOf('mongodb+srv://u:p@c.example.net/?retryWrites=true')).toBe('');
   });
 
   it('rejects short or identical secrets', () => {
