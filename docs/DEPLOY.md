@@ -78,7 +78,7 @@ done
 
 - [ ] Vercel → Add New → Project → Import repo `WithawatP/bloom-builder`
 - [ ] Project Name: `manydokk-api` (URL จะเป็น `https://manydokk-api.vercel.app` — ถ้าชื่อถูกใช้แล้ว ใช้ URL ที่ Vercel ให้แทนในทุกขั้นถัดไป)
-- [ ] **Root Directory: `apps/api`** · Framework Preset: Other (ค่าอื่นมาจาก `apps/api/vercel.json`: install `pnpm install --frozen-lockfile`, build `turbo run build --filter=api`, function `api/index.js`, region `sin1`)
+- [ ] **Root Directory: `apps/api`** · Framework Preset: Other (ค่าอื่นมาจาก `apps/api/vercel.json`: install `pnpm install --frozen-lockfile`, build `turbo run build --filter=api`, function `api/index.mjs`, region `sin1`)
 - [ ] Settings → General → "Include files outside the root directory in the Build Step" = **Enabled** (ค่าเริ่มต้น — build ต้องใช้ `packages/shared`)
 - [ ] Settings → General → Node.js Version: **22.x** หรือใหม่กว่า
 - [ ] ใส่ Environment Variables (ตารางด้านล่าง, Environment = Production) — `BLOB_READ_WRITE_TOKEN` ได้จากข้อ 5 · `WEB_ORIGIN` ยังไม่รู้ URL ของ web ให้ใส่ `https://manydokk.vercel.app` ไว้ก่อน (แก้ทีหลังได้) · `STRIPE_WEBHOOK_SECRET` ยังไม่มี → ใส่หลังข้อ 6 (ก่อนหน้านั้น api จะบูตไม่ขึ้นเพราะ `PAYMENT_PROVIDER=stripe` ต้องใช้ทั้งสอง key — ให้ทำข้อ 4–6 ต่อกันแล้ว Redeploy)
@@ -190,4 +190,4 @@ done
 
 - build แบบ production ทั้งสองแอป: `pnpm build` (turbo: shared → web `next build` + api `nest build`)
 - `vercel build` บน Windows ล้มด้วย `EPERM: operation not permitted, symlink` (Vercel CLI สร้าง symlink ใน cache ของ builder ซึ่ง Windows ไม่อนุญาตถ้าไม่เปิด Developer Mode) — ใช้บน macOS/Linux หรือ WSL ได้: `vercel link` แล้ว `vercel build --prod` ในแต่ละโปรเจกต์
-- function ของ api คือ `apps/api/api/index.js` → `dist/serverless.js` (Nest app สร้างครั้งแรกแล้วเก็บไว้ใน instance; connection Atlas ใช้ซ้ำข้าม invocation, pool ≤ 10)
+- function ของ api คือ `apps/api/api/index.mjs` → `dist/serverless/index.mjs` (ES module: `@nestjs/*` v12 เป็น ESM อย่างเดียว และ runtime ของ Vercel ไม่ยอม `require()` ESM — `pnpm build` สร้างด้วย `scripts/build-serverless.mjs`, ตรวจด้วย `pnpm --filter api smoke:serverless`; Nest app สร้างครั้งแรกแล้วเก็บไว้ใน instance; connection Atlas ใช้ซ้ำข้าม invocation, pool ≤ 10)

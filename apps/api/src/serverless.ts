@@ -8,9 +8,12 @@ import { setupApp } from './app.setup';
 type RequestListener = (req: IncomingMessage, res: ServerResponse) => void;
 
 /**
- * The api as a Vercel function (M7, `api/index.js`): one Nest app per function instance, built on
+ * The api as a Vercel function (M7, `api/index.mjs`): one Nest app per function instance, built on
  * the first request and kept in module scope, so later invocations on the same instance reuse it —
  * and with it the Mongoose connection pool — instead of reconnecting to Atlas every time.
+ *
+ * Vercel runs it as an ES module (dist/serverless/index.mjs, scripts/build-serverless.mjs): its
+ * Node refuses require() of the ESM-only @nestjs/*, which the CommonJS `nest build` output does.
  */
 let app: Promise<RequestListener> | undefined;
 

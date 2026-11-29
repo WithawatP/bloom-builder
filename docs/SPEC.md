@@ -560,7 +560,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | ส่วน | ที่ | หมายเหตุ |
 |---|---|---|
 | web | Vercel | |
-| api | Vercel (โปรเจกต์ที่ 2, M7) | NestJS เป็น Vercel Function (`apps/api/api/index.js` → `dist/serverless.js`: Nest app + pool Mongo ใช้ซ้ำข้าม invocation) · region `sin1` · webhook Stripe เรียก api ตรง · ไม่มี cron ในตัว → lazy release + cron-job.org (§3) · `NODEJS_HELPERS=0` (raw body ของ webhook) |
+| api | Vercel (โปรเจกต์ที่ 2, M7) | NestJS เป็น Vercel Function (`apps/api/api/index.mjs` → `dist/serverless/index.mjs`, ES module: Nest app + pool Mongo ใช้ซ้ำข้าม invocation) · region `sin1` · webhook Stripe เรียก api ตรง · ไม่มี cron ในตัว → lazy release + cron-job.org (§3) · `NODEJS_HELPERS=0` (raw body ของ webhook) |
 | db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
 | รูป | Vercel Blob | snapshot ช่อ (store แบบ public) · Hobby: advanced ops 2,000/เดือน → 1 ครั้งต่อ checkout |
 | อีเมล | Brevo (transactional API) | (M5.2) ใช้ทั้ง dev และ production (dev ส่งอีเมลจริงเข้ากล่องจริง นับรวมโควตาเดียวกัน) · **แผนฟรี 300 ฉบับ/วัน** (รวมทุกชนิด ไม่สะสมข้ามวัน ไม่จำกัดเวลา ไม่ต้องใช้บัตร) — ตรวจ 24 พ.ย. 2026 จาก [Brevo Help: About Brevo's pricing plans](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · เกินแล้ว transactional ค้างคิว retry ได้ราว 1,000 ฉบับ ที่เหลือไม่ถูกส่ง · ผู้ส่ง = Gmail ที่ยืนยันใน Brevo (ไม่มีโดเมนของตัวเอง ไม่มี SPF/DKIM ของโดเมนเรา → อีเมลอาจเข้า spam) · rate limit ต่ออีเมล (1/นาที 5/ชม.) กันโควตาหมด |
