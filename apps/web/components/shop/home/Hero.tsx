@@ -161,14 +161,14 @@ export function Hero({ initial }: { initial: HeroKey }) {
     // phones and laptops (M4.4): the section is the viewport under the site header (64 / 72px),
     // the text keeps its size and the bouquet takes what is left — a square as big as the
     // remaining height and width allow (container query units), at most 400 / 460px.
-    // Desktop (≥ 1024px, #11, DESIGN.md §9): the header's width and edges, two columns, 5 : 7 —
+    // Desktop (≥ 1024px, #11, DESIGN.md §9): the header's width and edges, two columns, 4 : 5 —
     // the text on the left, centred top to bottom; the bouquet on the right as tall as the hero,
     // its caption under it.
     <section
       ref={setSection}
       className={cn(
         'relative mx-auto flex h-[max(560px,calc(100svh-4rem))] w-full max-w-3xl flex-col items-center px-4 pt-1 pb-4 text-center md:h-[max(600px,calc(100svh-72px))] md:px-6 md:pt-4 md:pb-6',
-        "lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-11 lg:text-left lg:[grid-template-areas:'._stage'_'title_stage'_'lead_stage'_'cta_stage'_'rules_stage'_'._stage'] xl:gap-x-11 xl:px-11",
+        "lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-11 lg:text-left lg:[grid-template-areas:'._stage'_'title_stage'_'lead_stage'_'cta_stage'_'rules_stage'_'._stage'] xl:gap-x-11 xl:px-11",
       )}
     >
       {/* Thai has no spaces between words: the title breaks only between its two phrases. The
@@ -285,14 +285,21 @@ export function Hero({ initial }: { initial: HeroKey }) {
         </div>
       </div>
 
-      <div className="mt-3 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center lg:mt-8 lg:[grid-area:cta]">
-        <StartArrangingLink href={routes.builder} className={buttonClasses({ size: 'lg' })}>
+      <div className="mt-3 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center lg:mt-8 lg:flex-wrap lg:[grid-area:cta]">
+        <StartArrangingLink
+          href={routes.builder}
+          className={buttonClasses({ size: 'lg', className: 'lg:whitespace-nowrap' })}
+        >
           {t('cta')}
         </StartArrangingLink>
         <StartArrangingLink
           ref={setContinueLink}
           href={`${routes.builder}?hero=${key}`}
-          className={buttonClasses({ variant: 'secondary', size: 'lg', className: 'px-8' })}
+          className={buttonClasses({
+            variant: 'secondary',
+            size: 'lg',
+            className: 'px-8 lg:whitespace-nowrap',
+          })}
         >
           {t('continue')}
         </StartArrangingLink>
