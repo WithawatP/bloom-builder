@@ -148,12 +148,10 @@ export class InvitesController {
       body,
       req.get('user-agent')?.slice(0, 300) ?? null,
     );
-    setRefreshCookie(
-      res,
-      result.refreshToken,
-      result.refreshExpiresAt,
-      this.config.get('NODE_ENV', { infer: true }),
-    );
+    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt, {
+      NODE_ENV: this.config.get('NODE_ENV', { infer: true }),
+      WEB_PROXY_PATH: this.config.get('WEB_PROXY_PATH', { infer: true }),
+    });
     return result.body;
   }
 }

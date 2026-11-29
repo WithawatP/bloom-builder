@@ -36,6 +36,16 @@ export interface Env {
    * Required outside tests; '' only with NODE_ENV=test.
    */
   OWNER_EMAIL: string;
+  /**
+   * (M7) The path the web app serves the api under (`/api`: Next proxies `/api/*` to the api), so
+   * the refresh cookie is first-party on the web's own origin. '' = the web calls the api directly.
+   */
+  WEB_PROXY_PATH: string;
+  /**
+   * (M7) Shared with the web proxy, which sends it with the caller's IP (`x-bb-client-ip`): only a
+   * request carrying it may name the client IP for rate limits. '' = that header is ignored.
+   */
+  PROXY_SECRET: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
@@ -197,6 +207,15 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push(`OWNER_EMAIL must be an email address, got "${ownerEmail}"`);
   }
 
+  const proxyPath = str(raw, 'WEB_PROXY_PATH').replace(/\/+$/, '');
+  if (proxyPath !== '' && !/^(\/[\w-]+)+$/.test(proxyPath)) {
+    errors.push(`WEB_PROXY_PATH must be a path such as /api, got "${proxyPath}"`);
+  }
+  const proxySecret = str(raw, 'PROXY_SECRET');
+  if (proxySecret !== '' && proxySecret.length < MIN_SECRET_LENGTH) {
+    errors.push(`PROXY_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
+  }
+
   if (errors.length > 0) {
     throw new Error(`Invalid environment:\n  - ${errors.join('\n  - ')}`);
   }
@@ -219,5 +238,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     EMAIL_FROM: emailFrom,
     RATE_LIMITS_ENABLED: rateLimits !== 'off',
     OWNER_EMAIL: ownerEmail,
+    WEB_PROXY_PATH: proxyPath,
+    PROXY_SECRET: proxySecret,
   };
 }

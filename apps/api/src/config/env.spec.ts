@@ -41,6 +41,19 @@ describe('validateEnv', () => {
       EMAIL_FROM: 'bloom.builder.shop@gmail.com',
       RATE_LIMITS_ENABLED: true,
       OWNER_EMAIL: 'owner@example.com',
+      WEB_PROXY_PATH: '',
+      PROXY_SECRET: '',
+    });
+  });
+
+  describe('web proxy (M7)', () => {
+    it('reads the proxy path without a trailing slash and checks the secret length', () => {
+      const base = { ...required, MONGODB_URI: uri };
+      expect(validateEnv({ ...base, WEB_PROXY_PATH: '/api/' }).WEB_PROXY_PATH).toBe('/api');
+      expect(() => validateEnv({ ...base, WEB_PROXY_PATH: 'api' })).toThrow(/WEB_PROXY_PATH/);
+      expect(() => validateEnv({ ...base, PROXY_SECRET: 'short' })).toThrow(
+        /PROXY_SECRET must be at least 32/,
+      );
     });
   });
 

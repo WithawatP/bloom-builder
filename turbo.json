@@ -6,7 +6,11 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!.env*", ".env.example"],
-      "env": ["NEXT_PUBLIC_API_SAME_HOST_PORT", "NEXT_PUBLIC_API_URL"],
+      "env": [
+        "NEXT_PUBLIC_API_SAME_HOST_PORT",
+        "NEXT_PUBLIC_API_URL",
+        "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"
+      ],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
