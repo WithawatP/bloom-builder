@@ -25,6 +25,7 @@ pnpm format                   # prettier (format:check in CI)
 pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 (--until=, --qty=)
 pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of orders (back office); other DBs need --confirm-dev-database
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
+MONGODB_URI=<prod uri> pnpm --filter api seed:prod -- --confirm-production   # production catalog only (no accounts/orders); refuses unless the DB name ends in -prod
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin); screens-m52|screens-m54|screens-polish for those milestones
 SCREENS=1 TAG=before pnpm --filter web e2e screens-m53 --project=desktop   # every page at 375/1440 with recorded api answers; TAG=after replays them, then:
