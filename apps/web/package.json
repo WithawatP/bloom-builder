@@ -13,6 +13,7 @@
     "shots": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/shots.mjs",
     "montage": "node scripts/montage.mjs",
     "hero:stills": "node scripts/hero-stills.mjs",
+    "hero:silhouette": "node scripts/hero-silhouette.mjs",
     "scene:time": "node scripts/scene-time.mjs",
     "brand:logos": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/brand-logos.mjs",
     "e2e": "playwright test",

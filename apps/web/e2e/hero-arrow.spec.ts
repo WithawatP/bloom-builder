@@ -56,3 +56,52 @@ test('the curly arrow: desktop only, out of the way, redrawn on hover, follows a
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect(arrow).toHaveCount(0);
 });
+
+// The arrow keeps clear of every line of text and every button, at every desktop width, in both
+// languages, and its tip stops just left of the bouquet at the flowers (upper half of the stage).
+for (const locale of ['th', 'en'] as const) {
+  test(`the curly arrow never touches the text (${locale})`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own viewports');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`/${locale}`);
+    for (const [width, height] of [
+      [1024, 768],
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('[data-hero-arrow]')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const result = await page.evaluate(() => {
+        const path = document.querySelector<SVGPathElement>('[data-hero-arrow] path')!;
+        const lines: DOMRect[] = [];
+        const range = document.createRange();
+        for (const el of document.querySelectorAll('[data-hero-text]')) {
+          range.selectNodeContents(el);
+          for (const r of range.getClientRects()) if (r.width && r.height) lines.push(r);
+        }
+        const matrix = path.getScreenCTM()!;
+        const length = path.getTotalLength();
+        const points = Array.from({ length: 301 }, (_, i) => {
+          const { x, y } = path.getPointAtLength((length * i) / 300).matrixTransform(matrix);
+          return { x, y };
+        });
+        const touching = points.filter((p) =>
+          lines.some((r) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom),
+        ).length;
+        const stage = document.querySelector('[data-hero-scene]')!.getBoundingClientRect();
+        return {
+          touching,
+          tip: points.at(-1)!,
+          stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
+        };
+      });
+      expect(result.touching, `${width}px`).toBe(0);
+      const middle = result.stage.left + result.stage.width / 2;
+      expect(result.tip.x, `${width}px`).toBeLessThan(middle);
+      expect(result.tip.x, `${width}px`).toBeGreaterThan(middle - 0.3 * result.stage.height);
+      expect(result.tip.y, `${width}px`).toBeLessThan(result.stage.top + 0.5 * result.stage.height);
+    }
+  });
+}

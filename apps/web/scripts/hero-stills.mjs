@@ -61,3 +61,6 @@ for (const key of KEYS) {
     await browser.close();
   }
 }
+
+// The desktop layout and the curly arrow read where the bouquet stands from the wide stills.
+if (SHOTS.some((shot) => shot.kind === 'wide')) await import('./hero-silhouette.mjs');

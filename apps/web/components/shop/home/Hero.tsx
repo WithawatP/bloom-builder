@@ -175,12 +175,18 @@ export function Hero({ initial }: { initial: HeroKey }) {
           size follows the width and the height of the screen (28px on phones, up to 44px; on
           desktop up to 38px, so the longer phrase fits the text column and never runs under the
           scene). */}
-      <h1 className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink lg:text-[clamp(28px,min(1.9vw+12px,5.2vh),38px)] lg:[grid-area:title]">
+      <h1
+        data-hero-text
+        className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink lg:text-[clamp(28px,min(1.9vw+12px,5.2vh),38px)] lg:[grid-area:title]"
+      >
         {t.rich('title', {
           nb: (chunk) => <span className="whitespace-nowrap">{chunk}</span>,
         })}
       </h1>
-      <p className="mt-2 max-w-md text-[15px] text-pretty text-muted md:text-lg lg:mt-4 lg:[grid-area:lead]">
+      <p
+        data-hero-text
+        className="mt-2 max-w-md text-[15px] text-pretty text-muted md:text-lg lg:mt-4 lg:[grid-area:lead]"
+      >
         {t('lead')}
       </p>
 
@@ -287,7 +293,10 @@ export function Hero({ initial }: { initial: HeroKey }) {
         </div>
       </div>
 
-      <div className="mt-3 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center lg:mt-8 lg:flex-wrap lg:[grid-area:cta]">
+      <div
+        data-hero-text
+        className="mt-3 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center lg:mt-8 lg:flex-wrap lg:[grid-area:cta]"
+      >
         <StartArrangingLink
           href={routes.builder}
           className={buttonClasses({ size: 'lg', className: 'lg:whitespace-nowrap' })}
@@ -308,6 +317,7 @@ export function Hero({ initial }: { initial: HeroKey }) {
       </div>
 
       <ul
+        data-hero-text
         aria-label={t('rulesLabel')}
         className="mt-5 flex flex-wrap justify-center gap-2 lg:mt-8 lg:justify-start lg:[grid-area:rules]"
       >

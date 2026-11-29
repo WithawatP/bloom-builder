@@ -2,7 +2,14 @@
 
 import { themeMotion } from '@bloom-builder/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ARROW_HEAD, curlyArrow, type Point } from '@/lib/hero/curly-arrow';
+import {
+  ARROW_HEAD,
+  type ArrowPlan,
+  curlyArrow,
+  planArrow,
+  type Rect,
+} from '@/lib/hero/curly-arrow';
+import { heroArrowTip } from '@/lib/hero/silhouette';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 
 const bezier = (e: readonly number[]) => `cubic-bezier(${e.join(',')})`;
@@ -10,28 +17,33 @@ const bezier = (e: readonly number[]) => `cubic-bezier(${e.join(',')})`;
 const HEAD_AT = 0.86;
 /** Narrower than this between the button and the bouquet: no arrow (DESIGN.md §9). */
 const MIN_RUN_PX = 140;
-
-interface Ends {
-  start: Point;
-  end: Point;
-}
+/** Text and buttons the arrow keeps clear of, marked in Hero.tsx. */
+const TEXT_SELECTOR = '[data-hero-text]';
 
 /**
- * Where the arrow runs, in `container` pixels: from just right of the button to the left of the
- * bouquet's paper, half way up the stage, where the paper is still wide. The bouquet stands in the
- * middle of the stage and fills its height (the hero camera is fitted to the height, HeroScene /
- * CameraRig `fitDistance`); there its paper reaches about a sixth of the stage height either side.
+ * Where the arrow runs, in `container` pixels: from the right of the button to just left of the
+ * bouquet (its outline in the stills, lib/hero/silhouette.ts), the loop placed clear of every
+ * line of text and every button (each line's own box, so a short last line leaves room).
  */
-function measure(container: HTMLElement, from: HTMLElement, to: HTMLElement): Ends | null {
+function measure(container: HTMLElement, from: HTMLElement, to: HTMLElement): ArrowPlan | null {
   const box = container.getBoundingClientRect();
-  const button = from.getBoundingClientRect();
-  const stage = to.getBoundingClientRect();
-  const start = { x: button.right + 12 - box.left, y: button.top + button.height * 0.4 - box.top };
-  const end = {
-    x: stage.left + stage.width / 2 - stage.height * 0.19 - box.left,
-    y: stage.top + stage.height * 0.5 - box.top,
-  };
-  return end.x - start.x < MIN_RUN_PX ? null : { start, end };
+  const local = (r: DOMRect): Rect => ({
+    left: r.left - box.left,
+    top: r.top - box.top,
+    right: r.right - box.left,
+    bottom: r.bottom - box.top,
+  });
+  const button = local(from.getBoundingClientRect());
+  const tip = heroArrowTip(local(to.getBoundingClientRect()));
+  if (tip.x - button.right < MIN_RUN_PX) return null;
+  const obstacles: Rect[] = [];
+  const range = document.createRange();
+  for (const el of container.querySelectorAll(TEXT_SELECTOR)) {
+    range.selectNodeContents(el);
+    for (const r of range.getClientRects())
+      if (r.width > 0 && r.height > 0) obstacles.push(local(r));
+  }
+  return planArrow({ button, tip, obstacles });
 }
 
 /**
@@ -52,7 +64,7 @@ export function HeroArrow({
   to: HTMLElement | null;
 }) {
   const reducedMotion = useReducedMotion();
-  const [ends, setEnds] = useState<Ends | null>(null);
+  const [plan, setPlan] = useState<ArrowPlan | null>(null);
   const line = useRef<SVGPathElement>(null);
   const head = useRef<SVGGElement>(null);
   const tip = useRef<SVGGElement>(null);
@@ -60,12 +72,20 @@ export function HeroArrow({
 
   useLayoutEffect(() => {
     if (!container || !from || !to) return;
-    const update = () => setEnds(measure(container, from, to));
+    let live = true;
+    const update = () => {
+      if (live) setPlan(measure(container, from, to));
+    };
     update();
     const observer = new ResizeObserver(update);
-    for (const el of [container, from, to]) observer.observe(el);
+    for (const el of [container, from, to, ...container.querySelectorAll(TEXT_SELECTOR)]) {
+      observer.observe(el);
+    }
     window.addEventListener('resize', update);
+    // The text's lines move once the web fonts are in.
+    void document.fonts.ready.then(update);
     return () => {
+      live = false;
       observer.disconnect();
       window.removeEventListener('resize', update);
     };
@@ -120,7 +140,7 @@ export function HeroArrow({
   }, [reducedMotion, stop]);
 
   // Drawn as soon as it has a place (before the first paint of it, so it never flashes whole).
-  const shown = ends !== null;
+  const shown = plan !== null;
   useLayoutEffect(() => {
     if (!shown) return;
     draw();
@@ -137,8 +157,8 @@ export function HeroArrow({
     };
   }, [from, draw]);
 
-  if (!ends) return null;
-  const arrow = curlyArrow(ends.start, ends.end);
+  if (!plan) return null;
+  const arrow = curlyArrow(plan);
   return (
     <svg
       aria-hidden
