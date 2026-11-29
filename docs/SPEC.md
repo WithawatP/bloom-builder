@@ -24,7 +24,7 @@
 | Role | `customer`, `admin` |
 | Payment | Stripe **test mode จริง** + webhook, มีโหมด mock สำรอง |
 | 3D | ลูกค้าหมุน/ซูมได้ จัดดอกด้วยการสลับช่อง (ลาก/แตะ), ต้องมีรูป snapshot ใน order + admin |
-| Deploy | Vercel (web) + Railway/Render (api) + MongoDB Atlas |
+| Deploy | (M7) **Vercel 2 โปรเจกต์ใน repo เดียว**: web (`apps/web`) + api (`apps/api`, NestJS เป็น Vercel Function) + MongoDB Atlas · web proxy `/api/*` → api (cookie first-party) · ขั้นตอนใน `docs/DEPLOY.md` |
 | ภาษา | ไทย + อังกฤษ |
 | 3D assets | สร้างใน **Blender ผ่าน blender-mcp** (ฟรี) |
 | ชื่อร้าน | (M5.4) **manydokk** (เดิม laidokk) (ตัวเล็กทั้งหมด ไทยและอังกฤษใช้เหมือนกัน) = `BRAND_NAME` ใน `packages/shared/src/constants.ts` · ไฟล์แปลใช้ตัวแปร `{brand}` (เติมครั้งเดียวใน `apps/web/i18n/request.ts`) · อีเมล (หัวเรื่อง เนื้อหา ชื่อผู้ส่ง) ใช้ค่าเดียวกัน ไม่มี env ชื่อผู้ส่ง · ชื่อภายในคงเดิม: package `@bloom-builder/*`, database `bloom-builder-*`, cookie `bb_refresh`, key `bb_*` ใน storage, prefix เลข order `BB-`, ชื่อ repo/โฟลเดอร์ · โลโก้ (ดอก low-poly ในวงกลม cloud) ไม่มีตัวอักษรจึงคงเดิม |
@@ -547,7 +547,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp): ดอกใหม่ 4 ชนิดใน catalog (กุหลาบขาว ทานตะวัน คาร์เนชั่น ยิปโซ, ราคา/สีใน `docs/catalog-sources.md`), โมเดล 8 ชนิด + ไฟล์มี version, โหลดเฉพาะดอกที่ใช้, รูปการ์ดจากโมเดล, hero ใหม่ · รอบ 2: คาร์เนชั่น/ลิลลี่/กุหลาบ/พีโอนีตามรูปอ้างอิง, ทานตะวัน × 1.15 (`HEAD_SCALE`), ก้านชิ้นเดียวทุกดอก (ทุกไฟล์ v2) · รอบ 3: ลิลลี่กลีบยาวขึ้น ไม่สมมาตร หัว × 1.1 · รอบ 4: ลิลลี่กลีบหน้าไม่ตก คอดอกปิด (`flower_lily.v4`) | ทีม Assets | ✅ เสร็จ (merge แล้ว) |
 | M5.3 | Clean code + แก้ปัญหาค้างก่อน deploy: refresh grace (#4), Playwright หลาย worker (#5, #10), seed ไม่ต้องมี Brevo (#6), CLS = 0 (#7), ลบบัญชีพร้อม checkout (#8), prefetch หลังฉากวาด, component กลางใน `components/ui`, แยกไฟล์ยาว, ตัดคอมเมนต์ "ทำอะไร" · hero เดสก์ท็อป (#11) | session เดียว | ✅ เสร็จ (merge แล้ว) |
-| M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
+| M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo · **ช่วง 1** (`feat/m7-deploy`): เตรียม Vercel 2 โปรเจกต์ (api serverless, web proxy `/api` + cookie first-party), lazy release + `/internal/expire-reservations`, `seed:prod`, env production เข้มงวด, `docs/DEPLOY.md` | session เดียว | 🟡 ช่วง 1 รอรีวิว (ยังไม่ deploy จริง) |
 
 **ลำดับต่อจากนี้**: M7 deploy + Stripe (#3)
 
@@ -560,7 +560,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | ส่วน | ที่ | หมายเหตุ |
 |---|---|---|
 | web | Vercel | |
-| api | Railway หรือ Render | webhook ต้องมี URL สาธารณะ; Render แผนฟรีมี cold start (Stripe retry webhook ให้อยู่แล้ว) |
+| api | Vercel (โปรเจกต์ที่ 2, M7) | NestJS เป็น Vercel Function (`apps/api/api/index.js` → `dist/serverless.js`: Nest app + pool Mongo ใช้ซ้ำข้าม invocation) · region `sin1` · webhook Stripe เรียก api ตรง · ไม่มี cron ในตัว → lazy release + cron-job.org (§3) · `NODEJS_HELPERS=0` (raw body ของ webhook) |
 | db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
 | รูป | Vercel Blob | snapshot ช่อ (store แบบ public) · Hobby: advanced ops 2,000/เดือน → 1 ครั้งต่อ checkout |
 | อีเมล | Brevo (transactional API) | (M5.2) ใช้ทั้ง dev และ production (dev ส่งอีเมลจริงเข้ากล่องจริง นับรวมโควตาเดียวกัน) · **แผนฟรี 300 ฉบับ/วัน** (รวมทุกชนิด ไม่สะสมข้ามวัน ไม่จำกัดเวลา ไม่ต้องใช้บัตร) — ตรวจ 24 พ.ย. 2026 จาก [Brevo Help: About Brevo's pricing plans](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · เกินแล้ว transactional ค้างคิว retry ได้ราว 1,000 ฉบับ ที่เหลือไม่ถูกส่ง · ผู้ส่ง = Gmail ที่ยืนยันใน Brevo (ไม่มีโดเมนของตัวเอง ไม่มี SPF/DKIM ของโดเมนเรา → อีเมลอาจเข้า spam) · rate limit ต่ออีเมล (1/นาที 5/ชม.) กันโควตาหมด |
@@ -578,10 +578,17 @@ BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยัน�
                                  # NODE_ENV=test (jest, Playwright) เท่านั้นที่ใช้ TestOutbox ในหน่วยความจำแทน (ไม่ส่งจริง ไม่พิมพ์ลง terminal) + GET /dev/outbox · เลือกผ่าน env อื่นไม่ได้
 OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)
 RATE_LIMITS=on                   # off ได้เฉพาะเทส (Playwright api, jest) · production ห้าม off
+WEB_PROXY_PATH=/api              # (M7) web proxy api ที่ path นี้ → cookie bb_refresh: Secure, SameSite=Lax, Path=/api/auth · ว่าง (dev) = เรียกตรง, Path=/auth
+PROXY_SECRET=                    # (M7) ค่าเดียวกับของ web · เชื่อ x-bb-client-ip (IP ลูกค้าจาก proxy) เฉพาะเมื่อ x-bb-proxy-secret ตรง
+CRON_SECRET=                     # (M7) Authorization: Bearer ของ POST /internal/expire-reservations · ว่าง = 404
 # web
-NEXT_PUBLIC_API_URL=
+NEXT_PUBLIC_API_URL=             # dev: http://localhost:4000 · production: /api
+API_ORIGIN=                      # (M7) production: URL ของ api (proxy.ts อ่านตอน runtime) · ว่าง = /api/* ตอบ 404
+PROXY_SECRET=                    # (M7) ค่าเดียวกับ api
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_
 ```
+
+**production (M7)**: api ไม่บูตถ้าขาดค่าใดค่าหนึ่ง (บอกทุกตัวในข้อความเดียว): `CRON_SECRET`, `PROXY_SECRET`, `WEB_PROXY_PATH`, `WEB_ORIGIN` แบบ https, `MONGODB_URI` ที่ชื่อ database ลงท้าย `-prod`, Stripe 2 key (ปฏิเสธ `mock`), `BLOB_READ_WRITE_TOKEN`, Brevo (`xkeysib-`) + `EMAIL_FROM`, `OWNER_EMAIL`, และ `NODEJS_HELPERS=0` เมื่อรันบน Vercel · secret ทุกตัวต้อง ≥ 32 ตัว ไม่ใช่ค่า dev/placeholder ดูสุ่ม (ตัวอักษรต่างกัน ≥ 12) และไม่ซ้ำกัน · รายชื่อ env ของแต่ละโปรเจกต์ + checklist อยู่ใน `docs/DEPLOY.md`
 
 **ย้าย database (M5.2)**: `pnpm --filter api db:copy -- --from=<db> --to=<db>` (`src/scripts/db-copy.ts`) คัดลอกทุก collection + index + view ไปยัง database ที่ยังว่างบน cluster เดียวกับ `MONGODB_URI` แล้วเทียบจำนวนเอกสารและชื่อ index ทุก collection · ต้นทางอ่านอย่างเดียว ไม่ลบ · ปลายทางมีเอกสารอยู่แล้ว = หยุดก่อนเขียน · ไม่เขียนลง database ที่ชื่อมี prod · ใช้ย้าย dev จาก `bloom-builder` → `bloom-builder-dev` (database เดิมยังเก็บไว้จนกว่าจะสั่งลบ)
 

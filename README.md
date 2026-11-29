@@ -106,3 +106,11 @@ pnpm --filter web e2e      # Playwright: starts its own api on a separate test d
 
 The end-to-end suite derives its database from `MONGODB_URI` (`-dev` becomes `-test`) and refuses
 to run against the development database.
+
+## Deploying
+
+Two Vercel projects from this repository: the web (`apps/web`) and the api (`apps/api`, NestJS as a
+Vercel Function). The web forwards `/api/*` to the api, so the refresh cookie stays first-party.
+Expired reservations are released on every stock read, plus an external cron every 5 minutes.
+The step-by-step checklist (Atlas, Vercel, Blob, Brevo, Stripe, cron-job.org) and every
+environment variable are in [docs/DEPLOY.md](docs/DEPLOY.md) (Thai).
