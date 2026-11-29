@@ -5,15 +5,18 @@
 // Vercel runtime does not (ERR_REQUIRE_ESM). The function therefore runs an ES module build:
 //   1. tsc (tsconfig.serverless.json): src/serverless.ts and everything it imports, as ESM syntax,
 //      with decorator metadata (esbuild cannot emit it; Nest's DI needs it);
-//   2. esbuild: those files into one ES module. Every package stays external (`import` from
+//   2. esbuild: those files into one ES module. Every npm package stays external (`import` from
 //      node_modules at run time), so Nest's optional requires, mongoose and argon2's native binary
 //      load exactly as in `node dist/main`, and Vercel traces them from node_modules as before.
+//      Workspace packages (@bloom-builder/shared) are bundled in: see `isWorkspacePackage`.
+//   3. checks the output: no workspace import left, and every named import from an external
+//      package exists when Node loads it as an ES module would (see `checkExternalImports`).
 // `pnpm dev`, jest and e2e do not use this output.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,6 +27,28 @@ const requireFromApi = createRequire(join(root, 'package.json'));
 function packageNameOf(specifier) {
   const parts = specifier.split('/');
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+}
+
+/**
+ * True for a package of this monorepo (a pnpm workspace link that leads outside node_modules).
+ *
+ * Vercel's function builder (@vercel/node 34, `compile`) rewrites every traced ES module outside
+ * node_modules to CommonJS unless it finds `"type": "module"` above it, and it looks for that
+ * package.json under the wrong root: `join(workPath, dirname(path))` joins a repo-relative path to
+ * apps/api, so for packages/shared/dist/index.js it walks up from apps/api/packages/shared/dist and
+ * finds apps/api/package.json (no type). The rewritten file still sits in a `type: module` package,
+ * Node parses it as an ES module with no exports, and the function fails to link ("does not provide
+ * an export named 'ADMIN_INVITE_TTL_DAYS'"). Bundling workspace code in leaves nothing to rewrite:
+ * the bundle is .mjs (never rewritten) and node_modules is skipped.
+ */
+function isWorkspacePackage(name) {
+  try {
+    return !realpathSync(join(root, 'node_modules', name))
+      .split(sep)
+      .includes('node_modules');
+  } catch {
+    return false;
+  }
 }
 
 /** True when the package ships no ES module entry (no `type: module`, no `import` condition). */
@@ -78,6 +103,7 @@ const commonJsNamedExports = {
         return { path: args.path, external: true };
       }
       const name = packageNameOf(args.path);
+      if (isWorkspacePackage(name)) return undefined; // bundled (its ESM entry, by `exports`)
       if (!isCommonJsOnly(name)) return { path: args.path, external: true };
       return { path: args.path, namespace: 'cjs-interop' };
     });
@@ -130,4 +156,54 @@ await build({
 });
 
 rmSync(esmDir, { recursive: true, force: true });
-console.log(`serverless: ${outfile}`);
+
+/**
+ * Every `import … from "<package>"` left in the bundle must be an npm package (no workspace
+ * package: Vercel would rewrite it, see isWorkspacePackage), and each named binding must exist
+ * when Node imports that package as an ES module: an ES module exports it, or Node's scan of a
+ * CommonJS file (cjs-module-lexer) finds it. A miss here is the "does not provide an export
+ * named" link error, caught at build time instead of on Vercel.
+ */
+async function checkExternalImports(file) {
+  const source = readFileSync(file, 'utf8');
+  const imports = new Map(); // specifier → Set of imported names
+  const pattern =
+    /^import\s+(?:([\w$]+)\s*,?\s*)?(?:\{([^}]*)\}|\*\s+as\s+[\w$]+)?\s*from\s+"([^"]+)";/gm;
+  for (const [, defaultName, named, specifier] of source.matchAll(pattern)) {
+    if (specifier.startsWith('node:')) continue;
+    const names = imports.get(specifier) ?? new Set();
+    if (defaultName) names.add('default');
+    for (const part of (named ?? '').split(',')) {
+      const name = part.trim().split(/\s+as\s+/)[0];
+      if (name) names.add(name);
+    }
+    imports.set(specifier, names);
+  }
+  const problems = [];
+  // import() from a file next to the bundle resolves exactly as the bundle's imports do.
+  const probe = join(dirname(file), '.import-probe.mjs');
+  writeFileSync(probe, 'export default (specifier) => import(specifier);\n');
+  try {
+    const load = (await import(pathToFileURL(probe).href)).default;
+    for (const [specifier, names] of imports) {
+      if (isWorkspacePackage(packageNameOf(specifier))) {
+        problems.push(`${specifier}: workspace package left external`);
+        continue;
+      }
+      const namespace = await load(specifier);
+      const missing = [...names].filter((name) => !(name in namespace));
+      if (missing.length) problems.push(`${specifier}: no export named ${missing.join(', ')}`);
+    }
+  } finally {
+    rmSync(probe, { force: true });
+  }
+  if (problems.length) {
+    throw new Error(
+      `serverless bundle imports that would fail on Vercel:\n  ${problems.join('\n  ')}`,
+    );
+  }
+  return imports.size;
+}
+
+const checked = await checkExternalImports(outfile);
+console.log(`serverless: ${outfile} (${checked} external packages checked)`);
