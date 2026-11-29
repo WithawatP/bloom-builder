@@ -544,10 +544,10 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M6 | โมเดลดอกไม้ + กระดาษ/โบว์ (wrap) จริงใน Blender ตาม `bouquet-layout.json` | ทีม Assets (เครื่องที่เปิด Blender, agent เดียว) | ✅ wrap 2 ขนาด + ใบแซม 3 ชนิด + เมฆ + ดอกทุกชนิด (M6.3 ทิวลิป, M6.5 ที่เหลือ) |
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp): ดอกใหม่ 4 ชนิดใน catalog (กุหลาบขาว ทานตะวัน คาร์เนชั่น ยิปโซ, ราคา/สีใน `docs/catalog-sources.md`), โมเดล 8 ชนิด + ไฟล์มี version, โหลดเฉพาะดอกที่ใช้, รูปการ์ดจากโมเดล, hero ใหม่ · รอบ 2: คาร์เนชั่น/ลิลลี่/กุหลาบ/พีโอนีตามรูปอ้างอิง, ทานตะวัน × 1.15 (`HEAD_SCALE`), ก้านชิ้นเดียวทุกดอก (ทุกไฟล์ v2) · รอบ 3: ลิลลี่กลีบยาวขึ้น ไม่สมมาตร หัว × 1.1 · รอบ 4: ลิลลี่กลีบหน้าไม่ตก คอดอกปิด (`flower_lily.v4`) | ทีม Assets | ✅ เสร็จ (merge แล้ว) |
-| M5.3 | Clean code + แก้ปัญหาค้างก่อน deploy: refresh grace (#4), Playwright หลาย worker (#5, #10), seed ไม่ต้องมี Brevo (#6), CLS = 0 (#7), ลบบัญชีพร้อม checkout (#8), prefetch หลังฉากวาด, component กลางใน `components/ui`, แยกไฟล์ยาว, ตัดคอมเมนต์ "ทำอะไร" | session เดียว | ✅ เสร็จ (รอ merge) |
+| M5.3 | Clean code + แก้ปัญหาค้างก่อน deploy: refresh grace (#4), Playwright หลาย worker (#5, #10), seed ไม่ต้องมี Brevo (#6), CLS = 0 (#7), ลบบัญชีพร้อม checkout (#8), prefetch หลังฉากวาด, component กลางใน `components/ui`, แยกไฟล์ยาว, ตัดคอมเมนต์ "ทำอะไร" · hero เดสก์ท็อป (#11) | session เดียว | ✅ เสร็จ (merge แล้ว) |
 | M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
 
-**ลำดับต่อจากนี้**: M5.3 ✅ clean code → M7 deploy
+**ลำดับต่อจากนี้**: M7 deploy + Stripe (#3)
 
 กติกาการแยกทีม: แต่ละทีมแก้ได้เฉพาะโฟลเดอร์ของตัวเอง · ถ้าต้องเปลี่ยน `packages/shared` ให้แจ้ง lead ก่อน · ใช้ git worktree / branch แยก
 
