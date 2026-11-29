@@ -172,8 +172,10 @@ export function Hero({ initial }: { initial: HeroKey }) {
       )}
     >
       {/* Thai has no spaces between words: the title breaks only between its two phrases. The
-          size follows the width and the height of the screen (28px on phones, up to 44px). */}
-      <h1 className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink lg:[grid-area:title]">
+          size follows the width and the height of the screen (28px on phones, up to 44px; on
+          desktop up to 38px, so the longer phrase fits the text column and never runs under the
+          scene). */}
+      <h1 className="text-[clamp(26px,min(2.6vw+16px,5.2vh),44px)] leading-[1.3] font-medium text-balance text-ink lg:text-[clamp(28px,min(1.9vw+12px,5.2vh),38px)] lg:[grid-area:title]">
         {t.rich('title', {
           nb: (chunk) => <span className="whitespace-nowrap">{chunk}</span>,
         })}
