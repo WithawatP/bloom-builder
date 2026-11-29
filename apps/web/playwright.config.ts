@@ -17,6 +17,9 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
+  // Two workers (M5.3): with four (half of this machine's cores) the dev server and the browsers
+  // compete for the CPU, and a late font swap could still move text while hero-cls measures it.
+  workers: 2,
   reporter: [['list']],
   use: {
     baseURL: E2E_WEB_URL,

@@ -196,8 +196,9 @@ test('admin cancels an order with a reason → stems go back, refund flagged', a
   await expect(page.getByText('Cancelled because: Customer asked to cancel')).toBeVisible();
   await expect.poll(() => stockOf(request, api, flower.id)).toBe(before);
 
-  // Listed under "Refund owed".
-  await page.goto('/en/admin/orders?needsRefund=true');
+  // Listed under "Refund owed". (With its number too: every run leaves refunds owed in the test
+  // database, and the list shows 20 a page, by delivery date — a new one may be on page 2.)
+  await page.goto(`/en/admin/orders?needsRefund=true&q=${order.orderNo}`);
   await expect(page.getByRole('link', { name: order.orderNo })).toBeVisible();
 });
 
