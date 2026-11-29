@@ -43,6 +43,7 @@ describe('validateEnv', () => {
       OWNER_EMAIL: 'owner@example.com',
       WEB_PROXY_PATH: '',
       PROXY_SECRET: '',
+      CRON_SECRET: '',
     });
   });
 

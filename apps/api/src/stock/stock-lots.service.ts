@@ -18,6 +18,7 @@ import { ApiException } from '../common/api-exception';
 import { notFound, validationError } from '../common/errors';
 import { FlowersService } from '../flowers/flowers.service';
 import { User } from '../users/user.schema';
+import { ReservationReleaseGate } from './reservation-release.gate';
 import { type LeanStockLot, StockLot } from './stock-lot.schema';
 
 const MAX_UPDATE_ATTEMPTS = 5;
@@ -78,6 +79,7 @@ export class StockLotsService {
     @InjectModel(StockLot.name) private readonly lots: Model<StockLot>,
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly flowers: FlowersService,
+    private readonly gate: ReservationReleaseGate,
   ) {}
 
   /** Names of the admins who created or adjusted these lots. */
@@ -101,6 +103,7 @@ export class StockLotsService {
   /** Oldest first (FIFO order). Lots of soft-deleted flowers stay readable. */
   async list(flowerId: string): Promise<StockLotDto[]> {
     await this.flowers.assertExists(flowerId);
+    await this.gate.beforeStockRead();
     const lots = await this.lots
       .find({ flowerId: new Types.ObjectId(flowerId) })
       .sort({ receivedAt: 1, _id: 1 })

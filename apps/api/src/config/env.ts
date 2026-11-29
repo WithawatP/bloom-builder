@@ -46,6 +46,11 @@ export interface Env {
    * request carrying it may name the client IP for rate limits. '' = that header is ignored.
    */
   PROXY_SECRET: string;
+  /**
+   * (M7) `Authorization: Bearer` secret of POST /internal/expire-reservations (cron-job.org).
+   * '' = the route answers 404 (a long-running api expires reservations every minute itself).
+   */
+  CRON_SECRET: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
@@ -211,6 +216,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (proxyPath !== '' && !/^(\/[\w-]+)+$/.test(proxyPath)) {
     errors.push(`WEB_PROXY_PATH must be a path such as /api, got "${proxyPath}"`);
   }
+  const cronSecret = str(raw, 'CRON_SECRET');
+  if (cronSecret !== '' && cronSecret.length < MIN_SECRET_LENGTH) {
+    errors.push(`CRON_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
+  }
   const proxySecret = str(raw, 'PROXY_SECRET');
   if (proxySecret !== '' && proxySecret.length < MIN_SECRET_LENGTH) {
     errors.push(`PROXY_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
@@ -240,5 +249,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     OWNER_EMAIL: ownerEmail,
     WEB_PROXY_PATH: proxyPath,
     PROXY_SECRET: proxySecret,
+    CRON_SECRET: cronSecret,
   };
 }

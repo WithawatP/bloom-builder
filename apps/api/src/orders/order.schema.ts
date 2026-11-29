@@ -133,6 +133,13 @@ export class OrderPayment {
    */
   @Prop({ type: String, enum: REFUND_STATUSES, default: 'none' })
   refundStatus?: RefundStatus;
+
+  /**
+   * (M7) The order expired by a lazy release (ReservationsService) while its payment was still open
+   * at the provider: the payment is cancelled right after, or by the next expiry run if that failed.
+   */
+  @Prop({ type: Boolean })
+  providerCancelPending?: boolean;
 }
 const OrderPaymentSchema = SchemaFactory.createForClass(OrderPayment);
 

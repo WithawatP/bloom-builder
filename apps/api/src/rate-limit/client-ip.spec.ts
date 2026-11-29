@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
-import { clientIp, proxyClientIp, secretsMatch } from './client-ip';
+import { secretsMatch } from '../common/secrets';
+import { clientIp, proxyClientIp } from './client-ip';
 
 const SECRET = 's'.repeat(40);
 

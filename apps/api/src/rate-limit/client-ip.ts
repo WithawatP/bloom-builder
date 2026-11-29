@@ -1,17 +1,11 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { secretsMatch } from '../common/secrets';
 
 /** Sent by the web proxy (apps/web/proxy.ts, M7) with every request it forwards. */
 export const PROXY_CLIENT_IP_HEADER = 'x-bb-client-ip';
 export const PROXY_SECRET_HEADER = 'x-bb-proxy-secret';
 
 const proxiedIps = new WeakMap<Request, string>();
-
-/** Constant-time comparison of two secrets of any length. */
-export function secretsMatch(given: string, expected: string): boolean {
-  const digest = (value: string) => createHash('sha256').update(value).digest();
-  return timingSafeEqual(digest(given), digest(expected));
-}
 
 /**
  * Behind the web proxy every request reaches the api from the proxy's address, so `req.ip` would

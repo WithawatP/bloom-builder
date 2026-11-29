@@ -207,6 +207,8 @@ rateLimits   { _id: '<rule>:<subject>', count, resetAt }   // TTL ที่ rese
 4. บันทึก `lotAllocations` ลง order (เพื่อคืนเข้าล็อตเดิมได้)
 
 **การคืนสต็อก**: เมื่อ webhook `payment_intent.payment_failed` / `canceled` หรือ cron (ทุก 1 นาที) เจอ order `pending_payment` ที่เลย `reservationExpiresAt` → คืนตาม `lotAllocations` + ยกเลิก PaymentIntent
+- **(M7) ปล่อยแบบ lazy** (Vercel Hobby ไม่มี cron ทุกนาที): ก่อนอ่านสต็อกทุกครั้ง (`SellableStockService` → catalog, preset, dashboard + ตารางดอก/ล็อตในหลังร้าน ผ่าน `ReservationReleaseGate`) และ **ใน transaction ของ checkout ก่อนตัดสต็อก** (เฉพาะ order ที่ถือดอกชนิดเดียวกัน) → order ที่เลยเวลาเป็น `expired` + คืนสต็อก โดยไม่ถาม Stripe ใน transaction · PaymentIntent ที่ยังเปิดอยู่ถูกยกเลิกหลัง commit (`payment.providerCancelPending` ค้างไว้ถ้า Stripe ไม่ตอบ) · ถ้าจ่ายสำเร็จไปแล้ว = จ่ายหลังหมดเวลา (`manual_required`) เหมือน webhook มาช้า · checkout ที่ abort ทำให้การปล่อยย้อนกลับด้วย (อ่านครั้งต่อไปปล่อยใหม่)
+- **(M7) cron ภายนอก**: `POST /internal/expire-reservations` + `Authorization: Bearer <CRON_SECRET>` (cron-job.org ทุก 5 นาที) = รอบ expiry เต็ม (ยกเลิก PaymentIntent ก่อน แล้ว expire) + ยกเลิก PaymentIntent ที่ค้างจาก lazy release · secret ผิด/ไม่มี → 401 · ไม่ตั้ง `CRON_SECRET` → 404 · api ที่รันค้าง (`pnpm dev`) ยังมี cron ในตัวทุก 1 นาที ส่วนบน Vercel (`src/serverless.ts`) หยุด cron ในตัว
 
 **Sold Out**: สต็อกที่ขายได้ = 0 → การ์ดดอกใน picker เป็นสีเทา + ป้าย Sold Out กดไม่ได้ · เหลือน้อยกว่าที่ช่อต้องใช้ → แสดง "เหลือ n"
 
@@ -246,7 +248,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 [web] /account/orders/:id poll GET /me/orders/:id ทุก 2 วิ จนสถานะเปลี่ยน → "สั่งซื้อสำเร็จ" / "หมดเวลา"
 ```
 - field ที่ api ไม่ได้อ่าน (เช่นราคาที่ web คำนวณ) ถูกตัดทิ้ง ไม่ถูกใช้
-- Cron ทุก 1 นาที: `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
+- Cron ทุก 1 นาที (api ที่รันค้าง; บน Vercel = lazy release + cron ภายนอกทุก 5 นาที ดู §3): `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
 - จ่ายสำเร็จหลัง order หมดเวลาแล้ว (กรณีแข่งกันพอดี) → order ยังเป็น `expired` แต่ `payment.status = succeeded` + `payment.refundStatus = manual_required` (M5: ป้าย "จ่ายหลังหมดเวลา · ต้องคืนเงิน" ในหลังร้าน กรองด้วย `?needsRefund=true`) + log
 - webhook ต้อง **idempotent** (เก็บ event id ที่ประมวลผลแล้ว)
 - **Stripe.js โหลดเฉพาะหน้าชำระเงินของ order ที่ provider = `stripe`** (M4.3): `apps/web/lib/checkout/stripe.ts` เป็นที่เดียวที่แตะ `@stripe/stripe-js` — import แค่ type และ dynamic import `@stripe/stripe-js/pure` ตอนเรียก `loadStripeJs()` (entry หลักของแพ็กเกจแทรกสคริปต์ทันทีที่ import จึงห้ามใช้) · หน้าจ่ายเงินเริ่มโหลดตอนแสดงปุ่ม "จ่ายด้วยพร้อมเพย์" (ปุ่มรอจนพร้อม) · หน้าอื่นทั้งหมด (หน้าแรก, builder, checkout, order แบบ mock) ไม่มี request ไป js.stripe.com · โหลดไม่สำเร็จ (ไม่มี key, ถูกบล็อก, offline) → ข้อความ `Payment.stripe.loadFailed` (th/en) + ปุ่ม "ลองโหลดอีกครั้ง" ไม่ throw ออก console · เทส: `lib/checkout/stripe.test.ts` (loader + ห้ามไฟล์อื่น import แพ็กเกจ), `PaymentPanel.test.tsx`, e2e `stripe-js.spec.ts`

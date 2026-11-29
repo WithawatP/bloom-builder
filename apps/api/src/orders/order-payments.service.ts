@@ -88,12 +88,25 @@ export class OrderPaymentsService {
     return result;
   }
 
+  /**
+   * (M7) Expires an overdue `pending_payment` order inside the caller's transaction, without asking
+   * the payment provider first (a lazy release before a stock read or a checkout). An open payment
+   * is marked `providerCancelPending` for the caller to cancel once the transaction committed. Call
+   * `afterCommit` with the result after the commit.
+   */
+  expireInTransaction(order: LeanOrder, now: Date, session: ClientSession) {
+    return this.transition(order, 'canceled', 'system', now, session, {
+      providerCancelPending: order.payment.paymentIntentId !== null,
+    });
+  }
+
   private async transition(
     order: LeanOrder,
     outcome: PaymentOutcome,
     by: StatusActor,
     now: Date,
     session: ClientSession,
+    { providerCancelPending = false } = {},
   ): Promise<TransitionResult> {
     if (outcome === 'succeeded') {
       const res = await this.orders.updateOne(
@@ -125,7 +138,11 @@ export class OrderPaymentsService {
     const res = await this.orders.updateOne(
       { _id: order._id, status: 'pending_payment' },
       {
-        $set: { status: 'expired', 'payment.status': outcome },
+        $set: {
+          status: 'expired',
+          'payment.status': outcome,
+          ...(providerCancelPending ? { 'payment.providerCancelPending': true } : {}),
+        },
         $push: { statusHistory: { status: 'expired', at: now, by } },
       },
       { session },
@@ -136,7 +153,7 @@ export class OrderPaymentsService {
   }
 
   /** Snapshot housekeeping, after the transaction committed (storage is not transactional). */
-  private async afterCommit(result: TransitionResult): Promise<void> {
+  async afterCommit(result: TransitionResult): Promise<void> {
     if (result.kind === 'late_payment') {
       this.logger.warn(
         `${result.order.orderNo} was paid after it expired (stock already returned) — refund it`,
