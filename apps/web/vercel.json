@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm exec turbo run build --filter=web",
+  "buildCommand": "cd ../.. && node scripts/check-platform-env.mjs web#build && TURBO_PLATFORM_ENV_DISABLED=1 pnpm exec turbo run build --filter=web",
   "regions": ["sin1"]
 }
