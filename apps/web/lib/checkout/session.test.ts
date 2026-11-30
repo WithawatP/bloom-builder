@@ -15,13 +15,8 @@ describe('checkoutSession', () => {
   });
 
   it('returns the pending payment only for its own order', () => {
-    checkoutSession.setPayment({
-      orderId: 'o1',
-      provider: 'mock',
-      clientSecret: null,
-      mockPaymentId: 'mock_1',
-    });
-    expect(checkoutSession.payment('o1')?.mockPaymentId).toBe('mock_1');
+    checkoutSession.setPayment({ orderId: 'o1', provider: 'mock' });
+    expect(checkoutSession.payment('o1')?.provider).toBe('mock');
     expect(checkoutSession.payment('o2')).toBeNull();
   });
 

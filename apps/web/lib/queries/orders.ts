@@ -1,7 +1,7 @@
 'use client';
 
-// Checkout and orders (docs/SPEC.md §5, §9): POST /checkout, the order history, one order (polled
-// while it waits for payment) and the mock payment buttons.
+// Checkout and orders (docs/SPEC.md §5, §9): POST /checkout, the order history and one order
+// (polled while it waits for payment, M7.1).
 import type {
   CheckoutRequest,
   CheckoutResponse,
@@ -15,8 +15,11 @@ import { useSession } from '../auth/use-session';
 import { catalogKeys } from './catalog';
 import { presetKeys } from './presets';
 
-/** How often a `pending_payment` order is polled. */
-export const ORDER_POLL_MS = 2000;
+/**
+ * How often a `pending_payment` order is polled. Only while the tab is visible (TanStack Query
+ * skips intervals in the background) and the order still waits; returning to the tab refetches.
+ */
+export const ORDER_POLL_MS = 3000;
 
 export const orderKeys = {
   all: ['me', 'orders'] as const,
@@ -45,6 +48,7 @@ export function useOrder(id: string) {
     enabled: status === 'authenticated',
     refetchInterval: (query) =>
       query.state.data?.status === 'pending_payment' ? ORDER_POLL_MS : false,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -57,20 +61,6 @@ export function useCheckout() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
       void queryClient.invalidateQueries({ queryKey: presetKeys.all });
-    },
-  });
-}
-
-/** PAYMENT_PROVIDER=mock: settle the payment from the fake QR screen. */
-export function useMockPayment(orderId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ paymentId, outcome }: { paymentId: string; outcome: 'succeed' | 'fail' }) =>
-      authFetch<Order>(`/payments/mock/${paymentId}/${outcome}`, { method: 'POST' }),
-    onSuccess: (order) => {
-      queryClient.setQueryData(orderKeys.one(orderId), order);
-      void queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
     },
   });
 }

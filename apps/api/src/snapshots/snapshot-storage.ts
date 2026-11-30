@@ -30,3 +30,18 @@ export interface SnapshotStorage {
 
 /** Order id + 16 random hex characters, so a snapshot URL cannot be guessed from the order id. */
 export const SNAPSHOT_NAME = /^[a-f\d]{24}-[a-f\d]{16}$/;
+
+/**
+ * The storage refused a snapshot for a reason an operator must fix (e.g. a Vercel Blob store with
+ * Private access). Checkout answers 503 SNAPSHOT_STORAGE_UNAVAILABLE and logs `hint`.
+ */
+export class SnapshotStorageError extends Error {
+  constructor(
+    message: string,
+    readonly hint: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = 'SnapshotStorageError';
+  }
+}

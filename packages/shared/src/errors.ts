@@ -96,6 +96,11 @@ export const ErrorCode = {
   SNAPSHOT_INVALID: 'SNAPSHOT_INVALID',
   /** The payment provider (Stripe) failed; nothing was reserved (502). */
   PAYMENT_PROVIDER_ERROR: 'PAYMENT_PROVIDER_ERROR',
+  /**
+   * The snapshot could not be stored (503), e.g. a Vercel Blob store created with Private access
+   * (it must be Public). Nothing was reserved; the api logs what to fix.
+   */
+  SNAPSHOT_STORAGE_UNAVAILABLE: 'SNAPSHOT_STORAGE_UNAVAILABLE',
   /** Stripe webhook without a valid signature (400). */
   WEBHOOK_SIGNATURE_INVALID: 'WEBHOOK_SIGNATURE_INVALID',
 

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Headers,
@@ -9,10 +10,11 @@ import {
   Post,
   type RawBodyRequest,
   Req,
+  Res,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import { ApiExcludeController, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import {
   CUSTOMER_ORDER_STATUSES,
   type CheckoutResponse,
@@ -26,7 +28,7 @@ import {
   type OrderSort,
   type OrderSummary,
 } from '@bloom-builder/shared';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { type Model, Types } from 'mongoose';
 import Stripe from 'stripe';
 import type { z } from 'zod';
@@ -37,12 +39,21 @@ import { notFound } from '../common/errors';
 import { ParseObjectIdPipe } from '../common/parse-object-id.pipe';
 import { ApiErrorResponse, ApiZodResponse, ZodBody, ZodQuery } from '../common/zod-openapi';
 import type { Env } from '../config/env';
+import { MOCK_PAYMENT_ID } from '../payments/mock-payment.provider';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
 import { SNAPSHOT_STORAGE, type SnapshotStorage } from '../snapshots/snapshot-storage';
 import { CheckoutService } from './checkout.service';
-import { snapshotUrls, toOrderDto, toOrderSummary } from './order.mapper';
+import { mockScanPage } from './mock-scan.page';
+import {
+  requestOrigin,
+  snapshotUrls,
+  toOrderDto,
+  toOrderSummary,
+  toPaymentQr,
+} from './order.mapper';
 import { type PaymentOutcome, OrderPaymentsService } from './order-payments.service';
 import { type LeanOrder, Order } from './order.schema';
+import { PaymentQrService } from './payment-qr.service';
 
 @ApiTags('checkout')
 @Auth()
@@ -91,6 +102,7 @@ export class MeOrdersController {
   constructor(
     @InjectModel(Order.name) private readonly orders: Model<Order>,
     @Inject(SNAPSHOT_STORAGE) private readonly snapshots: SnapshotStorage,
+    private readonly qr: PaymentQrService,
   ) {}
 
   /**
@@ -113,7 +125,10 @@ export class MeOrdersController {
     return rows.map((row) => toOrderSummary(row, url));
   }
 
-  /** Any status, for its owner — the web polls a `pending_payment` order until it is paid. */
+  /**
+   * Any status, for its owner — the web polls a `pending_payment` order until it is paid, showing
+   * its PromptPay QR (`payment.qr`, M7.1) meanwhile.
+   */
   @Get(':id')
   @ApiZodResponse(HttpStatus.OK, orderSchema)
   @ApiErrorResponse(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND)
@@ -126,7 +141,13 @@ export class MeOrdersController {
       .findOne({ _id: new Types.ObjectId(id), userId: new Types.ObjectId(user.id) })
       .lean<LeanOrder>();
     if (!row) throw notFound('Order');
-    return toOrderDto(row, snapshotUrls(this.snapshots, req));
+    const now = new Date();
+    const qr = toPaymentQr(row, await this.qr.forOrder(row, now), {
+      testMode: this.qr.testMode,
+      origin: requestOrigin(req),
+      now,
+    });
+    return toOrderDto(row, snapshotUrls(this.snapshots, req), qr);
   }
 }
 
@@ -227,7 +248,7 @@ export class MockPaymentsController {
     const enabled =
       this.provider.name === 'mock' &&
       this.config.get('NODE_ENV', { infer: true }) !== 'production';
-    if (!enabled || !/^mock_[a-f\d]{24}$/.test(id)) throw notFound('Payment');
+    if (!enabled || !MOCK_PAYMENT_ID.test(id)) throw notFound('Payment');
     const filter = {
       'payment.provider': 'mock' as const,
       'payment.paymentIntentId': id,
@@ -244,5 +265,69 @@ export class MockPaymentsController {
       (await this.orders.findOne(filter).lean<LeanOrder>())!,
       snapshotUrls(this.snapshots, req),
     );
+  }
+}
+
+/**
+ * The mock provider's stand-in for Stripe's hosted test page (M7.1): the order page's test QR and
+ * "simulate scan" button open GET /payments/mock/:id/scan, whose buttons POST the outcome here and
+ * settle the payment through the webhook's handler; the order page sees it on its next poll. No
+ * sign-in, like Stripe's page: the random payment id is the key (a phone camera opens it). Only
+ * with PAYMENT_PROVIDER=mock outside production, else 404.
+ */
+@ApiExcludeController()
+@Controller('payments/mock')
+export class MockScanController {
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    @InjectModel(Order.name) private readonly orders: Model<Order>,
+    private readonly payments: OrderPaymentsService,
+  ) {}
+
+  @Get(':id/scan')
+  async page(@Param('id') id: string, @Res() res: Response): Promise<void> {
+    const order = await this.find(id);
+    this.send(res, mockScanPage({ order, outcome: null }));
+  }
+
+  @Post(':id/scan')
+  @HttpCode(HttpStatus.OK)
+  async scan(
+    @Param('id') id: string,
+    @Body() body: { outcome?: unknown } | undefined,
+    @Res() res: Response,
+  ): Promise<void> {
+    const outcome =
+      body?.outcome === 'fail' ? 'failed' : body?.outcome === 'succeed' ? 'succeeded' : null;
+    if (!outcome) throw notFound('Payment');
+    await this.find(id);
+    await this.payments.handleEvent({
+      id: `${id}:${outcome}`,
+      type: `mock.${outcome}`,
+      paymentIntentId: id,
+      outcome,
+    });
+    this.send(res, mockScanPage({ order: await this.find(id), outcome }));
+  }
+
+  private async find(id: string): Promise<Pick<LeanOrder, 'orderNo' | 'status' | 'pricing'>> {
+    const enabled =
+      this.provider.name === 'mock' &&
+      this.config.get('NODE_ENV', { infer: true }) !== 'production';
+    if (!enabled || !MOCK_PAYMENT_ID.test(id)) throw notFound('Payment');
+    const order = await this.orders
+      .findOne(
+        { 'payment.provider': 'mock', 'payment.paymentIntentId': id },
+        { orderNo: 1, status: 1, pricing: 1 },
+      )
+      .lean<Pick<LeanOrder, 'orderNo' | 'status' | 'pricing'>>();
+    if (!order) throw notFound('Payment');
+    return order;
+  }
+
+  private send(res: Response, html: string): void {
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('html').send(html);
   }
 }

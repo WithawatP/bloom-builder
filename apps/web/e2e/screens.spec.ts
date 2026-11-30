@@ -7,6 +7,7 @@ import { deliveryDates } from '@bloom-builder/shared';
 import { DEV_API_URL, seedAdmin } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 import { signUp } from './accounts';
+import { simulateScan } from './checkout-flow';
 import { chooseOption } from './select';
 
 // The review pack: one set of screenshots for every round (replaces the per-round mNN-screens
@@ -124,7 +125,7 @@ test('checkout', async ({ page, request, api }, info) => {
     .click();
   await expect(page.getByRole('img', { name: /QR ทดสอบ/ })).toBeVisible();
   await shot('2-mock-qr');
-  await page.getByRole('button', { name: 'จำลองจ่ายสำเร็จ' }).click();
+  await simulateScan(page, 'success', /^จำลองการสแกน/);
   await expect(page.getByRole('heading', { name: 'สั่งซื้อสำเร็จ' })).toBeVisible();
   await page.waitForTimeout(400);
   await shot('3-success', true);
@@ -140,7 +141,7 @@ test('checkout', async ({ page, request, api }, info) => {
     .getByRole('button', { name: /^ชำระเงิน ฿/ })
     .first()
     .click();
-  await page.getByRole('button', { name: 'จำลองจ่ายล้มเหลว' }).click();
+  await simulateScan(page, 'failure', /^จำลองการสแกน/);
   await expect(page.getByRole('heading', { name: 'ชำระเงินไม่สำเร็จ' })).toBeVisible();
   await shot('4-expired');
 

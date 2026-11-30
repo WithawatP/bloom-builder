@@ -11,11 +11,7 @@
     "web#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!.env*", ".env.example"],
-      "env": [
-        "NEXT_PUBLIC_API_SAME_HOST_PORT",
-        "NEXT_PUBLIC_API_URL",
-        "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"
-      ],
+      "env": ["NEXT_PUBLIC_API_SAME_HOST_PORT", "NEXT_PUBLIC_API_URL"],
       "passThroughEnv": ["API_ORIGIN", "PROXY_SECRET"],
       "outputs": [".next/**", "!.next/cache/**"]
     },

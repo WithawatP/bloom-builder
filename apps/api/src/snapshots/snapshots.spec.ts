@@ -2,9 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SNAPSHOT_MAX_BYTES } from '@bloom-builder/shared';
-import { type BlobClient, BlobSnapshotStorage } from './blob-snapshot.storage';
+import { BLOB_PRIVATE_HINT, type BlobClient, BlobSnapshotStorage } from './blob-snapshot.storage';
 import { decodeSnapshot } from './image';
 import { LocalSnapshotStorage } from './local-snapshot.storage';
+import { SnapshotStorageError } from './snapshot-storage';
 
 function pngBytes(width: number, height: number, extra = 0): Buffer {
   const buf = Buffer.alloc(33 + extra);
@@ -189,6 +190,36 @@ describe('BlobSnapshotStorage', () => {
 
     await storage.remove(pending);
     expect(calls[1]).toEqual({ op: 'del', args: [url, { token: 'vercel_blob_rw_store_secret' }] });
+  });
+
+  it('a private store (refused put, or a non-public URL) is a SnapshotStorageError with the fix', async () => {
+    const image = { bytes: pngBytes(1, 1), format: 'png' as const, contentType: 'image/png' };
+    const refusing = {
+      put: () =>
+        Promise.reject(new Error('Vercel Blob: Cannot use public access on a private store')),
+      del: () => Promise.resolve(),
+    } as unknown as BlobClient;
+    const err = await new BlobSnapshotStorage('t', refusing)
+      .savePending(NAME, image)
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(SnapshotStorageError);
+    expect((err as SnapshotStorageError).hint).toBe(BLOB_PRIVATE_HINT);
+
+    const privateUrl = {
+      put: (p: string) =>
+        Promise.resolve({ url: `https://store.private.blob.vercel-storage.com/${p}` }),
+      del: () => Promise.resolve(),
+    } as unknown as BlobClient;
+    await expect(new BlobSnapshotStorage('t', privateUrl).savePending(NAME, image)).rejects.toThrow(
+      SnapshotStorageError,
+    );
+
+    const down = {
+      put: () => Promise.reject(new Error('Vercel Blob: The store does not exist')),
+      del: () => Promise.resolve(),
+    } as unknown as BlobClient;
+    const other = await new BlobSnapshotStorage('t', down).savePending(NAME, image).catch((e) => e);
+    expect((other as SnapshotStorageError).hint).not.toBe(BLOB_PRIVATE_HINT);
   });
 
   it('refuses names that are not order id + random suffix', async () => {

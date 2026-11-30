@@ -466,6 +466,7 @@
     "CHECKOUT_OUT_OF_STOCK": "Some flowers don't have enough stems left for this delivery date",
     "SNAPSHOT_INVALID": "We couldn't attach the bouquet picture. Please go back and try again",
     "PAYMENT_PROVIDER_ERROR": "The payment service isn't responding. Nothing was charged — please try again",
+    "SNAPSHOT_STORAGE_UNAVAILABLE": "We couldn't save your bouquet's picture, so nothing was reserved or charged. Please try again in a moment",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid payment notification",
     "ORDER_STATUS_CONFLICT": "Someone else changed this order first. Reload and try again.",
     "ORDER_TRANSITION_INVALID": "The order cannot move to that status.",
@@ -574,25 +575,23 @@
     "expired": "Expired"
   },
   "Payment": {
-    "waiting": "Waiting for your payment. This page updates by itself.",
     "reservedFor": "Stems held for {time}",
     "timeUp": "Time's up — finishing up…",
     "oneMinuteLeft": "One minute left to pay",
-    "mock": {
-      "qrLabel": "Test QR code (not a real payment)",
-      "note": "Test mode: no money moves. Choose an outcome.",
-      "succeed": "Simulate a successful payment",
-      "fail": "Simulate a failed payment"
-    },
-    "stripe": {
-      "note": "Pay with PromptPay: scan the QR code in your banking app.",
-      "pay": "Pay with PromptPay",
-      "failed": "The payment didn't go through. You can try again.",
-      "unavailable": "The payment window couldn't open. Please try again.",
-      "loadFailed": "Couldn't load the payment system (Stripe). Check your connection, or turn off a blocker for this site, then try again.",
-      "reload": "Try again"
-    },
-    "amount": "Amount due"
+    "amount": "Amount due",
+    "qr": {
+      "label": "PromptPay QR code for {amount}",
+      "note": "Open your banking app and scan this PromptPay QR code to pay.",
+      "save": "Save QR",
+      "saveHint": "Paying from this phone? Save the QR, then pick it from your banking app's scan screen.",
+      "preparing": "Preparing your QR code…",
+      "expired": "This QR code has expired. Getting a new one…",
+      "testBadge": "Test mode",
+      "testLabel": "Test QR code: scan it with a phone camera",
+      "testNote": "Test mode: scan with your phone camera to simulate paying (not a banking app).",
+      "simulate": "Simulate the scan",
+      "newTab": "(opens in a new tab)"
+    }
   },
   "OrderPage": {
     "loadingTitle": "Loading order",

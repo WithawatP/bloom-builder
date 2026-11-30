@@ -1,88 +1,94 @@
-import type { Order } from '@bloom-builder/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { Order, PaymentQr } from '@bloom-builder/shared';
+import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PendingPayment } from '@/lib/checkout/session';
+import { describe, expect, it } from 'vitest';
 import en from '@/messages/en.json';
 import th from '@/messages/th.json';
 import { PaymentPanel } from './PaymentPanel';
 
-const loadStripeJs = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/checkout/stripe', () => ({ loadStripeJs }));
+const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 
-const order = {
-  id: 'o1',
-  orderNo: 'BB-20261122-0001',
-  reservationExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
-  pricing: { totalSatang: 45_000 },
-} as unknown as Order;
+const testQr: PaymentQr = {
+  imageUrlPng: 'https://qr.stripe.com/test.png',
+  imageUrlSvg: 'https://qr.stripe.com/test.svg',
+  hostedInstructionsUrl: 'https://payments.stripe.com/promptpay/instructions/test_123',
+  expiresAt: null,
+  testMode: true,
+};
 
-const stripePayment = {
-  orderId: 'o1',
-  provider: 'stripe',
-  clientSecret: 'pi_1_secret_2',
-  mockPaymentId: null,
-} as PendingPayment;
+const liveQr: PaymentQr = { ...testQr, testMode: false };
 
-function renderPanel(payment: PendingPayment, locale: 'th' | 'en' = 'en') {
+function makeOrder(qr: PaymentQr | null, reservationExpiresAt = inMinutes(15)): Order {
+  return {
+    id: 'o1',
+    orderNo: 'BB-20261122-0001',
+    reservationExpiresAt,
+    pricing: { totalSatang: 45_000 },
+    payment: { provider: 'stripe', status: 'pending', paidAt: null, qr },
+  } as unknown as Order;
+}
+
+function renderPanel(order: Order, locale: 'th' | 'en' = 'en') {
   return render(
     <NextIntlClientProvider
       locale={locale}
       messages={locale === 'th' ? th : en}
       timeZone="Asia/Bangkok"
     >
-      <QueryClientProvider client={new QueryClient()}>
-        <PaymentPanel order={order} payment={payment} />
-      </QueryClientProvider>
+      <PaymentPanel order={order} />
     </NextIntlClientProvider>,
   );
 }
 
-beforeEach(() => {
-  loadStripeJs.mockReset();
-});
-
-describe('PaymentPanel and Stripe.js', () => {
-  it('a mock-provider order never loads Stripe.js', () => {
-    renderPanel({
-      orderId: 'o1',
-      provider: 'mock',
-      clientSecret: null,
-      mockPaymentId: 'mock_1',
-    } as PendingPayment);
-    expect(screen.getByRole('button', { name: en.Payment.mock.succeed })).toBeInTheDocument();
-    expect(loadStripeJs).not.toHaveBeenCalled();
+describe('PaymentPanel (M7.1)', () => {
+  it("test mode: draws a QR of the test page, not Stripe's test image, with the simulate link", () => {
+    renderPanel(makeOrder(testQr), 'th');
+    const qr = screen.getByRole('img', { name: th.Payment.qr.testLabel });
+    expect(qr.tagName.toLowerCase()).toBe('svg');
+    expect(qr).toHaveAttribute('data-qr-text', testQr.hostedInstructionsUrl);
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.getByText(th.Payment.qr.testNote)).toBeInTheDocument();
+    // Two links (phone: primary, wider: secondary), both to the test page in a new tab.
+    const links = screen.getAllByRole('link', { name: new RegExp(th.Payment.qr.simulate) });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', testQr.hostedInstructionsUrl);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    }
+    expect(links[0]!.parentElement!.className).toBe('md:hidden');
+    expect(links[0]!.className).toContain('bg-ink'); // primary on phones
+    expect(links[1]!.parentElement!.className).toBe('hidden md:block');
+    expect(links[1]!.className).toContain('bg-cloud'); // secondary beside the QR
+    expect(screen.queryByRole('button', { name: th.Payment.qr.save })).toBeNull();
+    expect(screen.getByRole('timer')).toHaveTextContent(/1[45]:\d\d/);
   });
 
-  it('a Stripe order loads Stripe.js, then the pay button works', async () => {
-    loadStripeJs.mockResolvedValue({ confirmPromptPayPayment: vi.fn() });
-    renderPanel(stripePayment);
-    const pay = screen.getByRole('button', { name: en.Payment.stripe.pay });
-    expect(pay).toBeDisabled();
-    await waitFor(() => expect(pay).toBeEnabled());
-    expect(loadStripeJs).toHaveBeenCalledTimes(1);
+  it("live: Stripe's image and a phone-only Save QR, no simulate link", () => {
+    renderPanel(makeOrder(liveQr));
+    const img = screen.getByRole('img', { name: /PromptPay QR code for ฿450/ });
+    expect(img).toHaveAttribute('src', liveQr.imageUrlSvg);
+    const save = screen.getByRole('button', { name: en.Payment.qr.save });
+    expect(save.parentElement!.className).toContain('md:hidden');
+    expect(screen.queryByRole('link', { name: new RegExp(en.Payment.qr.simulate) })).toBeNull();
+    expect(screen.getByText(en.Payment.qr.note)).toBeInTheDocument();
   });
 
-  it('a failed load shows a translated error with a retry, and nothing on the console', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    loadStripeJs
-      .mockRejectedValueOnce(new Error('Failed to load Stripe.js'))
-      .mockResolvedValueOnce({ confirmPromptPayPayment: vi.fn() });
-    renderPanel(stripePayment, 'th');
-    expect(await screen.findByRole('alert')).toHaveTextContent(th.Payment.stripe.loadFailed);
-    expect(screen.queryByRole('button', { name: th.Payment.stripe.pay })).toBeNull();
+  it('no QR yet: amount, timer and "preparing"', () => {
+    renderPanel(makeOrder(null));
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(en.Payment.qr.preparing);
+    expect(screen.getByText('฿450')).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: th.Payment.stripe.reload }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: th.Payment.stripe.pay })).toBeEnabled(),
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(loadStripeJs).toHaveBeenCalledTimes(2);
-    expect(consoleError).not.toHaveBeenCalled();
-    expect(consoleWarn).not.toHaveBeenCalled();
-    consoleError.mockRestore();
-    consoleWarn.mockRestore();
+  it('hides the QR once the reservation or the QR itself has run out', () => {
+    const { unmount } = renderPanel(makeOrder(testQr, inMinutes(-1)));
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('timer')).toHaveTextContent(en.Payment.timeUp);
+    unmount();
+
+    renderPanel(makeOrder({ ...liveQr, expiresAt: inMinutes(-1) }));
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(en.Payment.qr.expired);
   });
 });

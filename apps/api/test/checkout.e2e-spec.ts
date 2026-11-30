@@ -18,6 +18,11 @@ import Stripe from 'stripe';
 import request from 'supertest';
 import { OrderExpiryService } from '../src/orders/order-expiry.service';
 import { PAYMENT_PROVIDER } from '../src/payments/payment-provider';
+import {
+  SNAPSHOT_STORAGE,
+  type SnapshotStorage,
+  SnapshotStorageError,
+} from '../src/snapshots/snapshot-storage';
 import { readSeedEnv, runSeed } from '../src/seed/seed';
 import {
   closeTestApp,
@@ -147,6 +152,9 @@ describe('checkout, payments and orders (e2e)', () => {
     provider.name = 'mock';
     provider.cancelResult = 'canceled';
     provider.cancelled = [];
+    provider.testMode = true;
+    provider.qrFails = false;
+    provider.qrCalls = [];
   });
 
   it('needs a signed-in user', async () => {
@@ -159,7 +167,8 @@ describe('checkout, payments and orders (e2e)', () => {
     const res = await checkout(alice, { sourcePresetId: new Types.ObjectId().toHexString() });
     expect(res.status).toBe(201);
     const created = res.body as CheckoutResponse;
-    expect(created).toMatchObject({ provider: 'mock', clientSecret: null });
+    expect(created).toMatchObject({ provider: 'mock' });
+    expect(created).not.toHaveProperty('clientSecret');
     expect(created.orderNo).toMatch(
       new RegExp(`^BB-${todayInBusinessTz().replaceAll('-', '')}-\\d{4}$`),
     );
@@ -261,6 +270,105 @@ describe('checkout, payments and orders (e2e)', () => {
     expect(await lotState('tulip')).toEqual(tulipAfter);
   });
 
+  it('M7.1: a pending order carries its test QR; the mock test page settles it without sign-in', async () => {
+    const created = (await checkout()).body as CheckoutResponse;
+    const pending = await order(created.orderId);
+    expect(pending.payment.qr).toEqual({
+      imageUrlPng: null,
+      imageUrlSvg: null,
+      hostedInstructionsUrl: expect.stringMatching(
+        new RegExp(`^http://[^/]+/payments/mock/${created.mockPaymentId}/scan$`),
+      ),
+      expiresAt: null,
+      testMode: true,
+    });
+    const scanPath = new URL(pending.payment.qr!.hostedInstructionsUrl).pathname;
+
+    // The test page: no sign-in (a phone camera opens it), the order and both outcomes.
+    const page = await http().get(scanPath).expect(200);
+    expect(page.headers['content-type']).toMatch(/text\/html/);
+    expect(page.text).toContain(created.orderNo);
+    expect(page.text).toContain('value="succeed"');
+    await http().post(scanPath).type('form').send({ outcome: 'maybe' }).expect(404);
+    await http()
+      .get(`/payments/mock/mock_${'f'.repeat(24)}/scan`)
+      .expect(404);
+
+    const done = await http().post(scanPath).type('form').send({ outcome: 'succeed' }).expect(200);
+    expect(done.text).toContain('จำลองจ่ายสำเร็จแล้ว');
+    const paid = await order(created.orderId);
+    expect(paid.status).toBe('paid');
+    expect(paid.payment.qr).toBeNull();
+    // Scanning again changes nothing.
+    await http().post(scanPath).type('form').send({ outcome: 'fail' }).expect(200);
+    expect((await order(created.orderId)).status).toBe('paid');
+  });
+
+  it('M7.1: the mock test page can fail the payment, and is 404 while the provider is Stripe', async () => {
+    const created = (await checkout()).body as CheckoutResponse;
+    const scanPath = `/payments/mock/${created.mockPaymentId}/scan`;
+    await http().post(scanPath).type('form').send({ outcome: 'fail' }).expect(200);
+    const failed = await order(created.orderId);
+    expect(failed).toMatchObject({ status: 'expired', payment: { status: 'failed', qr: null } });
+
+    provider.name = 'stripe';
+    await http().get(scanPath).expect(404);
+  });
+
+  it('M7.1: a Stripe order shows the QR from checkout and polling does not call Stripe', async () => {
+    provider.name = 'stripe';
+    provider.testMode = false;
+    const created = (await checkout()).body as CheckoutResponse;
+    const pi = (await orders().findOne({ _id: new Types.ObjectId(created.orderId) }))!.payment
+      .paymentIntentId as string;
+    for (let i = 0; i < 2; i++) {
+      expect((await order(created.orderId)).payment.qr).toEqual({
+        imageUrlPng: `https://qr.stripe.com/${pi}.png`,
+        imageUrlSvg: `https://qr.stripe.com/${pi}.svg`,
+        hostedInstructionsUrl: `https://payments.stripe.com/promptpay/instructions/${pi}`,
+        expiresAt: null,
+        testMode: false,
+      });
+    }
+    expect(provider.qrCalls).toEqual([]);
+    const done = signedEvent('payment_intent.canceled', pi);
+    await sendWebhook(done.payload, done.signature).expect(200);
+  });
+
+  it('M7.1: an order without a QR asks Stripe once and keeps it; Stripe down → null, asked again', async () => {
+    provider.name = 'stripe';
+    provider.noQrAtCreate = true;
+    const created = (await checkout()).body as CheckoutResponse;
+    const pi = (await orders().findOne({ _id: new Types.ObjectId(created.orderId) }))!.payment
+      .paymentIntentId as string;
+
+    provider.qrFails = true;
+    expect((await order(created.orderId)).payment.qr).toBeNull();
+    provider.qrFails = false;
+    expect((await order(created.orderId)).payment.qr).toMatchObject({
+      hostedInstructionsUrl: `https://payments.stripe.com/promptpay/instructions/${pi}`,
+      testMode: true,
+    });
+    await order(created.orderId);
+    expect(provider.qrCalls).toEqual([pi, pi]); // the failed call, then the one kept
+    const stored = await orders().findOne({ _id: new Types.ObjectId(created.orderId) });
+    expect(stored!.payment.qr).toMatchObject({ imageUrlPng: `https://qr.stripe.com/${pi}.png` });
+    const done = signedEvent('payment_intent.canceled', pi);
+    await sendWebhook(done.payload, done.signature).expect(200);
+  });
+
+  it('M7.1: no QR once the reservation time is over', async () => {
+    const created = (await checkout()).body as CheckoutResponse;
+    await orders().updateOne(
+      { _id: new Types.ObjectId(created.orderId) },
+      { $set: { reservationExpiresAt: new Date(Date.now() - 1000) } },
+    );
+    const o = await order(created.orderId);
+    expect(o.payment.qr).toBeNull();
+    // Settle it now so the expiry tests below only see their own orders.
+    await as(alice).post(`/payments/mock/${created.mockPaymentId}/fail`).expect(200);
+  });
+
   it('GET /me/orders sorts by date or total (?sort=, newest by default) and rejects other values', async () => {
     const pay = async (stems: CheckoutRequest['stems']) => {
       const created = (await checkout(bob, { stems }).then((r) => r.body)) as CheckoutResponse;
@@ -356,7 +464,6 @@ describe('checkout, payments and orders (e2e)', () => {
     provider.name = 'stripe';
     const created = (await checkout()).body as CheckoutResponse;
     expect(created).toMatchObject({ provider: 'stripe', mockPaymentId: null });
-    expect(created.clientSecret).toContain('_secret_');
     const pi = (await orders().findOne({ _id: new Types.ObjectId(created.orderId) }))!.payment
       .paymentIntentId as string;
 
@@ -514,6 +621,19 @@ describe('checkout, payments and orders (e2e)', () => {
     const tooLong = await checkout(alice, { cardMessage: 'ก'.repeat(151) });
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.code).toBe(ErrorCode.VALIDATION_ERROR);
+  });
+
+  it('a snapshot storage that must be fixed (private Blob store) gives 503 with its own code', async () => {
+    const before = await lotState('tulip');
+    const storage = ctx.app.get<SnapshotStorage>(SNAPSHOT_STORAGE);
+    const spy = jest
+      .spyOn(storage, 'savePending')
+      .mockRejectedValueOnce(new SnapshotStorageError('private store', 'make it public'));
+    const res = await checkout();
+    spy.mockRestore();
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ code: ErrorCode.SNAPSHOT_STORAGE_UNAVAILABLE });
+    expect(await lotState('tulip')).toEqual(before);
   });
 
   it('a payment provider failure gives 502 and returns the stems', async () => {

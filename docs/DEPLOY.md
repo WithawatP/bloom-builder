@@ -7,7 +7,7 @@
 | 0   | เตรียม secret สุ่ม           | `JWT_ACCESS_SECRET` `JWT_REFRESH_SECRET` `CRON_SECRET` `PROXY_SECRET` |
 | 1   | MongoDB Atlas + seed      | `MONGODB_URI`, catalog ใน `bloom-builder-prod`                        |
 | 2   | Brevo                     | `BREVO_API_KEY` `EMAIL_FROM`                                          |
-| 3   | Stripe keys               | `STRIPE_SECRET_KEY` `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`              |
+| 3   | Stripe keys               | `STRIPE_SECRET_KEY`                                                   |
 | 4   | สร้างโปรเจกต์ api บน Vercel | URL ของ api (`https://manydokk-api.vercel.app`)                       |
 | 5   | Vercel Blob               | `BLOB_READ_WRITE_TOKEN` (Vercel ใส่ให้)                                 |
 | 6   | ใส่ env ของ api            | —                                                                     |
@@ -85,8 +85,8 @@ done
 ## 3. Stripe keys (test mode)
 
 - [ ] Dashboard (สลับเป็น **Test mode** / sandbox) → **Developers → API keys**:
-  - Secret key `sk_test_…` → `STRIPE_SECRET_KEY` (api)
-  - Publishable key `pk_test_…` → `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (web)
+  - Secret key `sk_test_…` → `STRIPE_SECRET_KEY` (api) — `sk_test_` = โหมดทดสอบ: หน้า order แสดง QR ที่เว็บสร้างจากหน้าทดสอบของ Stripe + ปุ่ม "จำลองการสแกน" · `sk_live_` = QR พร้อมเพย์จริงของ Stripe (M7.1)
+  - (M7.1) web ไม่ใช้ publishable key แล้ว (ไม่โหลด Stripe.js) — ถ้าเคยตั้ง `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` ในโปรเจกต์ web ลบทิ้งได้
 - [ ] ตรวจว่าเปิด PromptPay ใน **Settings → Payment methods** (ต้องเป็นบัญชีประเทศไทย สกุล THB)
 - webhook ทำในข้อ 7 (ใช้ URL ของ api จากข้อ 4)
 
@@ -104,7 +104,9 @@ done
 
 ## 5. Vercel Blob (รูป snapshot)
 
-- [ ] โปรเจกต์ `manydokk-api` → **Storage** → Create Database → **Blob** → ตั้งชื่อ (เช่น `manydokk-snapshots`) · Access: **Public** · region ใกล้ sin1 ถ้าเลือกได้
+- [ ] โปรเจกต์ `manydokk-api` → **Storage** → Create Database → **Blob** → ตั้งชื่อ (เช่น `manydokk-snapshots`) · region ใกล้ sin1 ถ้าเลือกได้
+- [ ] **Access ต้องเป็น Public และเปลี่ยนทีหลังไม่ได้** — store แบบ Private ใช้ไม่ได้ (เบราว์เซอร์ลูกค้าโหลดรูปช่อไม่ได้ และ api อัปโหลดแบบ public ไม่ได้) · ถ้าสร้างเป็น Private ไปแล้ว: สร้าง store ใหม่แบบ **Public** → Connect กับ `manydokk-api` (แทน `BLOB_READ_WRITE_TOKEN` เดิม) → Disconnect store เก่า → Redeploy
+- อาการของ store ที่ไม่ใช่ Public: checkout ตอบ `503 SNAPSHOT_STORAGE_UNAVAILABLE` (หน้าเว็บบอกให้ลองใหม่ ยังไม่จองดอก/ไม่ตัดเงิน) และ log ของ api มี `snapshot not stored: … The Vercel Blob store must have Access: Public …`
 - [ ] Connect to Project → `manydokk-api`, Environment: **Production** → Vercel ใส่ `BLOB_READ_WRITE_TOKEN` (และ `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY` ซึ่งแอปไม่ได้ใช้ ปล่อยไว้ได้) ให้เอง
 - Hobby: advanced operations 2,000 ครั้ง/เดือน — api ใช้ 1 ครั้งต่อ checkout (ลบตอนหมดเวลาไม่นับ)
 
@@ -234,13 +236,12 @@ push แก้ใน branch นี้เพิ่ม = ทำข้อ 1–3 ใ
 
 ### โปรเจกต์ web (`manydokk`, root `apps/web`)
 
-| ชื่อ                                   | Type   | บังคับ  | turbo.json | คำอธิบาย                                                                         |
-| ------------------------------------ | ------ | ----- | ---------- | ------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_API_URL`                | Config | ✅    | env        | `/api` — เบราว์เซอร์เรียก api ผ่าน web เท่านั้น (ฝังตอน build)                          |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Config | ✅    | env        | `pk_test_…` (ข้อ 3, ฝังตอน build — publishable key ไม่ลับ)                          |
-| `API_ORIGIN`                         | Config | ✅    | pass       | URL ของโปรเจกต์ api เช่น `https://manydokk-api.vercel.app` (proxy อ่านตอน runtime) |
-| `PROXY_SECRET`                       | Secret | ✅    | pass       | ค่าเดียวกับ `PROXY_SECRET` ของ api (proxy อ่านตอน runtime)                          |
-| `ENABLE_EXPERIMENTAL_COREPACK`       | Config | แนะนำ | –          | `1` — pnpm ตาม `packageManager`                                                 |
+| ชื่อ                             | Type   | บังคับ  | turbo.json | คำอธิบาย                                                                         |
+| ------------------------------ | ------ | ----- | ---------- | ------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`          | Config | ✅    | env        | `/api` — เบราว์เซอร์เรียก api ผ่าน web เท่านั้น (ฝังตอน build)                          |
+| `API_ORIGIN`                   | Config | ✅    | pass       | URL ของโปรเจกต์ api เช่น `https://manydokk-api.vercel.app` (proxy อ่านตอน runtime) |
+| `PROXY_SECRET`                 | Secret | ✅    | pass       | ค่าเดียวกับ `PROXY_SECRET` ของ api (proxy อ่านตอน runtime)                          |
+| `ENABLE_EXPERIMENTAL_COREPACK` | Config | แนะนำ | –          | `1` — pnpm ตาม `packageManager`                                                 |
 
 ไม่ต้องตั้ง: `NEXT_PUBLIC_API_SAME_HOST_PORT` (`pnpm dev:lan` เท่านั้น — ประกาศ `env` ไว้แล้ว)
 

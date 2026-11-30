@@ -237,24 +237,31 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
   → POST /checkout { stems, paperId, ribbonId, addressId, deliveryDate, deliverySlot, cardMessage?, snapshotImage, sourcePresetId? }
 [api] validate (ที่อยู่ของตัวเอง + เขตส่งเปิดอยู่, วันส่ง, ดอก/กระดาษ/โบว์เปิดขาย, รูป WebP/PNG) → คำนวณราคาใหม่ (shared)
       → transaction: ตัดสต็อก FIFO + สร้าง order(pending_payment) → บันทึก snapshot (pending)
-      → stripe.paymentIntents.create({ amount, currency:'thb', allowed_payment_method_types:['promptpay'], metadata:{orderId, orderNo} })
-      → ตอบ { orderId, orderNo, provider, clientSecret | mockPaymentId, totalSatang, reservationExpiresAt }
-      (สต็อกไม่พอ → 409 CHECKOUT_OUT_OF_STOCK + รายชื่อดอก/ต้องการ/เหลือ · Stripe ล่ม → order expired ทันที + 502)
-[web] stripe.confirmPromptPayPayment(clientSecret, { payment_method: { billing_details: { email } } })
-      → Stripe.js เปิด modal QR (test mode: สแกนแล้วไปหน้าทดสอบ กด Authorize/Fail ได้)
+      → stripe.paymentIntents.create({ amount, currency:'thb', allowed_payment_method_types:['promptpay'],
+          payment_method_data:{ type:'promptpay', billing_details:{ email } }, confirm:true, metadata:{orderId, orderNo} })
+      → เก็บ next_action.promptpay_display_qr_code (ลิงก์ ไม่เก็บรูป) ไว้ที่ order.payment.qr
+      → ตอบ { orderId, orderNo, provider, mockPaymentId, totalSatang, reservationExpiresAt }
+      (สต็อกไม่พอ → 409 CHECKOUT_OUT_OF_STOCK + รายชื่อดอก/ต้องการ/เหลือ · Stripe ล่ม → order expired ทันที + 502
+       · เก็บรูป snapshot ไม่ได้ เช่น Blob store เป็น Private → 503 SNAPSHOT_STORAGE_UNAVAILABLE ยังไม่จองอะไร)
+[web] /account/orders/:id แสดง QR ในการ์ดของหน้าเอง (M7.1) จาก GET /me/orders/:id → payment.qr
+      { imageUrlPng, imageUrlSvg, hostedInstructionsUrl, expiresAt, testMode } — ไม่โหลด Stripe.js
 [api] POST /webhooks/stripe (raw body + verify signature)
       payment_intent.succeeded → order = paid, ยืนยันรูป snapshot
       payment_intent.payment_failed / canceled → expired + คืนสต็อก
-[web] /account/orders/:id poll GET /me/orders/:id ทุก 2 วิ จนสถานะเปลี่ยน → "สั่งซื้อสำเร็จ" / "หมดเวลา"
+[web] /account/orders/:id poll GET /me/orders/:id ทุก 3 วิ (เฉพาะแท็บที่เปิดอยู่) จนสถานะเปลี่ยน → "สั่งซื้อสำเร็จ" (เสียง + กลีบดอก) / "หมดเวลา"
 ```
+- **QR ในหน้า order (M7.1)**: `payment.qr` มีเฉพาะ order `pending_payment` ที่การจองยังไม่หมดและ QR ยังไม่หมดอายุ (`expiresAt` ถ้า Stripe ให้มา) · order ที่ไม่มี QR (สร้างก่อน M7.1 หรือ Stripe ยังไม่ให้) → api retrieve PaymentIntent, confirm ใหม่ถ้าอยู่ที่ `requires_payment_method` แล้วเก็บไว้ (poll ทุก 3 วิไม่เรียก Stripe ซ้ำ) · Stripe ล่ม → `qr: null` หน้าเว็บขึ้น "กำลังเตรียม QR…" และขอใหม่รอบ poll ถัดไป
+  - `testMode` api ตัดสิน (`sk_test_`/`rk_test_` หรือ mock) web ห้ามเดาเอง · **โหมดทดสอบ**: ไม่แสดงรูป QR ของ Stripe (แอปธนาคาร/กล้องสแกนไม่ได้) web วาด QR ของ `hostedInstructionsUrl` เอง (`lib/checkout/qr.ts`, SVG สี `ink` บน `cloud`) + ป้าย "โหมดทดสอบ" + ข้อความ "สแกนด้วยกล้องมือถือเพื่อจำลองการจ่าย (ไม่ใช่แอปธนาคาร)" + ลิงก์ "จำลองการสแกน" (แท็บใหม่ — จอ < md เป็นปุ่มหลัก, จอกว้างเป็นปุ่มรอง) · **โหมดจริง** (`sk_live_`): รูป QR ของ Stripe (`imageUrlSvg` แล้ว `imageUrlPng`) + ปุ่ม "บันทึก QR" เฉพาะจอ < md (ดาวน์โหลด PNG, CORS ไม่ผ่าน → เปิดรูปในแท็บใหม่) ไม่มีปุ่มจำลอง
+  - QR หรือการจองหมดเวลา → ซ่อน QR แสดงข้อความตามสถานะเดิม (หมดเวลา → หน้า expired เมื่อ poll เห็น)
+  - **mock ใช้ path เดียวกัน**: `payment.qr.hostedInstructionsUrl` = `GET /payments/mock/:id/scan` บน api (origin ตาม request เหมือนรูป snapshot) หน้า HTML ไทย/อังกฤษ ไม่ต้อง login (id สุ่มคือกุญแจ เหมือนหน้าของ Stripe) ปุ่ม "จำลองจ่ายสำเร็จ / ล้มเหลว" → `POST /payments/mock/:id/scan` → handler เดียวกับ webhook · e2e เดินทางนี้ (เห็น QR → แท็บใหม่จำลองจ่าย → หน้าเดิมเปลี่ยนเป็นชำระแล้วโดยไม่รีโหลด)
 - field ที่ api ไม่ได้อ่าน (เช่นราคาที่ web คำนวณ) ถูกตัดทิ้ง ไม่ถูกใช้
 - Cron ทุก 1 นาที (api ที่รันค้าง; บน Vercel = lazy release + cron ภายนอกทุก 5 นาที ดู §3): `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
 - จ่ายสำเร็จหลัง order หมดเวลาแล้ว (กรณีแข่งกันพอดี) → order ยังเป็น `expired` แต่ `payment.status = succeeded` + `payment.refundStatus = manual_required` (M5: ป้าย "จ่ายหลังหมดเวลา · ต้องคืนเงิน" ในหลังร้าน กรองด้วย `?needsRefund=true`) + log
 - webhook ต้อง **idempotent** (เก็บ event id ที่ประมวลผลแล้ว)
-- **Stripe.js โหลดเฉพาะหน้าชำระเงินของ order ที่ provider = `stripe`** (M4.3): `apps/web/lib/checkout/stripe.ts` เป็นที่เดียวที่แตะ `@stripe/stripe-js` — import แค่ type และ dynamic import `@stripe/stripe-js/pure` ตอนเรียก `loadStripeJs()` (entry หลักของแพ็กเกจแทรกสคริปต์ทันทีที่ import จึงห้ามใช้) · หน้าจ่ายเงินเริ่มโหลดตอนแสดงปุ่ม "จ่ายด้วยพร้อมเพย์" (ปุ่มรอจนพร้อม) · หน้าอื่นทั้งหมด (หน้าแรก, builder, checkout, order แบบ mock) ไม่มี request ไป js.stripe.com · โหลดไม่สำเร็จ (ไม่มี key, ถูกบล็อก, offline) → ข้อความ `Payment.stripe.loadFailed` (th/en) + ปุ่ม "ลองโหลดอีกครั้ง" ไม่ throw ออก console · เทส: `lib/checkout/stripe.test.ts` (loader + ห้ามไฟล์อื่น import แพ็กเกจ), `PaymentPanel.test.tsx`, e2e `stripe-js.spec.ts`
+- **ไม่มี Stripe.js ในเว็บ** (M7.1 แทนที่ M4.3): api confirm PaymentIntent เอง web ไม่มี `@stripe/stripe-js` และไม่ต้องมี publishable key · เทส: `PaymentPanel.test.tsx`, `lib/checkout/qr.test.ts` (QR ที่วาดอ่านกลับด้วย jsQR ได้ตรง), api `stripe-payment.provider.spec.ts` / `order.mapper.spec.ts`, e2e `checkout.spec.ts`
 - dev: `stripe listen --forward-to localhost:4000/webhooks/stripe`
-- PromptPay ต้องใช้บัญชี Stripe ที่ประเทศไทย + สกุล THB → ถ้าสมัครไม่ได้ ใช้ `PAYMENT_PROVIDER=mock` (แสดง QR ปลอม + ปุ่ม "จำลองจ่ายสำเร็จ / ล้มเหลว" ที่เรียก `POST /payments/mock/:id/succeed|fail` → handler เดียวกับ webhook) · mock ใช้ได้เฉพาะ non-production (api ไม่ยอมบูตถ้า production + mock)
-- Snapshot storage: Vercel Blob (`@vercel/blob`, `BLOB_READ_WRITE_TOKEN`, store แบบ public) หรือดิสก์ local (`SNAPSHOT_DIR`, serve ที่ `/snapshots/...` เฉพาะ dev) · production ต้องมี `BLOB_READ_WRITE_TOKEN`
+- PromptPay ต้องใช้บัญชี Stripe ที่ประเทศไทย + สกุล THB → ถ้าสมัครไม่ได้ ใช้ `PAYMENT_PROVIDER=mock` (หน้า order แสดง QR โหมดทดสอบแบบเดียวกับ Stripe test mode ด้านบน · `POST /payments/mock/:id/succeed|fail` (ต้อง login) ยังมีไว้ให้เทสเรียกตรง → handler เดียวกับ webhook) · mock ใช้ได้เฉพาะ non-production (api ไม่ยอมบูตถ้า production + mock)
+- Snapshot storage: Vercel Blob (`@vercel/blob`, `BLOB_READ_WRITE_TOKEN`, store แบบ **Public** — ตั้งตอนสร้าง เปลี่ยนทีหลังไม่ได้) หรือดิสก์ local (`SNAPSHOT_DIR`, serve ที่ `/snapshots/...` เฉพาะ dev) · production ต้องมี `BLOB_READ_WRITE_TOKEN`
 
 ---
 
@@ -493,9 +500,10 @@ GET/POST/PATCH/DELETE /me/addresses[/:id]            POST /me/addresses/:id/defa
 GET    /catalog                 # ดอกไม้ + สต็อกที่ขายได้ + options + ค่าส่ง (public)
 GET/POST/PATCH/DELETE /me/presets[/:id]              # POST ตอบ 409 PRESET_LIMIT ถ้าครบ 5 · คืน availability ต่อ preset · DELETE 204 · ของคนอื่น = 404
 POST   /checkout                # (M5.1) ที่อยู่ในเขตที่ปิด = 409 DELIVERY_ZONE_CLOSED { province }
-GET    /me/orders       GET /me/orders/:id   # list = paid ขึ้นไป ?sort=newest|oldest|price_desc|price_asc (zod, ค่าเริ่มต้น newest, ค่าอื่น 400) · :id = ของตัวเองทุกสถานะ
+GET    /me/orders       GET /me/orders/:id   # list = paid ขึ้นไป ?sort=newest|oldest|price_desc|price_asc (zod, ค่าเริ่มต้น newest, ค่าอื่น 400) · :id = ของตัวเองทุกสถานะ (+ payment.qr ระหว่างรอชำระ, M7.1)
 POST   /webhooks/stripe         # raw body + signature, idempotent (processedEvents)
 POST   /payments/mock/:id/succeed | /fail               # PAYMENT_PROVIDER=mock + non-production เท่านั้น (เจ้าของ order)
+GET|POST /payments/mock/:id/scan                         # (M7.1) หน้าทดสอบของ mock (HTML, ไม่ต้อง login) = hostedInstructionsUrl · mock + non-production เท่านั้น
 GET    /snapshots/:folder/:file # รูป snapshot บนดิสก์ local (dev, ไม่มี BLOB_READ_WRITE_TOKEN)
 # admin (M5) — ทุกตัว @Auth('admin'): ไม่มี token 401 · customer 403 FORBIDDEN (e2e ทุกกลุ่ม) · schema ใน packages/shared/src/admin.ts
 GET    /admin/dashboard
@@ -585,7 +593,6 @@ CRON_SECRET=                     # (M7) Authorization: Bearer ของ POST /in
 NEXT_PUBLIC_API_URL=             # dev: http://localhost:4000 · production: /api
 API_ORIGIN=                      # (M7) production: URL ของ api (proxy.ts อ่านตอน runtime) · ว่าง = /api/* ตอบ 404
 PROXY_SECRET=                    # (M7) ค่าเดียวกับ api
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_
 ```
 
 **production (M7)**: api ไม่บูตถ้าขาดค่าใดค่าหนึ่ง (บอกทุกตัวในข้อความเดียว): `CRON_SECRET`, `PROXY_SECRET`, `WEB_PROXY_PATH`, `WEB_ORIGIN` แบบ https, `MONGODB_URI` ที่ชื่อ database ลงท้าย `-prod`, Stripe 2 key (ปฏิเสธ `mock`), `BLOB_READ_WRITE_TOKEN`, Brevo (`xkeysib-`) + `EMAIL_FROM`, `OWNER_EMAIL`, และ `NODEJS_HELPERS=0` เมื่อรันบน Vercel · secret ทุกตัวต้อง ≥ 32 ตัว ไม่ใช่ค่า dev/placeholder ดูสุ่ม (ตัวอักษรต่างกัน ≥ 12) และไม่ซ้ำกัน · รายชื่อ env ของแต่ละโปรเจกต์ + checklist อยู่ใน `docs/DEPLOY.md`

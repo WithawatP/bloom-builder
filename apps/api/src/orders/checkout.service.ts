@@ -19,7 +19,11 @@ import { Flower, type LeanFlower } from '../flowers/flower.schema';
 import { type LeanOption, Option } from '../options/option.schema';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider';
 import { decodeSnapshot } from '../snapshots/image';
-import { SNAPSHOT_STORAGE, type SnapshotStorage } from '../snapshots/snapshot-storage';
+import {
+  SNAPSHOT_STORAGE,
+  type SnapshotStorage,
+  SnapshotStorageError,
+} from '../snapshots/snapshot-storage';
 import { StockAllocator, StockShortageError } from '../stock/stock-allocator';
 import { User } from '../users/user.schema';
 import { OrderNumberService } from './order-number.service';
@@ -124,10 +128,7 @@ export class CheckoutService {
 
     const orderId = new Types.ObjectId();
     const orderNo = await this.orderNumbers.next(now);
-    const snapshotKey = await this.snapshots.savePending(
-      `${orderId.toHexString()}-${randomBytes(8).toString('hex')}`,
-      image,
-    );
+    const snapshotKey = await this.saveSnapshot(orderId, image);
     const needs = new Map<string, number>();
     for (const s of input.stems) needs.set(s.flowerId, (needs.get(s.flowerId) ?? 0) + 1);
     const reservationExpiresAt = new Date(now.getTime() + RESERVATION_TTL_MINUTES * 60_000);
@@ -214,13 +215,17 @@ export class CheckoutService {
       });
       await this.orders.updateOne(
         { _id: orderId },
-        { $set: { 'payment.paymentIntentId': payment.paymentIntentId } },
+        {
+          $set: {
+            'payment.paymentIntentId': payment.paymentIntentId,
+            ...(payment.qr ? { 'payment.qr': payment.qr } : {}),
+          },
+        },
       );
       return {
         orderId: orderId.toHexString(),
         orderNo,
         provider: this.provider.name,
-        clientSecret: payment.clientSecret,
         mockPaymentId: this.provider.name === 'mock' ? payment.paymentIntentId : null,
         totalSatang: pricing.totalSatang,
         reservationExpiresAt: reservationExpiresAt.toISOString(),
@@ -234,6 +239,31 @@ export class CheckoutService {
         HttpStatus.BAD_GATEWAY,
         ErrorCode.PAYMENT_PROVIDER_ERROR,
         'The payment provider did not respond; nothing was reserved',
+      );
+    }
+  }
+
+  /**
+   * Stores the snapshot before anything is reserved. A storage an operator must fix (e.g. a
+   * private Vercel Blob store) answers 503 SNAPSHOT_STORAGE_UNAVAILABLE, never a bare 500, and
+   * logs what to do.
+   */
+  private async saveSnapshot(
+    orderId: Types.ObjectId,
+    image: NonNullable<ReturnType<typeof decodeSnapshot>>,
+  ): Promise<string> {
+    try {
+      return await this.snapshots.savePending(
+        `${orderId.toHexString()}-${randomBytes(8).toString('hex')}`,
+        image,
+      );
+    } catch (err) {
+      if (!(err instanceof SnapshotStorageError)) throw err;
+      this.logger.error(`snapshot not stored: ${err.message}. ${err.hint}`);
+      throw new ApiException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        ErrorCode.SNAPSHOT_STORAGE_UNAVAILABLE,
+        'The bouquet picture could not be stored; nothing was reserved',
       );
     }
   }
