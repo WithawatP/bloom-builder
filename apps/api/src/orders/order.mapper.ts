@@ -1,9 +1,12 @@
 import {
   customerStatusHistory,
   type Order as OrderDto,
+  type OrderStatus,
   type OrderSummary,
+  type PaymentQr,
 } from '@bloom-builder/shared';
 import type { Request } from 'express';
+import type { ProviderQr } from '../payments/payment-provider';
 import type { SnapshotStorage } from '../snapshots/snapshot-storage';
 import type { LeanOrder } from './order.schema';
 
@@ -16,8 +19,44 @@ export type SnapshotUrl = (key: string) => string | null;
  * Blob URLs are the same everywhere.
  */
 export function snapshotUrls(storage: SnapshotStorage, req: Request): SnapshotUrl {
-  const origin = `${req.protocol}://${req.get('host') ?? 'localhost'}`;
+  const origin = requestOrigin(req);
   return (key) => storage.publicUrl(key, origin);
+}
+
+/** The api origin this request came in on (`http://192.168.1.20:4000` from a phone on dev:lan). */
+export function requestOrigin(req: Request): string {
+  return `${req.protocol}://${req.get('host') ?? 'localhost'}`;
+}
+
+export interface PaymentQrContext {
+  /** The provider's test mode (PaymentProvider.testMode): decides which QR the web draws. */
+  testMode: boolean;
+  /** Resolves a provider path (the mock's test page) against this request's origin. */
+  origin: string;
+  now: Date;
+}
+
+/**
+ * The QR the order page shows (M7.1): only while the order waits for payment, its reservation is
+ * running and the QR has not expired; null otherwise, and the page says why from the status.
+ */
+export function toPaymentQr(
+  order: { status: OrderStatus; reservationExpiresAt: Date },
+  qr: ProviderQr | null | undefined,
+  ctx: PaymentQrContext,
+): PaymentQr | null {
+  if (order.status !== 'pending_payment' || !qr) return null;
+  if (order.reservationExpiresAt <= ctx.now) return null;
+  if (qr.expiresAt && qr.expiresAt <= ctx.now) return null;
+  return {
+    imageUrlPng: qr.imageUrlPng,
+    imageUrlSvg: qr.imageUrlSvg,
+    hostedInstructionsUrl: qr.hostedInstructionsUrl.startsWith('/')
+      ? `${ctx.origin}${qr.hostedInstructionsUrl}`
+      : qr.hostedInstructionsUrl,
+    expiresAt: qr.expiresAt ? qr.expiresAt.toISOString() : null,
+    testMode: ctx.testMode,
+  };
 }
 
 /** No image once the order expired (its file is being removed) or when it never had one. */
@@ -28,7 +67,12 @@ export function snapshotImageUrl(o: LeanOrder, snapshotUrl: SnapshotUrl): string
 
 const text = (t: { th: string; en: string }) => ({ th: t.th, en: t.en });
 
-export function toOrderDto(o: LeanOrder, snapshotUrl: SnapshotUrl): OrderDto {
+/** `qr`: from toPaymentQr, for the customer's own order page; null everywhere else. */
+export function toOrderDto(
+  o: LeanOrder,
+  snapshotUrl: SnapshotUrl,
+  qr: PaymentQr | null = null,
+): OrderDto {
   const a = o.delivery.address;
   return {
     id: o._id.toHexString(),
@@ -83,6 +127,7 @@ export function toOrderDto(o: LeanOrder, snapshotUrl: SnapshotUrl): OrderDto {
       provider: o.payment.provider,
       status: o.payment.status,
       paidAt: o.payment.paidAt ? o.payment.paidAt.toISOString() : null,
+      qr,
     },
     reservationExpiresAt: o.reservationExpiresAt.toISOString(),
     // The customer's timeline follows the current status; reverts stay in the back office (M5.1).

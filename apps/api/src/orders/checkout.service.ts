@@ -214,13 +214,17 @@ export class CheckoutService {
       });
       await this.orders.updateOne(
         { _id: orderId },
-        { $set: { 'payment.paymentIntentId': payment.paymentIntentId } },
+        {
+          $set: {
+            'payment.paymentIntentId': payment.paymentIntentId,
+            ...(payment.qr ? { 'payment.qr': payment.qr } : {}),
+          },
+        },
       );
       return {
         orderId: orderId.toHexString(),
         orderNo,
         provider: this.provider.name,
-        clientSecret: payment.clientSecret,
         mockPaymentId: this.provider.name === 'mock' ? payment.paymentIntentId : null,
         totalSatang: pricing.totalSatang,
         reservationExpiresAt: reservationExpiresAt.toISOString(),

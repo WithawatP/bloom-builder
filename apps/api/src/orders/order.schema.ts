@@ -112,6 +112,23 @@ export class OrderDelivery {
 }
 const OrderDeliverySchema = SchemaFactory.createForClass(OrderDelivery);
 
+/** (M7.1) The provider's PromptPay QR links while the order waits for payment (see ProviderQr). */
+@Schema({ _id: false })
+export class OrderPaymentQr {
+  @Prop({ type: String, default: null })
+  imageUrlPng: string | null;
+
+  @Prop({ type: String, default: null })
+  imageUrlSvg: string | null;
+
+  @Prop({ type: String, required: true })
+  hostedInstructionsUrl: string;
+
+  @Prop({ type: Date, default: null })
+  expiresAt: Date | null;
+}
+const OrderPaymentQrSchema = SchemaFactory.createForClass(OrderPaymentQr);
+
 @Schema({ _id: false })
 export class OrderPayment {
   @Prop({ type: String, required: true, enum: PAYMENT_PROVIDERS })
@@ -140,6 +157,10 @@ export class OrderPayment {
    */
   @Prop({ type: Boolean })
   providerCancelPending?: boolean;
+
+  /** (M7.1) Set at checkout, or on the first GET of an older order; not read once it is paid. */
+  @Prop({ type: OrderPaymentQrSchema, default: undefined })
+  qr?: OrderPaymentQr | null;
 }
 const OrderPaymentSchema = SchemaFactory.createForClass(OrderPayment);
 

@@ -1,9 +1,29 @@
-import type { CancelResult, PaymentProvider } from '../../src/payments/payment-provider';
+import { mockQr } from '../../src/payments/mock-payment.provider';
+import type {
+  CancelResult,
+  PaymentProvider,
+  ProviderQr,
+} from '../../src/payments/payment-provider';
+
+/** What the fake Stripe gives for `pi_test_<n>`: hosted page + images, like next_action. */
+export const fakeStripeQr = (id: string): ProviderQr => ({
+  imageUrlPng: `https://qr.stripe.com/${id}.png`,
+  imageUrlSvg: `https://qr.stripe.com/${id}.svg`,
+  hostedInstructionsUrl: `https://payments.stripe.com/promptpay/instructions/${id}`,
+  expiresAt: null,
+});
 
 /** Switchable stand-in for Stripe/mock: no network, records cancellations. */
 export class FakeProvider implements PaymentProvider {
   name: 'mock' | 'stripe' = 'mock';
+  testMode = true;
   failNext = false;
+  /** Stripe: the next checkout gets no QR in its answer (like a PaymentIntent left unconfirmed). */
+  noQrAtCreate = false;
+  /** Stripe: paymentQr() fails (Stripe down) while set. */
+  qrFails = false;
+  /** Calls to paymentQr(), by payment id. */
+  qrCalls: string[] = [];
   cancelResult: CancelResult = 'canceled';
   cancelled: string[] = [];
   /** Payments created so far; the latest Stripe one is `pi_test_${created}`. */
@@ -15,17 +35,25 @@ export class FakeProvider implements PaymentProvider {
       return Promise.reject(new Error('provider down'));
     }
     this.created += 1;
-    return Promise.resolve(
-      this.name === 'mock'
-        ? {
-            paymentIntentId: `mock_${this.created.toString(16).padStart(24, '0')}`,
-            clientSecret: null,
-          }
-        : {
-            paymentIntentId: `pi_test_${this.created}`,
-            clientSecret: `pi_test_${this.created}_secret_x`,
-          },
-    );
+    return Promise.resolve(this.name === 'mock' ? this.mockPayment() : this.stripePayment());
+  }
+
+  private mockPayment() {
+    const paymentIntentId = `mock_${this.created.toString(16).padStart(24, '0')}`;
+    return { paymentIntentId, qr: mockQr(paymentIntentId) };
+  }
+
+  private stripePayment() {
+    const paymentIntentId = `pi_test_${this.created}`;
+    const qr = this.noQrAtCreate ? null : fakeStripeQr(paymentIntentId);
+    this.noQrAtCreate = false;
+    return { paymentIntentId, qr };
+  }
+
+  paymentQr(id: string) {
+    this.qrCalls.push(id);
+    if (this.qrFails) return Promise.reject(new Error('stripe down'));
+    return Promise.resolve(id.startsWith('mock_') ? mockQr(id) : fakeStripeQr(id));
   }
 
   cancelPayment(id: string) {

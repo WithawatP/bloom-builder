@@ -24,8 +24,10 @@ import {
   CheckoutController,
   MeOrdersController,
   MockPaymentsController,
+  MockScanController,
   StripeWebhookController,
 } from './orders.controller';
+import { PaymentQrService } from './payment-qr.service';
 import { ReservationsService } from './reservations.service';
 
 /** Checkout, orders, payment events and reservation expiry (M4, M7, docs/SPEC.md §2–§5). */
@@ -49,6 +51,7 @@ import { ReservationsService } from './reservations.service';
     MeOrdersController,
     StripeWebhookController,
     MockPaymentsController,
+    MockScanController,
     InternalController,
   ],
   providers: [
@@ -57,6 +60,7 @@ import { ReservationsService } from './reservations.service';
     OrderPaymentsService,
     OrderExpiryService,
     ReservationsService,
+    PaymentQrService,
   ],
   exports: [OrderPaymentsService, OrderExpiryService, ReservationsService, MongooseModule],
 })

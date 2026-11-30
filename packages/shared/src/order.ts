@@ -209,8 +209,6 @@ export const checkoutResponseSchema = z.object({
   orderId: objectIdSchema,
   orderNo: z.string(),
   provider: z.enum(PAYMENT_PROVIDERS),
-  /** Stripe: pass to `stripe.confirmPromptPayPayment`. null with the mock provider. */
-  clientSecret: z.string().nullable(),
   /** Mock: id for POST /payments/mock/:id/succeed|fail. null with Stripe. */
   mockPaymentId: z.string().nullable(),
   totalSatang: satangSchema,
@@ -269,6 +267,27 @@ export const orderAddressSchema = z.object({
 });
 export type OrderAddress = z.infer<typeof orderAddressSchema>;
 
+/**
+ * The PromptPay QR code of a `pending_payment` order (M7.1), shown on our own order page instead
+ * of Stripe's hosted page. Stripe's links come from the PaymentIntent's
+ * `next_action.promptpay_display_qr_code`; the api keeps the links, never the image.
+ *
+ * `testMode` (Stripe test key `sk_test_`, or the mock provider): a test QR cannot be paid from a
+ * banking app, so the web draws its own QR of `hostedInstructionsUrl` (a phone camera opens the
+ * provider's test page, which has the "simulate scan" button) and offers the same link as a button.
+ * Live: the web shows Stripe's image (`imageUrlSvg`, `imageUrlPng` to save).
+ */
+export const paymentQrSchema = z.object({
+  imageUrlPng: z.string().nullable(),
+  imageUrlSvg: z.string().nullable(),
+  /** Stripe's hosted instructions page, or the mock provider's test page on the api. */
+  hostedInstructionsUrl: z.string(),
+  /** When the QR stops working, if the provider says (Stripe usually does not). */
+  expiresAt: isoDateTimeSchema.nullable(),
+  testMode: z.boolean(),
+});
+export type PaymentQr = z.infer<typeof paymentQrSchema>;
+
 export const orderStatusEntrySchema = z.object({
   status: orderStatusSchema,
   at: isoDateTimeSchema,
@@ -295,6 +314,8 @@ export const orderSchema = z.object({
     provider: z.enum(PAYMENT_PROVIDERS),
     status: z.enum(PAYMENT_STATUSES),
     paidAt: isoDateTimeSchema.nullable(),
+    /** Only while `pending_payment`, once the provider has given one; null otherwise. */
+    qr: paymentQrSchema.nullable(),
   }),
   reservationExpiresAt: isoDateTimeSchema,
   statusHistory: z.array(orderStatusEntrySchema),
