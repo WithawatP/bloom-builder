@@ -23,8 +23,9 @@ export interface TotalBarProps {
  * DESIGN.md §6 Total bar — a game-shop capsule: peach pill with a flower chip (stem count badge),
  * "รวม ฿390", and a puffy round cart button overlapping its right end. 60px / 96px on desktop,
  * 50px / 76px on wide portrait screens, 44px / 56px on phones (M4.4, so the 3D scene gets the
- * height). "Delivery not included" is a small line under the bar at every size (M4.5). The capsule
- * keeps 16px between the price and the cart button.
+ * height). "Delivery not included" is a small line under the bar at every size (M4.5), centred on
+ * the whole bar (capsule + cart button), not on the button. The capsule keeps 16px between the
+ * price and the cart button.
  * Unavailable (empty bouquet): the capsule and button stay solid, only their icons and text turn
  * `muted`; the button is `aria-disabled` (still focusable, so the reason is reachable). The reason
  * shows under the bar, except on phones, where it is read out only and a press shows it as a toast.
@@ -50,7 +51,9 @@ export function TotalBar({
   const tone = canOrder ? 'text-ink' : 'text-muted';
 
   return (
-    <div className={cn('flex flex-col items-center desk:items-end', className)}>
+    // The bar and the line under it share one column, centred on each other at every size; the
+    // column itself is placed by BuilderView (centred on phones, at the panel's right on desktop).
+    <div className={cn('flex flex-col items-center', className)}>
       <div className="relative inline-flex items-center pt-2.5 pb-1 pr-4 md:py-[13px] desk:py-[18px] desk:pr-5">
         {/* Right padding = the part of the cart button over the capsule (40 / 60 / 76px) + 16px. */}
         <div className="flex h-11 items-center gap-2 rounded-full bg-peach py-1 pr-14 pl-1 float-md md:h-[50px] md:gap-2.5 md:pr-[76px] desk:h-[60px] desk:gap-3 desk:py-1.5 desk:pr-[92px] desk:pl-1.5">
