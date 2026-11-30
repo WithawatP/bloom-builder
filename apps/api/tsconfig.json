@@ -1,6 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // Repeated from tsconfig.base.json on purpose: Vercel's function builder (@vercel/node) reads
+    // this file raw, without following `extends`, and forces target ES2021 (no Error.cause,
+    // Array.prototype.at) when it sees none here. Node 22 supports ES2023.
+    "target": "ES2023",
+    "lib": ["ES2023"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "resolvePackageJsonExports": true,

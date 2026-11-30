@@ -23,8 +23,9 @@ import { SNAPSHOT_STORAGE, type SnapshotStorage } from '../snapshots/snapshot-st
 import { StockAllocator, StockShortageError } from '../stock/stock-allocator';
 import { User } from '../users/user.schema';
 import { OrderNumberService } from './order-number.service';
-import { OrderPaymentsService } from './order-payments.service';
+import { OrderPaymentsService, type TransitionResult } from './order-payments.service';
 import { Order } from './order.schema';
+import { ReservationsService } from './reservations.service';
 
 type CheckoutInput = z.output<typeof checkoutRequestSchema>;
 
@@ -59,6 +60,7 @@ export class CheckoutService {
     private readonly allocator: StockAllocator,
     private readonly orderNumbers: OrderNumberService,
     private readonly payments: OrderPaymentsService,
+    private readonly reservations: ReservationsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
     @Inject(SNAPSHOT_STORAGE) private readonly snapshots: SnapshotStorage,
   ) {}
@@ -130,8 +132,12 @@ export class CheckoutService {
     for (const s of input.stems) needs.set(s.flowerId, (needs.get(s.flowerId) ?? 0) + 1);
     const reservationExpiresAt = new Date(now.getTime() + RESERVATION_TTL_MINUTES * 60_000);
 
+    let released: TransitionResult[] = [];
     try {
       await this.connection.transaction(async (session) => {
+        // Expired reservations of these flowers give their stems back first (M7: no per-minute
+        // cron on Vercel); if this checkout aborts, so does the release.
+        released = await this.reservations.releaseExpiredIn(session, now, [...needs.keys()]);
         // Conflicts with an account deletion running at the same time (User.lastCheckoutAt).
         const customer = await this.users.updateOne(
           { _id: new Types.ObjectId(userId) },
@@ -194,6 +200,10 @@ export class CheckoutService {
       if (err instanceof StockShortageError) throw this.outOfStock(err, flowers);
       throw err;
     }
+    // Housekeeping for the released orders; the cron retries whatever fails here.
+    await this.reservations.afterCommit(released, now).catch((err: unknown) => {
+      this.logger.warn(`after release: ${err instanceof Error ? err.message : String(err)}`);
+    });
 
     try {
       const payment = await this.provider.createPayment({

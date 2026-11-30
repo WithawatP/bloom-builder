@@ -58,7 +58,7 @@ export function sumLastDays(
 
 /**
  * GET /admin/dashboard (docs/SPEC.md §8 Dashboard). Computed on each request — no cron, so it
- * works the same on any host (Vercel, Railway, a laptop). Calendar days are Asia/Bangkok. Sales =
+ * works the same on any host (Vercel, a laptop). Calendar days are Asia/Bangkok. Sales =
  * orders paid and later, not cancelled, counted on the day they were paid.
  */
 @Injectable()

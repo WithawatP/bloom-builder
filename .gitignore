@@ -45,3 +45,6 @@ apps/api/storage/
 
 # written by `next dev` on every start
 apps/web/AGENTS.md
+
+# Vercel CLI (vercel build / vercel link)
+.vercel/

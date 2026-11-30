@@ -3,6 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { startOfBusinessDay } from '@bloom-builder/shared';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { type Model, Types } from 'mongoose';
+import { ReservationReleaseGate } from './reservation-release.gate';
 import { SellableStockService } from './sellable-stock.service';
 import { StockLot, StockLotSchema } from './stock-lot.schema';
 
@@ -21,7 +22,7 @@ describe('SellableStockService (in-memory replica set rs0)', () => {
         MongooseModule.forRoot(replSet.getUri('sellable_stock_test')),
         MongooseModule.forFeature([{ name: StockLot.name, schema: StockLotSchema }]),
       ],
-      providers: [SellableStockService],
+      providers: [SellableStockService, ReservationReleaseGate, ReservationReleaseGate],
     }).compile();
     service = moduleRef.get(SellableStockService);
     lots = moduleRef.get<Model<StockLot>>(getModelToken(StockLot.name));

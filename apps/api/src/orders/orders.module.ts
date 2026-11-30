@@ -8,6 +8,7 @@ import { SnapshotsModule } from '../snapshots/snapshots.module';
 import { StockModule } from '../stock/stock.module';
 import { UsersModule } from '../users/users.module';
 import { CheckoutService } from './checkout.service';
+import { InternalController } from './internal.controller';
 import { OrderExpiryService } from './order-expiry.service';
 import { OrderNumberService } from './order-number.service';
 import { OrderPaymentsService } from './order-payments.service';
@@ -25,8 +26,9 @@ import {
   MockPaymentsController,
   StripeWebhookController,
 } from './orders.controller';
+import { ReservationsService } from './reservations.service';
 
-/** Checkout, orders, payment events and reservation expiry (M4, docs/SPEC.md §2–§5). */
+/** Checkout, orders, payment events and reservation expiry (M4, M7, docs/SPEC.md §2–§5). */
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -47,8 +49,15 @@ import {
     MeOrdersController,
     StripeWebhookController,
     MockPaymentsController,
+    InternalController,
   ],
-  providers: [CheckoutService, OrderNumberService, OrderPaymentsService, OrderExpiryService],
-  exports: [OrderPaymentsService, OrderExpiryService, MongooseModule],
+  providers: [
+    CheckoutService,
+    OrderNumberService,
+    OrderPaymentsService,
+    OrderExpiryService,
+    ReservationsService,
+  ],
+  exports: [OrderPaymentsService, OrderExpiryService, ReservationsService, MongooseModule],
 })
 export class OrdersModule {}

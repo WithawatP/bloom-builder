@@ -24,7 +24,7 @@
 | Role | `customer`, `admin` |
 | Payment | Stripe **test mode จริง** + webhook, มีโหมด mock สำรอง |
 | 3D | ลูกค้าหมุน/ซูมได้ จัดดอกด้วยการสลับช่อง (ลาก/แตะ), ต้องมีรูป snapshot ใน order + admin |
-| Deploy | Vercel (web) + Railway/Render (api) + MongoDB Atlas |
+| Deploy | (M7) **Vercel 2 โปรเจกต์ใน repo เดียว**: web (`apps/web`) + api (`apps/api`, NestJS เป็น Vercel Function) + MongoDB Atlas · web proxy `/api/*` → api (cookie first-party) · ขั้นตอนใน `docs/DEPLOY.md` |
 | ภาษา | ไทย + อังกฤษ |
 | 3D assets | สร้างใน **Blender ผ่าน blender-mcp** (ฟรี) |
 | ชื่อร้าน | (M5.4) **manydokk** (เดิม laidokk) (ตัวเล็กทั้งหมด ไทยและอังกฤษใช้เหมือนกัน) = `BRAND_NAME` ใน `packages/shared/src/constants.ts` · ไฟล์แปลใช้ตัวแปร `{brand}` (เติมครั้งเดียวใน `apps/web/i18n/request.ts`) · อีเมล (หัวเรื่อง เนื้อหา ชื่อผู้ส่ง) ใช้ค่าเดียวกัน ไม่มี env ชื่อผู้ส่ง · ชื่อภายในคงเดิม: package `@bloom-builder/*`, database `bloom-builder-*`, cookie `bb_refresh`, key `bb_*` ใน storage, prefix เลข order `BB-`, ชื่อ repo/โฟลเดอร์ · โลโก้ (ดอก low-poly ในวงกลม cloud) ไม่มีตัวอักษรจึงคงเดิม |
@@ -207,6 +207,8 @@ rateLimits   { _id: '<rule>:<subject>', count, resetAt }   // TTL ที่ rese
 4. บันทึก `lotAllocations` ลง order (เพื่อคืนเข้าล็อตเดิมได้)
 
 **การคืนสต็อก**: เมื่อ webhook `payment_intent.payment_failed` / `canceled` หรือ cron (ทุก 1 นาที) เจอ order `pending_payment` ที่เลย `reservationExpiresAt` → คืนตาม `lotAllocations` + ยกเลิก PaymentIntent
+- **(M7) ปล่อยแบบ lazy** (Vercel Hobby ไม่มี cron ทุกนาที): ก่อนอ่านสต็อกทุกครั้ง (`SellableStockService` → catalog, preset, dashboard + ตารางดอก/ล็อตในหลังร้าน ผ่าน `ReservationReleaseGate`) และ **ใน transaction ของ checkout ก่อนตัดสต็อก** (เฉพาะ order ที่ถือดอกชนิดเดียวกัน) → order ที่เลยเวลาเป็น `expired` + คืนสต็อก โดยไม่ถาม Stripe ใน transaction · PaymentIntent ที่ยังเปิดอยู่ถูกยกเลิกหลัง commit (`payment.providerCancelPending` ค้างไว้ถ้า Stripe ไม่ตอบ) · ถ้าจ่ายสำเร็จไปแล้ว = จ่ายหลังหมดเวลา (`manual_required`) เหมือน webhook มาช้า · checkout ที่ abort ทำให้การปล่อยย้อนกลับด้วย (อ่านครั้งต่อไปปล่อยใหม่)
+- **(M7) cron ภายนอก**: `POST /internal/expire-reservations` + `Authorization: Bearer <CRON_SECRET>` (cron-job.org ทุก 5 นาที) = รอบ expiry เต็ม (ยกเลิก PaymentIntent ก่อน แล้ว expire) + ยกเลิก PaymentIntent ที่ค้างจาก lazy release · secret ผิด/ไม่มี → 401 · ไม่ตั้ง `CRON_SECRET` → 404 · api ที่รันค้าง (`pnpm dev`) ยังมี cron ในตัวทุก 1 นาที ส่วนบน Vercel (`src/serverless.ts`) หยุด cron ในตัว
 
 **Sold Out**: สต็อกที่ขายได้ = 0 → การ์ดดอกใน picker เป็นสีเทา + ป้าย Sold Out กดไม่ได้ · เหลือน้อยกว่าที่ช่อต้องใช้ → แสดง "เหลือ n"
 
@@ -246,7 +248,7 @@ total = Σ(pricePerStem) + paper.price + ribbon.price + 100฿ + deliveryZone.fe
 [web] /account/orders/:id poll GET /me/orders/:id ทุก 2 วิ จนสถานะเปลี่ยน → "สั่งซื้อสำเร็จ" / "หมดเวลา"
 ```
 - field ที่ api ไม่ได้อ่าน (เช่นราคาที่ web คำนวณ) ถูกตัดทิ้ง ไม่ถูกใช้
-- Cron ทุก 1 นาที: `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
+- Cron ทุก 1 นาที (api ที่รันค้าง; บน Vercel = lazy release + cron ภายนอกทุก 5 นาที ดู §3): `pending_payment` ที่เลย `reservationExpiresAt` → ยกเลิก PaymentIntent → `expired` + คืนสต็อกเข้าล็อตเดิม (ถ้า Stripe บอกว่าจ่ายสำเร็จไปแล้ว → `paid` แทน) · ทุกการเปลี่ยนสถานะเป็น conditional update บน `status` ใน transaction จึงรันซ้ำ/ชนกับ webhook ได้ปลอดภัย
 - จ่ายสำเร็จหลัง order หมดเวลาแล้ว (กรณีแข่งกันพอดี) → order ยังเป็น `expired` แต่ `payment.status = succeeded` + `payment.refundStatus = manual_required` (M5: ป้าย "จ่ายหลังหมดเวลา · ต้องคืนเงิน" ในหลังร้าน กรองด้วย `?needsRefund=true`) + log
 - webhook ต้อง **idempotent** (เก็บ event id ที่ประมวลผลแล้ว)
 - **Stripe.js โหลดเฉพาะหน้าชำระเงินของ order ที่ provider = `stripe`** (M4.3): `apps/web/lib/checkout/stripe.ts` เป็นที่เดียวที่แตะ `@stripe/stripe-js` — import แค่ type และ dynamic import `@stripe/stripe-js/pure` ตอนเรียก `loadStripeJs()` (entry หลักของแพ็กเกจแทรกสคริปต์ทันทีที่ import จึงห้ามใช้) · หน้าจ่ายเงินเริ่มโหลดตอนแสดงปุ่ม "จ่ายด้วยพร้อมเพย์" (ปุ่มรอจนพร้อม) · หน้าอื่นทั้งหมด (หน้าแรก, builder, checkout, order แบบ mock) ไม่มี request ไป js.stripe.com · โหลดไม่สำเร็จ (ไม่มี key, ถูกบล็อก, offline) → ข้อความ `Payment.stripe.loadFailed` (th/en) + ปุ่ม "ลองโหลดอีกครั้ง" ไม่ throw ออก console · เทส: `lib/checkout/stripe.test.ts` (loader + ห้ามไฟล์อื่น import แพ็กเกจ), `PaymentPanel.test.tsx`, e2e `stripe-js.spec.ts`
@@ -545,7 +547,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | M6.4 | Scene polish: review pack (`pnpm shots`), แสง studio + Neutral tone mapping, ใบแซมแทนใบไม้ประดับ, กระดาษ/โบว์ faceted · รอบ 2: ช่อใหญ่ 2-3-1, เงา real-time ในช่อ, เมฆ `cloud.glb` + เงาพื้น, พื้นรองต่ำลง, โบว์เขียว, seed ใบแซมต่อช่อง | ทีม 3D + Assets | ✅ เสร็จ (merge แล้ว) |
 | M6.5 | โมเดล 3D ทุกดอก + ดอกใหม่ (Blender ผ่าน blender-mcp): ดอกใหม่ 4 ชนิดใน catalog (กุหลาบขาว ทานตะวัน คาร์เนชั่น ยิปโซ, ราคา/สีใน `docs/catalog-sources.md`), โมเดล 8 ชนิด + ไฟล์มี version, โหลดเฉพาะดอกที่ใช้, รูปการ์ดจากโมเดล, hero ใหม่ · รอบ 2: คาร์เนชั่น/ลิลลี่/กุหลาบ/พีโอนีตามรูปอ้างอิง, ทานตะวัน × 1.15 (`HEAD_SCALE`), ก้านชิ้นเดียวทุกดอก (ทุกไฟล์ v2) · รอบ 3: ลิลลี่กลีบยาวขึ้น ไม่สมมาตร หัว × 1.1 · รอบ 4: ลิลลี่กลีบหน้าไม่ตก คอดอกปิด (`flower_lily.v4`) | ทีม Assets | ✅ เสร็จ (merge แล้ว) |
 | M5.3 | Clean code + แก้ปัญหาค้างก่อน deploy: refresh grace (#4), Playwright หลาย worker (#5, #10), seed ไม่ต้องมี Brevo (#6), CLS = 0 (#7), ลบบัญชีพร้อม checkout (#8), prefetch หลังฉากวาด, component กลางใน `components/ui`, แยกไฟล์ยาว, ตัดคอมเมนต์ "ทำอะไร" · hero เดสก์ท็อป (#11) | session เดียว | ✅ เสร็จ (merge แล้ว) |
-| M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo | session เดียว | ⬜ ยังไม่เริ่ม |
+| M7 | Seed data, Playwright e2e, deploy, README + บัญชี demo · **ช่วง 1** (`feat/m7-deploy`): เตรียม Vercel 2 โปรเจกต์ (api serverless, web proxy `/api` + cookie first-party), lazy release + `/internal/expire-reservations`, `seed:prod`, env production เข้มงวด, `docs/DEPLOY.md` | session เดียว | 🟡 ช่วง 1 รอรีวิว (ยังไม่ deploy จริง) |
 
 **ลำดับต่อจากนี้**: M7 deploy + Stripe (#3)
 
@@ -558,7 +560,7 @@ DELETE /admin/team/members/:id               # 400 ADMIN_SELF_REMOVE · 403 OWNE
 | ส่วน | ที่ | หมายเหตุ |
 |---|---|---|
 | web | Vercel | |
-| api | Railway หรือ Render | webhook ต้องมี URL สาธารณะ; Render แผนฟรีมี cold start (Stripe retry webhook ให้อยู่แล้ว) |
+| api | Vercel (โปรเจกต์ที่ 2, M7) | NestJS เป็น Vercel Function (`apps/api/api/index.mjs` → `dist/serverless/index.mjs`, ES module: Nest app + pool Mongo ใช้ซ้ำข้าม invocation) · region `sin1` · webhook Stripe เรียก api ตรง · ไม่มี cron ในตัว → lazy release + cron-job.org (§3) · `NODEJS_HELPERS=0` (raw body ของ webhook) |
 | db | MongoDB Atlas | ใช้ทั้ง dev และ prod · cluster เดียว แยก database ต่อ environment · รองรับ transaction |
 | รูป | Vercel Blob | snapshot ช่อ (store แบบ public) · Hobby: advanced ops 2,000/เดือน → 1 ครั้งต่อ checkout |
 | อีเมล | Brevo (transactional API) | (M5.2) ใช้ทั้ง dev และ production (dev ส่งอีเมลจริงเข้ากล่องจริง นับรวมโควตาเดียวกัน) · **แผนฟรี 300 ฉบับ/วัน** (รวมทุกชนิด ไม่สะสมข้ามวัน ไม่จำกัดเวลา ไม่ต้องใช้บัตร) — ตรวจ 24 พ.ย. 2026 จาก [Brevo Help: About Brevo's pricing plans](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) · เกินแล้ว transactional ค้างคิว retry ได้ราว 1,000 ฉบับ ที่เหลือไม่ถูกส่ง · ผู้ส่ง = Gmail ที่ยืนยันใน Brevo (ไม่มีโดเมนของตัวเอง ไม่มี SPF/DKIM ของโดเมนเรา → อีเมลอาจเข้า spam) · rate limit ต่ออีเมล (1/นาที 5/ชม.) กันโควตาหมด |
@@ -576,10 +578,17 @@ BREVO_API_KEY=xkeysib-...        EMAIL_FROM=<gmail ที่ยืนยัน�
                                  # NODE_ENV=test (jest, Playwright) เท่านั้นที่ใช้ TestOutbox ในหน่วยความจำแทน (ไม่ส่งจริง ไม่พิมพ์ลง terminal) + GET /dev/outbox · เลือกผ่าน env อื่นไม่ได้
 OWNER_EMAIL=                     # (M5.2) บังคับ (ยกเว้น NODE_ENV=test) · บัญชีนี้เป็น admin ถาวร (§2 อีเมลและทีม)
 RATE_LIMITS=on                   # off ได้เฉพาะเทส (Playwright api, jest) · production ห้าม off
+WEB_PROXY_PATH=/api              # (M7) web proxy api ที่ path นี้ → cookie bb_refresh: Secure, SameSite=Lax, Path=/api/auth · ว่าง (dev) = เรียกตรง, Path=/auth
+PROXY_SECRET=                    # (M7) ค่าเดียวกับของ web · เชื่อ x-bb-client-ip (IP ลูกค้าจาก proxy) เฉพาะเมื่อ x-bb-proxy-secret ตรง
+CRON_SECRET=                     # (M7) Authorization: Bearer ของ POST /internal/expire-reservations · ว่าง = 404
 # web
-NEXT_PUBLIC_API_URL=
+NEXT_PUBLIC_API_URL=             # dev: http://localhost:4000 · production: /api
+API_ORIGIN=                      # (M7) production: URL ของ api (proxy.ts อ่านตอน runtime) · ว่าง = /api/* ตอบ 404
+PROXY_SECRET=                    # (M7) ค่าเดียวกับ api
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_
 ```
+
+**production (M7)**: api ไม่บูตถ้าขาดค่าใดค่าหนึ่ง (บอกทุกตัวในข้อความเดียว): `CRON_SECRET`, `PROXY_SECRET`, `WEB_PROXY_PATH`, `WEB_ORIGIN` แบบ https, `MONGODB_URI` ที่ชื่อ database ลงท้าย `-prod`, Stripe 2 key (ปฏิเสธ `mock`), `BLOB_READ_WRITE_TOKEN`, Brevo (`xkeysib-`) + `EMAIL_FROM`, `OWNER_EMAIL`, และ `NODEJS_HELPERS=0` เมื่อรันบน Vercel · secret ทุกตัวต้อง ≥ 32 ตัว ไม่ใช่ค่า dev/placeholder ดูสุ่ม (ตัวอักษรต่างกัน ≥ 12) และไม่ซ้ำกัน · รายชื่อ env ของแต่ละโปรเจกต์ + checklist อยู่ใน `docs/DEPLOY.md`
 
 **ย้าย database (M5.2)**: `pnpm --filter api db:copy -- --from=<db> --to=<db>` (`src/scripts/db-copy.ts`) คัดลอกทุก collection + index + view ไปยัง database ที่ยังว่างบน cluster เดียวกับ `MONGODB_URI` แล้วเทียบจำนวนเอกสารและชื่อ index ทุก collection · ต้นทางอ่านอย่างเดียว ไม่ลบ · ปลายทางมีเอกสารอยู่แล้ว = หยุดก่อนเขียน · ไม่เขียนลง database ที่ชื่อมี prod · ใช้ย้าย dev จาก `bloom-builder` → `bloom-builder-dev` (database เดิมยังเก็บไว้จนกว่าจะสั่งลบ)
 
@@ -588,5 +597,7 @@ NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_
 **ทดสอบความเร็วจริงบนโทรศัพท์ (M4.3)**: `pnpm preview:lan` (`scripts/preview-lan.mjs`, ใช้ `scripts/lan.mjs` ร่วมกับ dev:lan — หา IP และ env ชุดเดียวกัน) → `pnpm build` (turbo: shared → web `next build` + api `nest build`) พร้อม env LAN แล้ว start web (`next start`) + api (`node dist/main`) คู่กัน · `NEXT_PUBLIC_API_SAME_HOST_PORT` และ `NEXT_PUBLIC_API_URL` ถูกฝังใน bundle ตอน build จึงอยู่ใน `env` ของ task build ใน `turbo.json` (hash ต่างกัน: `pnpm build` ปกติไม่ใช้ cache ของ preview และกลับกัน · build ซ้ำโดยไม่แก้โค้ด = cache hit ไม่กี่วินาที) · api ใช้ `NODE_ENV` จาก `apps/api/.env` (development: cookie ไม่ Secure บน http, mock payment ใช้ได้) ส่วน web รันแบบ production · พอร์ต 3000/4000 เหมือน dev — ถ้าพอร์ตไม่ว่างจะหยุดพร้อมบอกวิธีแก้ · รันคู่กับ `pnpm dev` ได้ด้วย `PREVIEW_WEB_PORT=3100 PREVIEW_API_PORT=4100` · ฝั่งใดฝั่งหนึ่งตาย อีกฝั่งหยุดตาม (Windows: `taskkill /T` ทั้ง process tree)
 
 **Seed**: ดอกไม้ 12 ชนิด + ล็อตหลายวันที่ (มีทั้งใกล้หมดอายุและหมดแล้ว — ลิลลี่ตั้งใจให้หมด), กระดาษ 8 สี, โบว์ 7 สี, เขตส่ง 2 จังหวัด, admin 1 บัญชี, ลูกค้า demo 1 บัญชี (ไม่มี Preset) · order ตัวอย่างมาจาก `--demo-orders`
+
+**Seed production (M7)**: `MONGODB_URI=<prod uri> pnpm --filter api seed:prod -- --confirm-production` (`src/seed/production-seed.ts`) ใส่เฉพาะ catalog ชุดเดียวกับ seed (ดอก + ล็อตของ seed, กระดาษ, โบว์, เขตส่ง) ผ่าน `seedCatalog` · **ไม่สร้างบัญชี admin/ลูกค้าตัวอย่าง ไม่มี demo order** (เจ้าของสมัครด้วย `OWNER_EMAIL` แล้วได้ admin เอง) · ปฏิเสธก่อนเขียนเอกสารใด ๆ ถ้าชื่อ DB ไม่ลงท้าย `-prod` หรือไม่ได้ส่ง `--confirm-production` · ไม่รับ `--demo-orders` / `--reset-catalog` · รันซ้ำไม่เพิ่มอะไร · ล็อตนับจากวันที่รัน (ล็อตใหม่หมดอายุ +7 วัน) หลังจากนั้นเติมล็อตในหลังร้าน (`restock` ไม่รันบน production)
 
 **ล็อตของ seed และ restock (M4.4)**: seed นับวันที่ของล็อตจากวันที่รัน (Asia/Bangkok) · ทุกดอกที่ขายได้ (ยกเว้นลิลลี่ที่ตั้งใจให้หมด) มี **ล็อตเก่า** (รับเข้า 2 วันก่อน หมดอายุ +3 วัน) + **ล็อตใหม่** (รับเข้าวันนี้ หมดอายุ +7 วัน) ให้เห็น FIFO ข้ามล็อต และล็อตที่หมดอายุเมื่อวานแต่ยังเหลือดอก (ต้องไม่ถูกขาย) · ล็อตเขียนตอน insert ครั้งแรกเท่านั้น DB ที่ seed ไว้นานแล้วจึงใช้ `pnpm --filter api restock` เติมแทน: **dev/test เท่านั้น** (ไม่รันเมื่อ `NODE_ENV=production` หรือชื่อ DB มีคำว่า prod) · ดอกที่ seed เป็นเจ้าของ (ยกเว้นลิลลี่ ดอกที่ถูกลบหรือปิดขาย) ที่มีดอกซึ่งยังขายได้ในวัน `--until` (ค่าเริ่มต้น วันนี้ +7) น้อยกว่า `--qty` (ค่าเริ่มต้น 30) ได้ล็อตใหม่ 1 ล็อต (รับเข้าตอนนี้ หมดอายุวัน `--until`, note `[restock] <slug> <วันที่>`) เท่าส่วนที่ขาด · ถ้ายังพอจะไม่เติม รันซ้ำจึงไม่เพิ่มอะไร · ไม่แก้ล็อตเดิม · พิมพ์ตารางคงเหลือต่อดอก (ขายได้ในวัน until / ขายได้พรุ่งนี้)

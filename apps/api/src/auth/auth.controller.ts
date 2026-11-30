@@ -26,6 +26,7 @@ import {
   clearRefreshCookie,
   readRefreshCookie,
   REFRESH_COOKIE,
+  type RefreshCookieEnv,
   setRefreshCookie,
 } from './refresh-cookie';
 
@@ -42,12 +43,15 @@ export class AuthController {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  private get nodeEnv() {
-    return this.config.get('NODE_ENV', { infer: true });
+  private get cookieEnv(): RefreshCookieEnv {
+    return {
+      NODE_ENV: this.config.get('NODE_ENV', { infer: true }),
+      WEB_PROXY_PATH: this.config.get('WEB_PROXY_PATH', { infer: true }),
+    };
   }
 
   private respond(res: Response, result: AuthResult): AuthResponse {
-    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt, this.nodeEnv);
+    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt, this.cookieEnv);
     return result.body;
   }
 
@@ -159,7 +163,7 @@ export class AuthController {
     try {
       return this.respond(res, await this.auth.refresh(readRefreshCookie(req)));
     } catch (err) {
-      clearRefreshCookie(res, this.nodeEnv);
+      clearRefreshCookie(res, this.cookieEnv);
       throw err;
     }
   }
@@ -170,6 +174,6 @@ export class AuthController {
   @ApiCookieAuth(REFRESH_COOKIE)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.auth.logout(readRefreshCookie(req));
-    clearRefreshCookie(res, this.nodeEnv);
+    clearRefreshCookie(res, this.cookieEnv);
   }
 }

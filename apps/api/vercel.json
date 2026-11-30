@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "MONGOMS_DISABLE_POSTINSTALL=1 pnpm install --frozen-lockfile",
+  "buildCommand": "cd ../.. && node scripts/check-platform-env.mjs api#build && TURBO_PLATFORM_ENV_DISABLED=1 pnpm exec turbo run build --filter=api",
+  "outputDirectory": "public",
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.mjs": { "maxDuration": 30 }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+}

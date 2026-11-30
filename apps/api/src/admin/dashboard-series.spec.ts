@@ -4,6 +4,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { type Model, Types } from 'mongoose';
 import { Flower, FlowerSchema } from '../flowers/flower.schema';
 import { Order, OrderSchema } from '../orders/order.schema';
+import { ReservationReleaseGate } from '../stock/reservation-release.gate';
 import { SellableStockService } from '../stock/sellable-stock.service';
 import { StockLot, StockLotSchema } from '../stock/stock-lot.schema';
 import { User, UserSchema } from '../users/user.schema';
@@ -33,7 +34,7 @@ describe('dashboard daily series', () => {
           { name: StockLot.name, schema: StockLotSchema },
         ]),
       ],
-      providers: [DashboardService, SellableStockService],
+      providers: [DashboardService, SellableStockService, ReservationReleaseGate],
     }).compile();
     service = moduleRef.get(DashboardService);
     orders = moduleRef.get(getModelToken(Order.name));

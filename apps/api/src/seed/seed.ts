@@ -51,18 +51,21 @@ export interface SeedOptions {
   resetCatalog?: boolean;
 }
 
-export interface SeedSummary {
+export interface CatalogSeedSummary {
   flowers: number;
   lots: number;
   options: number;
   deliveryZones: number;
-  users: number;
   /** Documents created by this run (0 on a re-run). */
   inserted: number;
   /** Seed-owned catalog documents removed by `resetCatalog`. */
   removed: number;
   /** Retired seed options switched off by this run (e.g. the olive ribbon, replaced by green). */
   retired: number;
+}
+
+export interface SeedSummary extends CatalogSeedSummary {
+  users: number;
 }
 
 const SEED_LOT_NOTE = (slug: string, n: number) => `[seed] ${slug} #${n}`;
@@ -79,14 +82,26 @@ const SEED_LOT_NOTE = (slug: string, n: number) => `[seed] ${slug} #${n}`;
 export async function runSeed(
   app: INestApplicationContext,
   env: SeedEnv,
-  { now = new Date(), resetCatalog = false }: SeedOptions = {},
+  options: SeedOptions = {},
 ): Promise<SeedSummary> {
+  const catalog = await seedCatalog(app, options);
+  const accounts = await seedDemoAccounts(app, env);
+  return { ...catalog, users: accounts.users, inserted: catalog.inserted + accounts.inserted };
+}
+
+/**
+ * The shop's catalog only — flowers with their seed lots, papers, ribbons and delivery zones; no
+ * accounts, no orders. The development seed (runSeed) and the production seed (M7,
+ * production-seed.ts) share it.
+ */
+export async function seedCatalog(
+  app: INestApplicationContext,
+  { now = new Date(), resetCatalog = false }: SeedOptions = {},
+): Promise<CatalogSeedSummary> {
   const flowers = app.get<Model<Flower>>(getModelToken(Flower.name));
   const lots = app.get<Model<StockLot>>(getModelToken(StockLot.name));
   const options = app.get<Model<Option>>(getModelToken(Option.name));
   const zones = app.get<Model<DeliveryZone>>(getModelToken(DeliveryZone.name));
-  const users = app.get<Model<User>>(getModelToken(User.name));
-  const passwords = app.get(PasswordService);
 
   let inserted = 0;
   const count = (res: { upsertedCount?: number }) => {
@@ -176,6 +191,35 @@ export async function runSeed(
     );
   }
 
+  const [flowerCount, lotCount, optionCount, zoneCount] = await Promise.all([
+    flowers.countDocuments({ slug: { $in: SEED_FLOWERS.map((f) => f.slug) } }),
+    lots.countDocuments({ note: /^\[seed\] / }),
+    options.countDocuments(),
+    zones.countDocuments(),
+  ]);
+  return {
+    flowers: flowerCount,
+    lots: lotCount,
+    options: optionCount,
+    deliveryZones: zoneCount,
+    inserted,
+    removed,
+    retired,
+  };
+}
+
+/** The demo admin and customer from SEED_* (development and test databases only). */
+async function seedDemoAccounts(
+  app: INestApplicationContext,
+  env: SeedEnv,
+): Promise<{ users: number; inserted: number }> {
+  const users = app.get<Model<User>>(getModelToken(User.name));
+  const passwords = app.get(PasswordService);
+  let inserted = 0;
+  const count = (res: { upsertedCount?: number }) => {
+    inserted += res.upsertedCount ?? 0;
+  };
+
   const accounts = [
     {
       email: env.SEED_ADMIN_EMAIL,
@@ -224,21 +268,6 @@ export async function runSeed(
     [{ $set: { adminSince: '$createdAt' } }],
   );
 
-  const [flowerCount, lotCount, optionCount, zoneCount, userCount] = await Promise.all([
-    flowers.countDocuments({ slug: { $in: SEED_FLOWERS.map((f) => f.slug) } }),
-    lots.countDocuments({ note: /^\[seed\] / }),
-    options.countDocuments(),
-    zones.countDocuments(),
-    users.countDocuments({ email: { $in: accounts.map((a) => a.email) } }),
-  ]);
-  return {
-    flowers: flowerCount,
-    lots: lotCount,
-    options: optionCount,
-    deliveryZones: zoneCount,
-    users: userCount,
-    inserted,
-    removed,
-    retired,
-  };
+  const userCount = await users.countDocuments({ email: { $in: accounts.map((a) => a.email) } });
+  return { users: userCount, inserted };
 }

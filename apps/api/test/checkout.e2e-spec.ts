@@ -17,11 +17,7 @@ import { Types } from 'mongoose';
 import Stripe from 'stripe';
 import request from 'supertest';
 import { OrderExpiryService } from '../src/orders/order-expiry.service';
-import {
-  type CancelResult,
-  PAYMENT_PROVIDER,
-  type PaymentProvider,
-} from '../src/payments/payment-provider';
+import { PAYMENT_PROVIDER } from '../src/payments/payment-provider';
 import { readSeedEnv, runSeed } from '../src/seed/seed';
 import {
   closeTestApp,
@@ -30,59 +26,9 @@ import {
   type SignedIn,
   type TestContext,
 } from './utils/test-app';
+import { bangkokAddress, FakeProvider, png } from './utils/checkout-fixtures';
 
 const WEBHOOK_SECRET = 'whsec_e2e_test_secret';
-
-/** Switchable stand-in for Stripe/mock: no network, records cancellations. */
-class FakeProvider implements PaymentProvider {
-  name: 'mock' | 'stripe' = 'mock';
-  failNext = false;
-  cancelResult: CancelResult = 'canceled';
-  cancelled: string[] = [];
-  private n = 0;
-
-  createPayment() {
-    if (this.failNext) {
-      this.failNext = false;
-      return Promise.reject(new Error('provider down'));
-    }
-    this.n += 1;
-    return Promise.resolve(
-      this.name === 'mock'
-        ? { paymentIntentId: `mock_${this.n.toString(16).padStart(24, '0')}`, clientSecret: null }
-        : { paymentIntentId: `pi_test_${this.n}`, clientSecret: `pi_test_${this.n}_secret_x` },
-    );
-  }
-
-  cancelPayment(id: string) {
-    this.cancelled.push(id);
-    return Promise.resolve(this.cancelResult);
-  }
-}
-
-/** A minimal PNG: signature + IHDR with the given size (the api only reads the header). */
-function png(width = 800, height = 800): string {
-  const buf = Buffer.alloc(33);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
-  buf.writeUInt32BE(13, 8);
-  buf.write('IHDR', 12, 'latin1');
-  buf.writeUInt32BE(width, 16);
-  buf.writeUInt32BE(height, 20);
-  buf.writeUInt8(8, 24);
-  buf.writeUInt8(6, 25);
-  return `data:image/png;base64,${buf.toString('base64')}`;
-}
-
-const bangkokAddress = {
-  label: 'บ้าน',
-  recipientName: 'สมชาย ใจดี',
-  recipientPhone: '0812345678',
-  line1: '99/1 ซอยสุขุมวิท 21',
-  subdistrict: 'แขวงคลองเตยเหนือ',
-  district: 'เขตวัฒนา',
-  province: 'bangkok',
-  postcode: '10110',
-};
 
 describe('checkout, payments and orders (e2e)', () => {
   let ctx: TestContext;

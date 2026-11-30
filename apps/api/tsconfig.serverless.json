@@ -1,0 +1,16 @@
+{
+  // Step 1 of the Vercel function build (scripts/build-serverless.mjs): the same compile as
+  // `nest build` (decorator metadata included) but with ES module syntax, so the bundle imports
+  // the ESM-only @nestjs/* packages with `import` instead of `require()` (ERR_REQUIRE_ESM on Vercel).
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "outDir": "./dist/.serverless-esm",
+    "declaration": false,
+    "sourceMap": false,
+    "incremental": false
+  },
+  "include": [],
+  "files": ["src/serverless.ts"]
+}

@@ -12,6 +12,7 @@ import {
   todayInBusinessTz,
 } from '@bloom-builder/shared';
 import type { Model, Types } from 'mongoose';
+import { ReservationReleaseGate } from './reservation-release.gate';
 import { StockLot } from './stock-lot.schema';
 
 const EMPTY: AdminFlowerStock = {
@@ -29,9 +30,13 @@ const EMPTY: AdminFlowerStock = {
  */
 @Injectable()
 export class FlowerStockService {
-  constructor(@InjectModel(StockLot.name) private readonly lots: Model<StockLot>) {}
+  constructor(
+    @InjectModel(StockLot.name) private readonly lots: Model<StockLot>,
+    private readonly gate: ReservationReleaseGate,
+  ) {}
 
   async figures(now: Date = new Date()): Promise<Map<string, AdminFlowerStock>> {
+    await this.gate.beforeStockRead();
     const today = todayInBusinessTz(now);
     const tomorrow = startOfBusinessDay(catalogStockDate(now));
     const todayStart = startOfBusinessDay(today);

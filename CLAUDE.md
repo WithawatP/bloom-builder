@@ -25,6 +25,7 @@ pnpm format                   # prettier (format:check in CI)
 pnpm --filter api restock     # dev/test: seed flowers sellable until today + 7 (--until=, --qty=)
 pnpm --filter api seed -- --demo-orders   # test DB: demo customers + 30 days of orders (back office); other DBs need --confirm-dev-database
 pnpm --filter api cleanup:demo            # remove demo orders/customers, held stems back to their lots (--dry-run to count)
+MONGODB_URI=<prod uri> pnpm --filter api seed:prod -- --confirm-production   # production catalog only (no accounts/orders); refuses unless the DB name ends in -prod
 pnpm --filter api db:copy -- --from=<db> --to=<db>   # copy every collection + index into an empty database, then compare counts (never prod)
 SCREENS=1 pnpm --filter web e2e screens   # review pack → docs/review/<branch>/screens/ (-g home|presets|checkout|admin); screens-m52|screens-m54|screens-polish for those milestones
 SCREENS=1 TAG=before pnpm --filter web e2e screens-m53 --project=desktop   # every page at 375/1440 with recorded api answers; TAG=after replays them, then:
@@ -34,6 +35,7 @@ pnpm --filter web hero:stills             # redraw public/hero/*.webp after a mo
 pnpm --filter web scene:time -- 5         # empty-builder time to first full draw on a phone profile (production build running)
 pnpm --filter web check:dev-pages        # production build: /[locale]/dev/sounds answers 404 and is not bundled
 stripe listen --forward-to localhost:4000/webhooks/stripe
+pnpm --filter api smoke:serverless       # the Vercel function as deployed: nft-traced copy outside the repo, Vercel's ESM→CJS rewrite, Node 22 + --no-experimental-require-module: /health 200 (also in pnpm test)
 ```
 
 **Phones on `next dev`:** two quick reloads on an iPhone can leave a page un-hydrated (stuck skeleton or a white screen); one more reload clears it. This is the dev server, not the app — production (`pnpm preview:lan`) does not do it. Do not fix it; reproduce on `preview:lan` before treating a phone symptom as a bug.
