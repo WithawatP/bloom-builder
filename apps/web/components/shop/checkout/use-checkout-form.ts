@@ -205,12 +205,7 @@ export function useCheckoutForm(catalog: CatalogResponse, draft: CheckoutDraft |
     };
     try {
       const res = await checkout.mutateAsync(body);
-      checkoutSession.setPayment({
-        orderId: res.orderId,
-        provider: res.provider,
-        clientSecret: res.clientSecret,
-        mockPaymentId: res.mockPaymentId,
-      });
+      checkoutSession.setPayment({ orderId: res.orderId, provider: res.provider });
       // The api created the order (M5.4): celebrate once for it; the petals keep falling over
       // the payment page. An error never gets here.
       celebrate('ordered', { once: `ordered:${res.orderId}` });

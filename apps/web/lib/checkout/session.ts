@@ -13,11 +13,11 @@ export interface CheckoutDraft {
   sourcePresetId?: string;
 }
 
-/** The payment in progress: what the payment screen needs that GET /me/orders/:id does not give. */
-export type PendingPayment = Pick<
-  CheckoutResponse,
-  'orderId' | 'provider' | 'clientSecret' | 'mockPaymentId'
->;
+/**
+ * The order just checked out from this tab: its page celebrates and empties the builder once it is
+ * paid. The QR itself comes with the order (GET /me/orders/:id, M7.1).
+ */
+export type PendingPayment = Pick<CheckoutResponse, 'orderId' | 'provider'>;
 
 function read<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;

@@ -5,9 +5,10 @@ import { signUp } from './accounts';
 import { type Lane, laneFlower } from './lanes';
 import { chooseOption } from './select';
 
-// The checkout flow shared by checkout.spec.ts and stripe-js.spec.ts (a helper module, not a spec,
+// The checkout flow shared by checkout.spec.ts and celebrate.spec.ts (a helper module, not a spec,
 // so importing it does not register tests twice): a fresh customer with a default address arranges
-// two stems in the builder; then Order → checkout → the mock payment screen.
+// two stems in the builder; then Order → checkout → the payment screen with the mock provider's
+// test QR (M7.1), settled from the test page its "simulate the scan" link opens.
 
 const address = {
   label: 'Home',
@@ -72,8 +73,30 @@ export async function signUpAndArrange(
 }
 
 /**
- * Order → checkout (with the missing-slot check) → pay → the mock payment screen, then settle it
- * (`outcome` null: stay on the payment screen). Returns the order id.
+ * Test mode (M7.1): "simulate the scan" opens the provider's test page in a new tab — the api's
+ * mock page here, Stripe's hosted page in Stripe test mode — whose button settles the payment.
+ * The order page in the first tab is left as it is (it polls).
+ */
+export async function simulateScan(
+  page: Page,
+  outcome: 'success' | 'failure',
+  linkName: RegExp = /^Simulate the scan/,
+): Promise<void> {
+  const link = page.getByRole('link', { name: linkName }).locator('visible=true');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await popup
+    .getByRole('button', {
+      name: outcome === 'success' ? /Simulate a successful payment/ : /Simulate a failed payment/,
+    })
+    .click();
+  await expect(popup.getByRole('status')).toBeVisible();
+  await popup.close();
+}
+
+/**
+ * Order → checkout (with the missing-slot check) → pay → the payment screen with its test QR,
+ * then settle it through the test page (`outcome` null: stay on the payment screen). The page
+ * must see the result by polling, without a reload. Returns the order id.
  */
 export async function orderAndPay(
   page: Page,
@@ -114,13 +137,21 @@ export async function orderAndPay(
 
   await expect(page).toHaveURL(/\/en\/account\/orders\/[a-f\d]{24}$/);
   const orderId = page.url().split('/').pop()!;
-  await expect(page.getByRole('img', { name: /Test QR code/ })).toBeVisible();
+  // Drawn by the web from the test page's URL (not a Stripe image), with the amount and the timer.
+  const qr = page.getByRole('img', { name: /Test QR code/ });
+  await expect(qr).toBeVisible();
+  await expect(qr).toHaveAttribute('data-qr-text', /\/payments\/mock\/mock_[a-f\d]{24}\/scan$/);
+  await expect(page.getByText('Test mode', { exact: true })).toBeVisible();
   await expect(page.getByRole('timer')).toContainText(/Stems held for 1[45]:\d\d/);
   if (outcome === null) return orderId;
-  await page
-    .getByRole('button', {
-      name: outcome === 'success' ? 'Simulate a successful payment' : 'Simulate a failed payment',
-    })
-    .click();
+  await page.evaluate(() => {
+    (window as { bbNoReload?: boolean }).bbNoReload = true;
+  });
+  await simulateScan(page, outcome);
+  await expect(
+    page.getByRole('heading', { name: outcome === 'success' ? 'Order placed' : 'Payment failed' }),
+  ).toBeVisible();
+  // Seen by polling: still the same document.
+  expect(await page.evaluate(() => (window as { bbNoReload?: boolean }).bbNoReload)).toBe(true);
   return orderId;
 }

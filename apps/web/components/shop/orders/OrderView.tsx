@@ -26,7 +26,7 @@ async function clearBuilder(): Promise<void> {
 }
 
 /**
- * /orders/:id. Straight after checkout it is the payment screen (polling the order every 2 s):
+ * /orders/:id. Straight after checkout it is the payment screen (polling the order every 3 s):
  * paid → "order placed", and the builder is emptied; expired → say so, with a way to try again
  * (the bouquet is still in the builder). Later visits show the order's details.
  *
@@ -100,7 +100,7 @@ export function OrderView({ id }: { id: string }) {
   if (o.status === 'pending_payment') {
     return (
       <OrderLayout order={o} title={t('payTitle')} showOrderNo>
-        <PaymentPanel order={o} payment={payment} />
+        <PaymentPanel order={o} />
       </OrderLayout>
     );
   }

@@ -1,4 +1,4 @@
-import { orderAndPay, signUpAndArrange } from './checkout-flow';
+import { orderAndPay, signUpAndArrange, simulateScan } from './checkout-flow';
 import { DEV_API_URL } from './e2e-env';
 import { expect, type Page, test } from './fixtures';
 import { chooseOption } from './select';
@@ -102,7 +102,7 @@ test.describe('celebrations', () => {
     // The api created the order: celebrated as the payment page opens.
     await expect.poll(async () => (await seen(page)).celebrations).toEqual(['ordered']);
 
-    await page.getByRole('button', { name: 'Simulate a successful payment' }).click();
+    await simulateScan(page, 'success');
     await expect(page.getByRole('heading', { name: 'Order placed' })).toBeVisible();
     await expect.poll(async () => (await seen(page)).celebrations).toEqual(['ordered', 'paid']);
     const paid = await seen(page);
