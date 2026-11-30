@@ -56,8 +56,10 @@ describe('PaymentPanel (M7.1)', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
     }
-    expect(links[0]!.className).toContain('md:hidden');
-    expect(links[1]!.className).toContain('md:inline-flex');
+    expect(links[0]!.parentElement!.className).toBe('md:hidden');
+    expect(links[0]!.className).toContain('bg-ink'); // primary on phones
+    expect(links[1]!.parentElement!.className).toBe('hidden md:block');
+    expect(links[1]!.className).toContain('bg-cloud'); // secondary beside the QR
     expect(screen.queryByRole('button', { name: th.Payment.qr.save })).toBeNull();
     expect(screen.getByRole('timer')).toHaveTextContent(/1[45]:\d\d/);
   });

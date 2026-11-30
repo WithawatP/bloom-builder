@@ -150,29 +150,30 @@ function SimulateLink({ href }: { href: string }) {
     </>
   );
   // Phones scan nothing on their own screen, so the link is the main button there; beside a
-  // scannable QR on a wider screen it is the secondary way.
+  // scannable QR on a wider screen it is the secondary way. (The wrappers switch them: `hidden`
+  // on the link itself would lose to the button's own `inline-flex`.)
   return (
     <>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={buttonClasses({ block: true, className: 'md:hidden' })}
-      >
-        {content}
-      </a>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={buttonClasses({
-          variant: 'secondary',
-          block: true,
-          className: 'hidden md:inline-flex',
-        })}
-      >
-        {content}
-      </a>
+      <div className="md:hidden">
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonClasses({ block: true })}
+        >
+          {content}
+        </a>
+      </div>
+      <div className="hidden md:block">
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonClasses({ variant: 'secondary', block: true })}
+        >
+          {content}
+        </a>
+      </div>
     </>
   );
 }
