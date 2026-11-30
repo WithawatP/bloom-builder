@@ -18,6 +18,11 @@ import Stripe from 'stripe';
 import request from 'supertest';
 import { OrderExpiryService } from '../src/orders/order-expiry.service';
 import { PAYMENT_PROVIDER } from '../src/payments/payment-provider';
+import {
+  SNAPSHOT_STORAGE,
+  type SnapshotStorage,
+  SnapshotStorageError,
+} from '../src/snapshots/snapshot-storage';
 import { readSeedEnv, runSeed } from '../src/seed/seed';
 import {
   closeTestApp,
@@ -616,6 +621,19 @@ describe('checkout, payments and orders (e2e)', () => {
     const tooLong = await checkout(alice, { cardMessage: 'ก'.repeat(151) });
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.code).toBe(ErrorCode.VALIDATION_ERROR);
+  });
+
+  it('a snapshot storage that must be fixed (private Blob store) gives 503 with its own code', async () => {
+    const before = await lotState('tulip');
+    const storage = ctx.app.get<SnapshotStorage>(SNAPSHOT_STORAGE);
+    const spy = jest
+      .spyOn(storage, 'savePending')
+      .mockRejectedValueOnce(new SnapshotStorageError('private store', 'make it public'));
+    const res = await checkout();
+    spy.mockRestore();
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ code: ErrorCode.SNAPSHOT_STORAGE_UNAVAILABLE });
+    expect(await lotState('tulip')).toEqual(before);
   });
 
   it('a payment provider failure gives 502 and returns the stems', async () => {
