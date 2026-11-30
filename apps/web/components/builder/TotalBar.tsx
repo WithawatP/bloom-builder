@@ -23,8 +23,11 @@ export interface TotalBarProps {
  * DESIGN.md §6 Total bar — a game-shop capsule: peach pill with a flower chip (stem count badge),
  * "รวม ฿390", and a puffy round cart button overlapping its right end. 60px / 96px on desktop,
  * 50px / 76px on wide portrait screens, 44px / 56px on phones (M4.4, so the 3D scene gets the
- * height). "Delivery not included" is a small line under the bar at every size (M4.5). The capsule
- * keeps 16px between the price and the cart button.
+ * height). "Delivery not included" is a small line under the bar at every size (M4.5), centred on
+ * the cart button: the line is a box as wide as the button at the bar's right end, and the text
+ * (nowrap) overflows it evenly on both sides, so a Thai or English note longer than the button
+ * stays centred without widening the bar. The capsule keeps 16px between the price and the cart
+ * button.
  * Unavailable (empty bouquet): the capsule and button stay solid, only their icons and text turn
  * `muted`; the button is `aria-disabled` (still focusable, so the reason is reachable). The reason
  * shows under the bar, except on phones, where it is read out only and a press shows it as a toast.
@@ -109,14 +112,22 @@ export function TotalBar({
       <p
         id={reasonId}
         className={cn(
-          'text-[11px] leading-[1.4] text-muted md:text-xs md:leading-normal',
+          // As wide as the cart button (56 / 76 / 96px) and flush with the bar's right end, which is
+          // the button's right edge: centring the text in it centres it on the button.
+          'flex w-14 self-end text-[11px] leading-[1.4] text-muted md:w-[76px] md:text-xs md:leading-normal desk:w-24',
+          // The empty-bouquet reason is a sentence several times the button's width: centred, it
+          // would run past the page's right gutter, so it ends at the button's right edge instead
+          // and overflows leftwards, under the capsule.
+          canOrder ? 'justify-center' : 'justify-end',
           // Phones: "delivery not included" stays a small line under the bar (M4.5). The empty-bouquet
           // reason keeps the line's height (no jump on the first stem) but is invisible: it is still
           // the button's description, and a press shows it as a toast (M4.4).
           !canOrder && 'max-md:invisible',
         )}
       >
-        {canOrder ? t('excludesDelivery') : t('needStem')}
+        <span className="shrink-0 whitespace-nowrap">
+          {canOrder ? t('excludesDelivery') : t('needStem')}
+        </span>
       </p>
     </div>
   );
